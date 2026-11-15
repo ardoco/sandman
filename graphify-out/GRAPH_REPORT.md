@@ -1,85 +1,85 @@
 # Graph Report - sandman  (2026-11-15)
 
 ## Corpus Check
-- 965 files · ~691,430 words
+- 969 files · ~693,530 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 163 file(s) not represented in the graph (top: .csv 63, (none) 29, .repository 12)
 
 ## Summary
-- 12683 nodes · 33664 edges · 535 communities (400 shown, 135 thin omitted)
-- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 2364 edges (avg confidence: 0.88)
+- 12711 nodes · 33722 edges · 509 communities (393 shown, 116 thin omitted)
+- Extraction: 93% EXTRACTED · 7% INFERRED · 0% AMBIGUOUS · INFERRED: 2375 edges (avg confidence: 0.88)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `d5ce2957`
+- Built from commit: `0946d55b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
 ## Community Hubs (Navigation)
 - Contracts
-- rules.py
+- manual
 - create_app
 - create_app
-- sandman_agent/__init__.py
+- os
 - list
 - query-service/tests/test_traverse.py
 - C7: sandman_dashboard/static/cytoscape.min.js, a(), ah
 - Raw
-- test_integration.py
+- KgClient
 - ScriptedLlmClient
 - C11: sandman_query/static/cytoscape.min.js, a(), ah()
 - C12: Fl(), k(), uplot.min.js
-- arraylist
+- IdRunner
 - C14: sandman_dashboard/static/htmx.min.js, A(), ae()
 - typing
-- test_query.py
+- validate
 - .runApproach
 - sandman_cli/__main__.py
 - C19: sandman_query/static/htmx.min.js, A(), ae()
 - DecisionMentionTest
-- document-converter/tests/test_app.py
-- Parser
-- T3.9 ArTEMiS inconsistency detectors and ArTEMiS as the default
+- test_convert.py
+- test_query_path.py
+- test_rules_unit.py
 - Orchestrator
-- org.junit.jupiter.api.BeforeAll
+- ArtifactStore
 - C26: bearer_token, classify_code, consumer_backoff
 - C27: Config, context, E
 - C28: actor_from_metadata, Authenticator, canonical_json
 - llm-replay/tests/test_app.py
 - C30: B, K, kg.rs
 - C31: required, type, required
-- Principal
+- EventConsumer.java
 - org.junit.jupiter.api.Test
 - Poller
 - Override
 - C36: go_pkg_github_com_neo4j_neo4j_go_driver_v6_neo4j_a
-- serve
-- validate
-- LlmClient
-- cli/tests/test_classification.py
-- Contracts
+- LlmAccess
+- Principal
+- ArtemisRunner.java
+- sandman_cli/classification.py
+- TransitionTableTest
 - C42: stack.rs, CANCELLED, classifies_states()
 - C43: environment, environment, JAVA_TOOL_OPTIONS
-- sandman_plugin_stubs/app.py
+- test_auth_unit.py
 - logic.ts
-- A2aClient
+- Contracts
 - tools.jackson.databind.JsonNode
 - C48: description, required, type
-- test_rules_unit.py
+- vid
 - ScriptedLlmClient
 - Parser
-- EventConsumer.java
-- re
+- test_query.py
+- test_build_site.py
 - C54: required, type, required
 - System Overview
 - build_router
 - TlrContext
 - CodeService
-- sandman_cli/classification.py
+- io
 - httpx
-- validate_contracts.py
-- test_workflows.py
-- test_units.py
+- document-converter/tests/test_app.py
+- LlmClient
+- test_telemetry.py
 - C64: btreeset, digest, event_from_json
 - C65: description, required, type
 - C66: config.json, chat_completion, chat_completion_stre
@@ -88,10 +88,10 @@
 - ElementMapping
 - C70: keys.rs, account(), dedupes_same_kind_and_value_on
 - C71: sandman-agent/package.json, dependencies, @a2a-js/
-- ArtemisIdDetector
-- StatusTracker
-- test_backup_restore.py
-- RecoverTraceLinksTest
+- A2aServerTest
+- NlService
+- validate_contracts.py
+- BudgetExceededError
 - C76: vectorCase, go_pkg_github_com_nats_io_nats_go, go_
 - removal.py
 - KgClient
@@ -105,17 +105,17 @@
 - TaskSnapshot
 - Element
 - C88: newRunId(), kg.ts, isMemoryLimit()
-- sandman_query/service.py
-- Task routing map
-- pathlib
+- Reader
+- requirements.py
+- text.py
 - C92: mediacache, mini/src/main/java/mini/MediaCache.jav
 - clear
 - C94: Example, Feedback, .escape()
 - C95: resources/approaches.yaml, approaches, ardoco
 - C96: callerKey, executor, .agentMessage()
-- BudgetExceededError
+- build_site.py
 - a2a.test.ts
-- test_convert.py
+- ArtemisApproachTest
 - C100: EventPublisher, fakeMsg, .Ack()
 - C101: pages.yml, runs-on, steps
 - test_console_graph_traverse.py
@@ -127,21 +127,21 @@
 - C108: Knowledge graph page template, History page templa
 - create_app
 - .check
-- CodeModelClient
+- test_traverse_isolation.py
 - test_enrichment.py
-- DetectionScenarioTest
+- DetectorContext
 - test_extraction.py
-- test_documents.py
-- fakes.py
+- test_evaluation_formats.py
+- test_authz.py
 - C117: ambiguous_python_import_0f11bdba2b85, ambiguous_py
-- Env
+- embed
 - C119: desktop/package.json, dependencies, cytoscape@^3.3
 - C120: cmd(), hasToken(), KeyInfo
 - C121: TokenVerifier, .Caller(), .CallerFromHeader()
 - C122: context, dockerfile, build
 - C123: condition, required, depends_on
 - UserStore
-- Settings
+- test_graphview.py
 - Stack
 - C127: test_dashboard.py, compose_command(), dashboard()
 - ADR-0010 Minimal agent library per language
@@ -153,54 +153,55 @@
 - C134: test_planner.py, Harness, .calls()
 - C135: ambiguous_python_import_2d2c25cb8c66, test_auto.py
 - C136: description, owner, properties
-- test_cli.py
+- test_documents.py
 - gateway.py
-- pytest
-- SkillContext
+- .stage
+- Runner
 - t24_guided.py
 - GraphError
 - register
 - Env
-- ArdocodeApproachTest
+- test_models.py
 - C146: description, required, type
 - traceview.ts
 - C148: go_pkg_github_com_openai_openai_go_v3, go_pkg_gith
+- CodeModelClientTest
 - C150: sink, .count(), .Publish()
-- protocol.rs
-- json
+- CodeService
+- sys
 - C153: schema.yaml, description, owner
-- 3. Design
+- test_text.py
 - C155: traceview.js, applyFilters(), build()
-- metrics_t27.py
-- .load
+- labeling.py
+- test_evaluation_nlquery.py
 - C158: ambiguous_python_import_df7ecd1e44a4, test_impact.
 - C159: env.rs, appends_missing_key_and_no_overwrite_witho
 - C160: go_pkg_context, go_pkg_github_com_neo4j_neo4j_go_d
 - test_sampler.py
 - FakeGateway
 - components.yaml
-- test_auth_unit.py
+- llm.ts
 - C165: description, owner, properties
 - C166: required, type, description
-- ArtemisApproachBase
+- CodeModelClient
 - hashlib
 - C169: arc, constanttimeeq, auth.rs
 - C170: inconsistency/plugins.yaml, enabled, params
 - with_span
 - C172: sandman_query/static/graph.js, add(), applyFilters
-- ArtemisApproachTest
+- setup_logging
 - test_server.py
-- models.py
-- test_corenlp_gateway.py
+- test_models.py
+- .execute
 - C177: cap_add, cap_drop, depends_on
-- LissaChat
-- SentenceRenderingTest
+- Classifier
+- ElementMappingTest
 - C180: Testing index, Testing and CI, Path-filtered GitHu
-- GraphService
+- ProjectStats
 - test_check_env.py
 - C183: concepts.schema.json, additionalProperties, items
 - Spike
-- TransitionTableTest
+- test_requirements.py
 - C186: tlr-agent THIRD-PARTY licenses, ArDoCo (MIT, 2.1.0
 - C187: ambiguous_python_import_ff583931b56e, test_asof.py
 - AppState
@@ -209,17 +210,17 @@
 - CorenlpClientTest
 - C192: events.ts, buildEvent(), connectJetStream()
 - C193: Outer.java, Inner, .go()
-- A2aClient
-- register
+- CodeModelWithCompilationUnitsAndPackages
+- Spike T3.8: ArTEMiS runners and the new code extractor
 - OrchestratorClient
 - C197: Env, Error, .Error()
-- tlr/ModuleRulesTest.java
-- test_knowledge_extract.py
+- with_span
+- pytest
 - C200: tauri.conf.json, app, security
 - C201: approaches, ardoco, ardocode
 - extraction-agent/tests/test_derive.py
 - test_traceview.py
-- embed
+- Calls
 - C205: g(), h(), m()
 - ArDoCo 2.1.0 release
 - C207: strategies.yaml, classifierThreshold, enabled
@@ -237,47 +238,48 @@
 - test_embedding.py
 - C220: cap_drop, environment, group_add
 - C221: config.ts, ConfigError, DEFAULT_CONTRACTS_DIR
-- project.ts
+- test_synthesis.py
 - C223: test_decisions.py, Any, parametrize
-- os
-- test_evaluation_nlquery.py
+- contract.test.ts
+- T3.9 ArTEMiS inconsistency detectors and ArTEMiS as the default
 - C226: Cytoscape MIT license, htmx Zero-Clause BSD licens
 - C227: site fonts README (SIL OFL 1.1), Inter font, JetBr
-- SessionStore
+- test_knowledge_links.py
 - export.rs
-- ArdocoIdDetectionTest
+- subprocess
 - C231: extraction/plugins.yaml, builtin, converter
 - C232: models.yaml, openrouterProviders, anthropic/claude
 - test_impact_traverse.py
 - test_suggest.py
-- test_synthesis.py
+- T3.8 ArTEMiS TLR approaches, ArTEMiS SAD-SAM-code approaches and the new code extractor
+- test_prune.py
 - test_sandman_ingest.py
 - build_server
 - DeriveSkill
 - src-tauri/src/lib.rs
-- InMemoryEventBus
+- sandman_query/traceview.py
 - C242: if, needs, runs-on
 - C243: steps, python, rust
 - HostileInputTest
 - C245: contracts.rs, ContractError, .fmt()
-- NlService
-- knowledge.py
+- test_client.py
+- e2e/test_console_graph.py
 - sha256_hex
 - stats.py
-- CodeModelClientTest
-- ArtemisIdDetector
+- TaskSnapshot
+- Agent skill: use SANDMAN through MCP or REST
 - C252: enrichment.yaml, concurrency, elements
 - C253: extraction-agent, inconsistency-agent, tlr-agent
 - C254: run, defaults, if
 - test_explicit_links.py
 - EventViewer
 - Telemetry
-- RateLimiter
+- LlmClientTest
 - Manifest
-- StubNameMatch
+- console_token
 - config.rs
-- TransarcApproachTest
-- labeling.py
+- .__init__
+- create_app
 - ingest.rs
 - C265: desktop/tsconfig.json, compilerOptions, lib
 - Evaluation protocol D-8
@@ -286,23 +288,20 @@
 - C269: io.github.ardoco:sandman-agent-lib, io.github.ardo
 - ReasoningClassifierPrompt
 - clear
-- Calls
+- test_knowledge_extract.py
 - flows
 - C274: details, flow, summary
 - C275: sandman-knowledge.yaml, elements, id
-- test_pages.py
 - ADR index and MADR process
 - libs
 - C279: description, required, type
 - Greeter
 - C281: sandman-agent/tsconfig.json, compilerOptions, allo
-- Version
 - C283: TeaStore description PDF fixture, ArDoCo/Benchmark
 - .sha256Hex
 - routes
 - C286: INPUT_BASE, INPUT_IMPACT_SUMMARY, INPUT_MODE
 - Knowledge
-- PluginDetector
 - C289: llm-gateway, condition, build
 - C290: orchestrator, condition, build
 - C291: with, cache, cache-dependency-path
@@ -310,7 +309,7 @@
 - ingest
 - ADR-0018 Query strategies and automatic selection
 - C295: test_extraction_models.py, components(), current()
-- compare
+- PluginCodeModelSource
 - Artifact
 - Cypher guard note (T0.9)
 - C299: CredentialStore component, MediaCache component, R
@@ -335,41 +334,34 @@
 - C319: dataset.yaml, items, author
 - C320: outputs, compose, contracts
 - C321: sandman, sandman-cli, sandman-dashboard
-- test_history.py
+- sandman_query/store.py
 - analysis
 - ArtifactStore
-- .cypher
 - _delete
 - C327: group_add, mem_limit, networks
 - C328: docker-compose.dev.yml, networks, ports
 - C329: group_add, mem_limit, networks
 - C330: dashboards.yaml, apiVersion, path
 - conventions
-- ClassificationResult
-- setup_logging
-- formats.py
-- ModelCodeDetector
+- Element
+- create_app
 - saveToken
-- ArdocodeIncrementalTest
 - extraction-agent
 - C339: corpus.yaml, reject, id
 - nats
 - C341: steps, id, run
-- LlmClientTest
-- DetectionService
-- AgentTest
+- Client
 - T4.2 NL query evaluation set
-- mount
 - C347: config:recommended, docker:pinDigests, renovate.js
 - C348: backup-common.sh, dc(), die()
 - C349: Element, SentenceRendering, .assertHashes()
-- test_authz.py
+- test_cli.py
 - C351: query-service, details, flow
 - zones
-- .run
+- Any
 - C354: default.json, description, identifier
 - C355: gen-secrets.sh, fix_log_modes(), rand()
-- FakeMsg
+- MCP code tools: query the code model from agents
 - goldstandard_sad_diagram_2016.json
 - C358: fakeJS, .PublishMsg(), .PublishMsg()
 - C359: typescript/package.json, engines, node
@@ -377,10 +369,9 @@
 - C361: Document converter selfcheck PDF, Document convert
 - C362: Auth service, Image Provider service, PersistenceP
 - goldstandard_sad_diagram_2021.json
-- Desktop app: settings screen with app settings, project settings and German
+- test_code.py
 - goldstandard_sad_diagram_2018.json
-- dashboard/tests/test_classification.py
-- CappedHttpClientTest
+- create_detect_app
 - C368: details, flow, summary
 - C369: details, flow, summary
 - Spike T3.9: programming-language and architectural-style checks
@@ -405,7 +396,7 @@
 - C389: tlr-agent, details, flow
 - C390: traverse, details, flow
 - C391: traverse-health, details, flow
-- EventsTest
+- register
 - C393: blurb, col, glyph
 - C394: blurb, col, glyph
 - test_evaluation_removal.py
@@ -421,9 +412,8 @@
 - C405: on, pull_request, push
 - bigbluebutton/code/README.md
 - C407: restore.sh, field(), in_volume()
-- TaskSnapshot
+- A2aClient
 - C409: MediaStore benchmark documentation, Facade compone
-- register
 - C411: check-env.sh, get(), otel()
 - C412: docker-compose.resources-desktop.yml, volumes, ser
 - .classify
@@ -485,10 +475,8 @@
 - C473: Desktop app 32x32 icon (blue circle on dark backgr
 - C474: Desktop app icon (light blue circle on dark navy)
 - teastore/code/README.md
-- load_project
 - zengarden/code/README.md
-- .__init__
-- PlanError
+- FakeMsg
 - C480: sandman-agent
 - C482: sandman-agent
 - C484: OpenWiki generation instructions
@@ -508,25 +496,19 @@
 - C502: REQ-3 Encrypt user passwords
 - C503: REQ-2 Print invoices into cache
 - C504: REQ-2 Print invoices into cache
-- interactive
+- .run
 - FakeOpenWebUi
-- Stub
-- test_page_limit_with_real_multipage_pdf
-- Tap
+- Service
+- to_markdown
+- org.junit.jupiter.api.BeforeAll
+- Mock
 - Sampler
-- Classifier
-- serve
-- create_app
-- collect
-- Any
-- element
+- java.util.function.BooleanSupplier
+- NoPackage.java
+- test_telemetry.py
 - MCP server: tools for agents on the knowledge graph and the query engine
 - ExarchStubDriver
-- .reproducesUpstreamPrecisionRecallAndF1
-- _status_error
-- .query
 - Agent access through MCP
-- Budget
 
 ## God Nodes (most connected - your core abstractions)
 1. `TlrContext` - 96 edges
@@ -541,16 +523,16 @@
 10. `Settings` - 73 edges
 
 ## Surprising Connections (you probably didn't know these)
+- `Context` --references--> `run_cypher()`  [INFERRED]
+  docs/tasks/T-mcp-code-tools.md → tools/mcp/src/sandman_mcp/server.py
 - `Steps` --references--> `LoginToken`  [INFERRED]
   docs/tasks/T-desktop-password-login.md → services/query-service/src/sandman_query/service.py
-- `Why `artemis-transarc` and `artemis-exarch` gave 0 links with `qwen3:4b`` --references--> `MixedLanguagesTest`  [INFERRED]
-  docs/notes/eval-T3.9.md → services/code-extractor-ardoco/src/test/java/edu/kit/kastel/mcse/ardoco/sandman/code/MixedLanguagesTest.java
-- `Result table` --references--> `MixedLanguagesTest`  [INFERRED]
-  docs/notes/spike-T3.8.md → services/code-extractor-ardoco/src/test/java/edu/kit/kastel/mcse/ardoco/sandman/code/MixedLanguagesTest.java
-- `U3: determinism` --references--> `MixedLanguagesTest`  [INFERRED]
-  docs/notes/spike-T3.8.md → services/code-extractor-ardoco/src/test/java/edu/kit/kastel/mcse/ardoco/sandman/code/MixedLanguagesTest.java
 - `Equivalence with the standalone upstream runner (TeaStore)` --references--> `TransarcEquivalenceTest`  [INFERRED]
   docs/notes/eval-T3.9.md → services/tlr-agent/approach-ardoco/src/test/java/edu/kit/kastel/mcse/ardoco/sandman/tlr/ardoco/TransarcEquivalenceTest.java
+- `Why `artemis-transarc` and `artemis-exarch` gave 0 links with `qwen3:4b`` --references--> `MixedLanguagesTest`  [INFERRED]
+  docs/notes/eval-T3.9.md → services/code-extractor-ardoco/src/test/java/edu/kit/kastel/mcse/ardoco/sandman/code/MixedLanguagesTest.java
+- `Findings (2026-11-13, source)` --references--> `saveToken()`  [INFERRED]
+  docs/tasks/T-desktop-connect.md → apps/desktop/src/api.ts
 
 ## Import Cycles
 - 1-file cycle: `libs/rust/sandman-agent/src/status.rs -> libs/rust/sandman-agent/src/status.rs`
@@ -579,35 +561,35 @@
 - **Desktop application documentation** — apps_desktop_readme, apps_desktop_index, docs_tasks_t_desktop_app, adr_readme_adr_0019_desktop_app [INFERRED 0.85]
 - **A2A skill invocation flow with completion event** — openwiki_concepts_a2a_skills_invocation_convention, openwiki_concepts_a2a_skills_completion_event_rule, openwiki_architecture_agent_libraries_validate_publish_complete [INFERRED 0.95]
 
-## Communities (535 total, 135 thin omitted)
+## Communities (509 total, 116 thin omitted)
 
 ### Community 0 - "Contracts"
-Cohesion: 0.03
-Nodes (27): A2aServer, EventSink, Outcome, Seen, SkillExecutor, TelemetryBridge, Events, Recover (+19 more)
+Cohesion: 0.02
+Nodes (28): A2aServer, EventSink, Outcome, Seen, SkillExecutor, TelemetryBridge, UnitTest, ContractException (+20 more)
 
-### Community 1 - "rules.py"
-Cohesion: 0.06
-Nodes (33): expand(), derive(), detect(), Graph, ids(), KindPair, manual(), merge() (+25 more)
+### Community 1 - "manual"
+Cohesion: 0.10
+Nodes (12): work(), expand(), detect(), Graph, ids(), manual(), merge(), plan() (+4 more)
 
 ### Community 2 - "create_app"
 Cohesion: 0.03
-Nodes (18): build(), create_app(), access(), check_ingestion(), create_ingestion(), create_token(), export_inconsistencies(), export_tracelinks() (+10 more)
+Nodes (33): build(), create_app(), access(), check_ingestion(), create_ingestion(), create_token(), export_inconsistencies(), export_tracelinks() (+25 more)
 
 ### Community 3 - "create_app"
 Cohesion: 0.12
-Nodes (11): trusted_actor(), create_app(), check(), get_project(), http_problem(), invalid(), project_or_404(), put_project() (+3 more)
+Nodes (10): create_app(), check(), get_project(), http_problem(), invalid(), project_or_404(), put_project(), unpublished() (+2 more)
 
-### Community 4 - "sandman_agent/__init__.py"
+### Community 4 - "os"
 Cohesion: 0.04
-Nodes (55): guess(), heuristic(), found(), _hit(), _is_test_name(), legacy_guess(), resolve(), _apply() (+47 more)
+Nodes (54): 3.1 One shared classifier (uniform result), 3.2 New kind `documentation`, 8. Work packages and order, guess(), heuristic(), found(), _hit(), _is_test_name() (+46 more)
 
 ### Community 5 - "list"
 Cohesion: 0.03
-Nodes (14): ids, A2aClient, A2aTelemetryTest, ArtifactStore, Stored, HttpPluginClient, Ids, SentenceRendering (+6 more)
+Nodes (10): BudgetExceededException, LlmUnavailableException, CorenlpClient, CorenlpUnavailableException, CorenlpProvider, ApproachUnavailableException, ScopeMode, PAIRWISE (+2 more)
 
 ### Community 6 - "query-service/tests/test_traverse.py"
-Cohesion: 0.12
-Nodes (26): resolve(), count(), history(), ids(), mg(), nl_as_of(), q(), seed() (+18 more)
+Cohesion: 0.16
+Nodes (25): count(), history(), ids(), mg(), nl_as_of(), q(), seed(), test_accepted_queries_run_on_traverse() (+17 more)
 
 ### Community 7 - "C7: sandman_dashboard/static/cytoscape.min.js, a(), ah"
 Cohesion: 0.04
@@ -617,13 +599,13 @@ Nodes (92): a(), ah(), Ai(), b(), Be(), c(), cc(), Ce() (+84 more)
 Cohesion: 0.16
 Nodes (9): Mapping, ModelEl, ModelHit, Raw, RunResult, Sentence, TargetWord, WordHit (+1 more)
 
-### Community 9 - "test_integration.py"
-Cohesion: 0.13
-Nodes (16): _bolt_ping(), _nats_ping(), nats_url(), test_memory_limit_is_not_retried(), test_publish_consume_round_trip_with_deduplication(), traverse(), _traverse(), traverse_limited() (+8 more)
+### Community 9 - "KgClient"
+Cohesion: 0.05
+Nodes (9): ids, A2aTelemetryTest, HttpPluginClient, Ids, Jcs, KgClient, RunRecorder, CappedHttpClientTest (+1 more)
 
 ### Community 10 - "ScriptedLlmClient"
 Cohesion: 0.08
-Nodes (29): ScriptedLlmClient, _concepts(), enrich(), _enrich_element(), one(), EnrichConfig, _marker_safe(), _plain() (+21 more)
+Nodes (29): _concepts(), enrich(), _enrich_element(), one(), EnrichConfig, _marker_safe(), _plain(), render() (+21 more)
 
 ### Community 11 - "C11: sandman_query/static/cytoscape.min.js, a(), ah()"
 Cohesion: 0.04
@@ -633,9 +615,9 @@ Nodes (82): a(), ah(), Ai(), b(), Be(), c(), cc(), Ce() (+74 more)
 Cohesion: 0.05
 Nodes (97): Fl(), k(), A(), Ae(), Al(), B(), bl(), bt() (+89 more)
 
-### Community 13 - "arraylist"
-Cohesion: 0.03
-Nodes (16): LlmUnavailableException, CorenlpUnavailableException, MetricsDriver, NoPackage, ExternalLink, ExternalLinksStep, Stats, IdRunner (+8 more)
+### Community 13 - "IdRunner"
+Cohesion: 0.12
+Nodes (9): Cached, ExternalLink, ExternalLinksStep, Stats, IdRunner, NormalForm, Findings, StandaloneBaseline (+1 more)
 
 ### Community 14 - "C14: sandman_dashboard/static/htmx.min.js, A(), ae()"
 Cohesion: 0.08
@@ -643,59 +625,59 @@ Nodes (100): A(), ae(), an(), at(), B(), be(), bn(), bt() (+92 more)
 
 ### Community 15 - "typing"
 Cohesion: 0.02
-Nodes (27): new_run_id(), status_route(), GatewayClient, GraphService, Unreachable, ProjectStats, sha256(), ConvertRequest (+19 more)
+Nodes (45): evidence_hash(), fingerprint(), new_run_id(), new_workflow_id(), normalize_concept_name(), section_local_key(), sentence_local_key(), _slug() (+37 more)
 
-### Community 16 - "test_query.py"
+### Community 16 - "validate"
 Cohesion: 0.13
-Nodes (30): factory(), ask(), cypher(), llm(), test_agreement_count_is_the_number_of_distinct_approaches_per_pair(), test_cypher_binds_project_and_limit(), test_exports_with_empty_graph(), test_forged_row_of_another_project_is_rejected_and_logged() (+22 more)
+Nodes (30): validate(), login(), login_token(), sent(), test_admin_user_and_membership_management(), test_approval_is_refused_before_forwarding_without_maintainer_on_the_workflow_project(), test_bootstrap_admin_must_change_password(), test_build_from_environment() (+22 more)
 
 ### Community 17 - ".runApproach"
-Cohesion: 0.04
-Nodes (17): TriageRoutes, Feedback, Version, TraceLinkApproach, Approaches, Entry, ApproachesRoute, Changed (+9 more)
+Cohesion: 0.03
+Nodes (22): Notifications, NotificationsTest, Example, Feedback, KindPair, Version, TraceLinkApproach, Approaches (+14 more)
 
 ### Community 18 - "sandman_cli/__main__.py"
-Cohesion: 0.13
-Nodes (23): write_links(), build_mapping(), rename(), build_archive(), build_manifest(), _cell(), eval_compare(), eval_contamination() (+15 more)
+Cohesion: 0.12
+Nodes (23): read_file(), build_mapping(), rename(), build_archive(), build_manifest(), _cell(), eval_compare(), eval_contamination() (+15 more)
 
 ### Community 19 - "C19: sandman_query/static/htmx.min.js, A(), ae()"
 Cohesion: 0.09
 Nodes (90): A(), ae(), an(), at(), B(), bn(), bt(), c() (+82 more)
 
 ### Community 20 - "DecisionMentionTest"
-Cohesion: 0.20
+Cohesion: 0.21
 Nodes (3): Element, DecisionMention, DecisionMentionTest
 
-### Community 21 - "document-converter/tests/test_app.py"
+### Community 21 - "test_convert.py"
+Cohesion: 0.10
+Nodes (28): ConversionError, Limits, blob(), fake(), pdf_pages(), _status_error(), test_converter_env_has_no_secrets(), test_crash_by_signal() (+20 more)
+
+### Community 22 - "test_query_path.py"
 Cohesion: 0.16
-Nodes (23): blob(), env(), Env, fake(), make(), test_conversion_errors_are_422_with_bounded_detail(), test_conversions_are_serialized(), test_convert() (+15 more)
+Nodes (21): alice(), ask(), entries(), hostile_queries(), HostileLlm, strategy(), test_authz_before_strategy_for_cypher_endpoint(), test_database_errors_do_not_leak() (+13 more)
 
-### Community 22 - "Parser"
-Cohesion: 0.07
-Nodes (50): count(), node_names(), seed(), service(), test_cartesian_product_hits_the_memory_limit(), test_cypher_box_rejects(), test_cypher_box_returns_table_and_graph(), test_database_errors_are_mapped_to_short_messages() (+42 more)
-
-### Community 23 - "T3.9 ArTEMiS inconsistency detectors and ArTEMiS as the default"
-Cohesion: 0.18
-Nodes (10): Acceptance criteria, Constraints, Context, Decisions (defaults taken 2026-11-12), Goal, Results (2026-11-13), Risks, Rollback (+2 more)
+### Community 23 - "test_rules_unit.py"
+Cohesion: 0.06
+Nodes (52): KgGraph, KindPair, ModelDerivation, protected_hashes(), Retention, Rules, seconds(), tlr_steps() (+44 more)
 
 ### Community 24 - "Orchestrator"
 Cohesion: 0.06
 Nodes (8): plan_outcome(), action_key(), Conflict, error(), Orchestrator, PlanForbidden, workflow_status(), test_upgrade_from_v1_keeps_rows_and_is_atomic()
 
-### Community 25 - "org.junit.jupiter.api.BeforeAll"
-Cohesion: 0.05
-Nodes (9): RemovalDriver, BenchmarkEquivalenceTest, CorenlpInterimSplitTest, ArtemisIdDetectionTest, CodeStatementDetectionTest, TestKg, TlrLinksEquivalenceKgTest, CorenlpParityTest (+1 more)
+### Community 25 - "ArtifactStore"
+Cohesion: 0.03
+Nodes (20): ArtifactStore, Stored, InconsistencyDetector, DetectionService, Edge, Prepared, Request, Result (+12 more)
 
 ### Community 26 - "C26: bearer_token, classify_code, consumer_backoff"
 Cohesion: 0.05
 Nodes (36): default_contracts_dir(), auth_maps_bearer_tokens_to_callers(), chat_request(), config_reads_settings_and_file_secrets(), config_require_accepts_every_configured_name_and_flags_each_missing_one(), contracts(), delivery(), env() (+28 more)
 
 ### Community 27 - "C27: Config, context, E"
-Cohesion: 0.05
-Nodes (32): async_nats::jetstream::Context, build_event(), connect_jetstream(), CONSUMER_ACK_WAIT, CONSUMER_BACKOFF, consumer_config(), CONSUMER_MAX_DELIVER, Delivery (+24 more)
+Cohesion: 0.06
+Nodes (30): async_nats::jetstream::Context, build_event(), connect_jetstream(), CONSUMER_ACK_WAIT, CONSUMER_BACKOFF, consumer_config(), CONSUMER_MAX_DELIVER, Delivery (+22 more)
 
 ### Community 28 - "C28: actor_from_metadata, Authenticator, canonical_json"
-Cohesion: 0.07
-Nodes (32): ACTIVITY_INTERVAL, ACTOR_KEY, agent_card(), AppState, bearer(), ERROR_KEY, Executor, finish() (+24 more)
+Cohesion: 0.05
+Nodes (52): ACTIVITY_INTERVAL, ACTOR_KEY, agent_card(), AppState, bearer(), ERROR_KEY, Executor, finish() (+44 more)
 
 ### Community 29 - "llm-replay/tests/test_app.py"
 Cohesion: 0.07
@@ -709,17 +691,17 @@ Nodes (26): new_run_id(), classify_code(), KgBackend, KgClient, KgClient<B>, KgC
 Cohesion: 0.05
 Nodes (41): description, required, type, required, type, required, type, description (+33 more)
 
-### Community 32 - "Principal"
-Cohesion: 0.10
-Nodes (7): endpoint(), Principal, relay(), _evidence_item(), _json(), Service, test_effective_level()
+### Community 32 - "EventConsumer.java"
+Cohesion: 0.13
+Nodes (3): Streams, ApiError, StreamsTest
 
 ### Community 33 - "org.junit.jupiter.api.Test"
-Cohesion: 0.05
-Nodes (11): A2aServerTest, IntegrationTest, LibraryTest, SmokeTest, SentenceRenderingTest, LifecycleTest, SmokeTest, CodeModelWithCompilationUnitsAndPackagesCacheTest (+3 more)
+Cohesion: 0.03
+Nodes (21): IntegrationTest, LibraryTest, SmokeTest, SentenceRenderingTest, PluginCodeModelSourceTest, AgentTest, Response, LifecycleTest (+13 more)
 
 ### Community 34 - "Poller"
-Cohesion: 0.14
-Nodes (8): clean(), Entry, nats_details(), Poller, check(), _reason(), valid_status(), test_nats_details_ignores_other_shapes()
+Cohesion: 0.13
+Nodes (7): clean(), nats_details(), Poller, check(), _reason(), valid_status(), test_nats_details_ignores_other_shapes()
 
 ### Community 35 - "Override"
 Cohesion: 0.24
@@ -729,25 +711,25 @@ Nodes (3): CodeModelClient.Calls, CorenlpClient, CorenlpClient
 Cohesion: 0.08
 Nodes (18): Client, Driver, fakeDriver, fakeSession, fakeTx, MemoryLimitError, neo4jDriver, neo4jSession (+10 more)
 
-### Community 37 - "serve"
-Cohesion: 0.14
-Nodes (3): _Authenticator, _authenticator(), _RequireToken
+### Community 37 - "LlmAccess"
+Cohesion: 0.07
+Nodes (15): LlmAccess, PolicyException, ArtemisRunner, GatewayStage, PipelineAgent, PipelineAgent, Ner, ArtemisGateway (+7 more)
 
-### Community 38 - "validate"
-Cohesion: 0.14
-Nodes (30): validate(), validate_shared(), login(), login_token(), sent(), test_admin_user_and_membership_management(), test_approval_is_refused_before_forwarding_without_maintainer_on_the_workflow_project(), test_bootstrap_admin_must_change_password() (+22 more)
+### Community 38 - "Principal"
+Cohesion: 0.09
+Nodes (8): plugin_principal(), Principal, relay(), _evidence_item(), _json(), Service, test_effective_level(), test_plugin_principal_strips_prefix()
 
-### Community 39 - "LlmClient"
-Cohesion: 0.03
-Nodes (27): LlmAccess, PolicyException, ChatResult, LlmClient, ArchitecturalStyleIdDetector, ArtemisChatModel, ArtemisRunner, Connection (+19 more)
+### Community 39 - "ArtemisRunner.java"
+Cohesion: 0.05
+Nodes (5): ArtemisChatModel, Connection, AbstractExecutionStage, ChatBridge, Connection
 
-### Community 40 - "cli/tests/test_classification.py"
-Cohesion: 0.24
-Nodes (20): env(), ingest(), project(), run(), server(), test_check_exit_code_and_pin_legacy(), test_edited_block_needs_force(), test_files_and_json() (+12 more)
+### Community 40 - "sandman_cli/classification.py"
+Cohesion: 0.05
+Nodes (69): answers(), enroll(), evaluate(), gold_file(), logged_names(), macro(), main(), predicted() (+61 more)
 
-### Community 41 - "Contracts"
-Cohesion: 0.08
-Nodes (12): ContractError, Contracts, PluginError, client(), test_extract_returns_validated_output(), test_invalid_plugin_output_is_a_non_retryable_error(), test_wrong_inbound_token_is_rejected(), FlakyJs (+4 more)
+### Community 41 - "TransitionTableTest"
+Cohesion: 0.09
+Nodes (12): Lifecycle, Status, ACCEPTED, DEFERRED, OPEN, REJECTED, REOPENED, RESOLVED (+4 more)
 
 ### Community 42 - "C42: stack.rs, CANCELLED, classifies_states()"
 Cohesion: 0.09
@@ -757,45 +739,45 @@ Nodes (43): CANCELLED, classifies_states(), classify(), command(), Container, co
 Cohesion: 0.10
 Nodes (55): environment, environment, JAVA_TOOL_OPTIONS, OTEL_EXPORTER_OTLP_ENDPOINT, OTEL_SDK_DISABLED, QUARKUS_OTEL_EXPORTER_OTLP_ENDPOINT, QUARKUS_OTEL_SDK_DISABLED, SANDMAN_ADMIN_PASSWORD_FILE (+47 more)
 
-### Community 44 - "sandman_plugin_stubs/app.py"
-Cohesion: 0.06
-Nodes (27): post(), _classes(), create_detect_app(), detect(), manifest(), create_extract_app(), Extract, read() (+19 more)
+### Community 44 - "test_auth_unit.py"
+Cohesion: 0.07
+Nodes (23): authorize(), load_min_roles(), load_plugin_grants(), RateLimiter, Clock, clock(), code(), test_actor_and_unrestricted_admin() (+15 more)
 
 ### Community 45 - "logic.ts"
-Cohesion: 0.07
-Nodes (40): AppSettingsLike, ASK_EXAMPLES, ASK_HISTORY_MAX, ASK_STRATEGIES, askErrorMessage(), AskForm, asOfSummary(), availableFormats() (+32 more)
+Cohesion: 0.08
+Nodes (42): AppSettingsLike, ASK_EXAMPLES, ASK_HISTORY_MAX, ASK_STRATEGIES, askErrorMessage(), AskForm, asOfSummary(), availableFormats() (+34 more)
 
-### Community 46 - "A2aClient"
-Cohesion: 0.09
-Nodes (13): A2aClient, json_value(), snapshot(), _struct(), TaskSnapshot, A2aPluginClient, client_span(), test_progress_text_reaches_the_caller_and_is_throttled() (+5 more)
+### Community 46 - "Contracts"
+Cohesion: 0.02
+Nodes (63): A2aClient, _Authenticator, _authenticator(), _Executor, json_value(), load_card(), _RequireToken, serve() (+55 more)
 
 ### Community 47 - "tools.jackson.databind.JsonNode"
-Cohesion: 0.03
-Nodes (24): Skill, SkillContext, SkillException, SkillResult, BudgetExceededException, PluginException, Jcs, KgClient (+16 more)
+Cohesion: 0.04
+Nodes (19): Skill, SkillContext, SkillException, SkillResult, Events, Recover, TestAgent, Event (+11 more)
 
 ### Community 48 - "C48: description, required, type"
 Cohesion: 0.04
 Nodes (52): description, required, type, description, required, type, description, enum (+44 more)
 
-### Community 49 - "test_rules_unit.py"
-Cohesion: 0.10
-Nodes (52): seconds(), aid(), event(), ingestion(), vid(), skills(), test_created_versions_alone_do_not_derive(), test_deleted_artifacts_derive() (+44 more)
+### Community 49 - "vid"
+Cohesion: 0.16
+Nodes (29): event(), ingestion(), vid(), skills(), test_created_versions_alone_do_not_derive(), test_deleted_artifacts_derive(), test_derivation_ingestion_never_derives(), test_derived_model_version_never_derives() (+21 more)
 
 ### Community 50 - "ScriptedLlmClient"
-Cohesion: 0.26
-Nodes (18): answer(), ask(), call(), explore_queries(), setup(), test_budgets_stop_the_loop_without_rows(), test_cypher_only_runs_nothing(), test_disabled_strategy_is_501() (+10 more)
+Cohesion: 0.20
+Nodes (19): ScriptedLlmClient, answer(), ask(), call(), explore_queries(), setup(), test_budgets_stop_the_loop_without_rows(), test_cypher_only_runs_nothing() (+11 more)
 
 ### Community 51 - "Parser"
 Cohesion: 0.06
 Nodes (38): check(), GuardError, Parser, Part, src_text(), Tok, tokenize(), expand() (+30 more)
 
-### Community 52 - "EventConsumer.java"
-Cohesion: 0.09
-Nodes (5): EventConsumer, Handler, Streams, ApiError, StreamsTest
+### Community 52 - "test_query.py"
+Cohesion: 0.13
+Nodes (30): factory(), validate_shared(), ask(), cypher(), llm(), test_cypher_binds_project_and_limit(), test_exports_with_empty_graph(), test_forged_row_of_another_project_is_rejected_and_logged() (+22 more)
 
-### Community 53 - "re"
-Cohesion: 0.06
-Nodes (42): build(), classify(), compose_comments(), describe_dir(), doc_links(), file_entry(), file_role(), first_paragraph() (+34 more)
+### Community 53 - "test_build_site.py"
+Cohesion: 0.09
+Nodes (18): milestones(), strings(), sync_problems(), chromium(), comp(), data(), meta(), test_anchor_slugs() (+10 more)
 
 ### Community 54 - "C54: required, type, required"
 Cohesion: 0.04
@@ -806,36 +788,36 @@ Cohesion: 0.14
 Nodes (17): Agent Libraries (Python and Java), Cross-language conformance vectors, KgClient and RunRecorder, Contract-First Interfaces, Five event types catalog, validate_contracts.py validation pipeline, Architecture wiki index, Knowledge Graph Schema and Persistence (+9 more)
 
 ### Community 56 - "build_router"
-Cohesion: 0.10
-Nodes (47): answer_parts(), build_router(), admin(), admin_create_user(), admin_disable(), admin_only(), admin_page(), admin_remove_member() (+39 more)
+Cohesion: 0.07
+Nodes (53): answer_parts(), archive_manifest(), build_router(), admin(), admin_create_user(), admin_disable(), admin_only(), admin_page() (+45 more)
 
 ### Community 57 - "TlrContext"
 Cohesion: 0.03
-Nodes (24): CorenlpClient, ArdocoApproach, Acm, ArdocodeApproach, SadCodeRunner, ArdocoRuns, Out, Entry (+16 more)
+Nodes (22): ArdocoApproach, Acm, ArdocodeApproach, SadCodeRunner, ArdocoRuns, Out, Entry, TextCache (+14 more)
 
 ### Community 58 - "CodeService"
-Cohesion: 0.06
-Nodes (10): Body, CodeService, Limits, Item, CodeModelSkillTest, ElementMappingTest, Fixtures, MaxCapInputTest (+2 more)
+Cohesion: 0.13
+Nodes (4): CodeModelSkillTest, Fixtures, MaxCapInputTest, PluginServiceTest
 
-### Community 59 - "sandman_cli/classification.py"
-Cohesion: 0.20
-Nodes (21): build_update(), classify(), edits_of(), _file_json(), _head(), _hit(), is_reviewed(), is_tty() (+13 more)
+### Community 59 - "io"
+Cohesion: 0.11
+Nodes (19): test_inconsistencies_csv_has_cause_column(), fetch_rows(), _lissa_id(), _local_key(), read_links(), rows_to_links(), _sort_key(), write_links() (+11 more)
 
 ### Community 60 - "httpx"
-Cohesion: 0.04
-Nodes (53): fixture(), driver(), env(), traverse(), FakeGraph, FakeKg, make_app(), Upstream (+45 more)
+Cohesion: 0.03
+Nodes (99): SessionStore, env(), Env, FakeGraph, FakeKg, make_app(), Upstream, test_cookie_secure_flag() (+91 more)
 
-### Community 61 - "validate_contracts.py"
-Cohesion: 0.09
-Nodes (19): evidence_hash(), fingerprint(), normalize_concept_name(), section_local_key(), _slug(), run_conformance(), test_broken_schema_and_vector_are_reported(), test_repository_contracts_are_valid() (+11 more)
-
-### Community 62 - "test_workflows.py"
+### Community 61 - "document-converter/tests/test_app.py"
 Cohesion: 0.16
-Nodes (20): FakeOrchestrator, orch(), _steps(), test_activity_text_is_shown_when_present_and_escaped(), test_cancel_needs_csrf_and_forwards_with_audit_log(), test_cancel_problems_are_messages(), test_detail_escapes_and_refreshes_only_while_active(), test_detail_renders_timeline_per_state() (+12 more)
+Nodes (22): blob(), env(), Env, fake(), make(), test_conversion_errors_are_422_with_bounded_detail(), test_conversions_are_serialized(), test_convert() (+14 more)
 
-### Community 63 - "test_units.py"
-Cohesion: 0.06
-Nodes (12): ModelSelector, _GroupLogHandler, _open_group_only(), test_config_loaders_validate_against_contract_schemas(), test_group_log_file_is_0660_under_umask_and_symlinks_are_refused(), test_group_log_file_not_owned_by_process_is_opened_without_chmod(), test_model_selector_enforces_local_only(), test_settings_read_file_secrets_and_report_missing() (+4 more)
+### Community 62 - "LlmClient"
+Cohesion: 0.13
+Nodes (3): ChatResult, LlmClient, ArtemisRunnerTest
+
+### Community 63 - "test_telemetry.py"
+Cohesion: 0.05
+Nodes (13): ContractError, ModelSelector, FlakyJs, test_config_loaders_validate_against_contract_schemas(), test_group_log_file_not_owned_by_process_is_opened_without_chmod(), test_model_selector_enforces_local_only(), test_publisher_retries_then_raises(), test_settings_read_file_secrets_and_report_missing() (+5 more)
 
 ### Community 64 - "C64: btreeset, digest, event_from_json"
 Cohesion: 0.10
@@ -854,8 +836,8 @@ Cohesion: 0.10
 Nodes (25): baseline(), classify(), cmd_baseline(), cmd_classifier(), cmd_classify(), cmd_exec(), cmd_retrieval(), cmd_validate() (+17 more)
 
 ### Community 69 - "ElementMapping"
-Cohesion: 0.12
-Nodes (6): CodeModelWithCompilationUnitsAndPackages, Artifact, ElementMapping, Located, Result, TypeInfo
+Cohesion: 0.19
+Nodes (5): Artifact, ElementMapping, Located, Result, TypeInfo
 
 ### Community 70 - "C70: keys.rs, account(), dedupes_same_kind_and_value_on"
 Cohesion: 0.10
@@ -863,19 +845,19 @@ Nodes (35): account(), dedupes_same_kind_and_value_only(), delete(), delete_key(
 
 ### Community 71 - "C71: sandman-agent/package.json, dependencies, @a2a-js/"
 Cohesion: 0.06
-Nodes (40): dependencies, @a2a-js/sdk@^1.3.0, ajv@^8.20.0, ajv-formats@^3.0.1, canonicalize@^5.1.0, @nats-io/jetstream@^3.4.0, @nats-io/transport-node@^3.4.0, neo4j-driver@^6.3.0 (+32 more)
+Nodes (41): dependencies, @a2a-js/sdk@^1.3.0, ajv@^8.20.0, ajv-formats@^3.0.1, canonicalize@^5.1.0, express@^5.3.0, @nats-io/jetstream@^3.4.0, @nats-io/transport-node@^3.4.0 (+33 more)
 
-### Community 72 - "ArtemisIdDetector"
-Cohesion: 0.27
-Nodes (3): Calls, PluginCodeModelSource, Calls
+### Community 73 - "NlService"
+Cohesion: 0.11
+Nodes (10): NlService, schema_text(), auto(), candidates(), classify(), valid(), fit(), graphrag() (+2 more)
 
-### Community 73 - "StatusTracker"
-Cohesion: 0.09
-Nodes (7): _Executor, Skill, actor_from_metadata(), EventSink, StatusTracker, bind(), reset()
+### Community 74 - "validate_contracts.py"
+Cohesion: 0.07
+Nodes (34): connect(), export(), _fetch(), _jcs(), main(), _node(), _props(), _ref() (+26 more)
 
-### Community 74 - "test_backup_restore.py"
-Cohesion: 0.13
-Nodes (13): connect(), export(), _fetch(), _jcs(), main(), _node(), _props(), _ref() (+5 more)
+### Community 75 - "BudgetExceededError"
+Cohesion: 0.11
+Nodes (14): BudgetExceededError, _gateway_error(), PolicyError, deny(), embed(), embed(), chat(), deny() (+6 more)
 
 ### Community 76 - "C76: vectorCase, go_pkg_github_com_nats_io_nats_go, go_"
 Cohesion: 0.12
@@ -883,11 +865,11 @@ Nodes (23): vectorCase, errorCode(), find(), send(), setup(), stateOf(), taskOf(
 
 ### Community 77 - "removal.py"
 Cohesion: 0.12
-Nodes (22): agreement(), baseline_agreement(), baseline_links(), components(), counts(), detect(), drop_component(), drop_files() (+14 more)
+Nodes (21): agreement(), baseline_agreement(), baseline_links(), components(), detect(), drop_component(), drop_files(), evaluate() (+13 more)
 
 ### Community 78 - "KgClient"
-Cohesion: 0.08
-Nodes (15): KgClient, work(), work(), _migrate(), _no_retry_on_memory_limit(), guarded(), RunRecorder, kg_span() (+7 more)
+Cohesion: 0.11
+Nodes (9): KgClient, work(), work(), _migrate(), _no_retry_on_memory_limit(), kg_span(), test_init_schema_is_idempotent(), test_kg_write_read_and_read_transaction_rejects_writes() (+1 more)
 
 ### Community 79 - "A2aServerTest"
 Cohesion: 0.11
@@ -902,12 +884,12 @@ Cohesion: 0.06
 Nodes (35): environment, image, profiles, image, mem_limit, networks, ports, restart (+27 more)
 
 ### Community 82 - "Run 3: full benchmark set with `openai/gpt-6-luna` (2026-11-13)"
-Cohesion: 0.06
+Cohesion: 0.07
 Nodes (30): Cassette goldens and KG tests for the new detectors, Code input: directory against ACM (language and style detectors), Cost, Cost and time, Cost: calls, Decision and evidence limits (2026-11-12), Equivalence with the standalone upstream runner (TeaStore), Evaluation T3.9: classic against ArTEMiS (+22 more)
 
 ### Community 83 - "i18n.ts"
-Cohesion: 0.17
-Nodes (12): de, en, Key, CATALOGUES, getLanguage(), Params, setLanguage(), translate() (+4 more)
+Cohesion: 0.18
+Nodes (11): de, en, Key, CATALOGUES, getLanguage(), Params, setLanguage(), translate() (+3 more)
 
 ### Community 84 - "store.rs"
 Cohesion: 0.07
@@ -918,40 +900,40 @@ Cohesion: 0.11
 Nodes (9): answers_a_repeated_message_id_without_running_the_skill_again(), completes_a_valid_invocation_with_one_result_artifact_and_one_event(), Harness, harness(), RecoverSkill, rejects_invalid_invocations_from_the_vectors(), rejects_requests_without_a_valid_token(), serves_the_agent_card_and_the_status_route() (+1 more)
 
 ### Community 86 - "TaskSnapshot"
-Cohesion: 0.20
-Nodes (5): PluginCodeModelSourceTest, PluginCodeModelSource.Calls, PluginCodeModelSource.Calls, PluginCodeModelSource.Calls, PluginCodeModelSource.Calls
+Cohesion: 0.24
+Nodes (4): PluginCodeModelSource.Calls, PluginCodeModelSource.Calls, PluginCodeModelSource.Calls, PluginCodeModelSource.Calls
 
 ### Community 87 - "Element"
 Cohesion: 0.14
-Nodes (7): ElementStore, SourceElementStore, CosineSimilarity, RetrievalStrategy, TargetElementStore, Element, Pair
+Nodes (6): ElementStore, SourceElementStore, CosineSimilarity, RetrievalStrategy, TargetElementStore, Pair
 
 ### Community 88 - "C88: newRunId(), kg.ts, isMemoryLimit()"
 Cohesion: 0.09
 Nodes (14): llmMode(), newRunId(), isMemoryLimit(), KgClient, KgDriver, KgSession, KgTx, MemoryLimitError (+6 more)
 
-### Community 89 - "sandman_query/service.py"
-Cohesion: 0.03
-Nodes (50): MemoryLimitError, applicable(), scope(), load_min_roles(), load_plugin_grants(), archive_manifest(), cell(), Ctx (+42 more)
+### Community 89 - "Reader"
+Cohesion: 0.09
+Nodes (12): resolve(), change_set(), _limited(), paths(), report(), work(), traverse(), Reader (+4 more)
 
-### Community 90 - "Task routing map"
-Cohesion: 0.11
-Nodes (29): Spike T0.4 gateway and A2A interop, Authentication, Roles and Trusted Forwarding, Cypher Guard and NL Querying, NATS JetStream Event Bus, Inconsistency Lifecycle (ADR-0007), Concepts index, Plugin System (Extractors and Detectors), OpenWiki root index (+21 more)
+### Community 90 - "requirements.py"
+Cohesion: 0.12
+Nodes (12): clean_kind(), component_listing(), drop_lines(), extract(), extract_document(), _cell(), _csv(), extract() (+4 more)
 
-### Community 91 - "pathlib"
-Cohesion: 0.03
-Nodes (63): sentence_local_key(), clean_kind(), component_listing(), drop_lines(), extract(), extract_document(), _body(), _date() (+55 more)
+### Community 91 - "text.py"
+Cohesion: 0.12
+Nodes (13): _blocks(), extract(), _finish_sections(), _normalize(), _pieces(), _plain_blocks(), render_sentences(), _section() (+5 more)
 
 ### Community 92 - "C92: mediacache, mini/src/main/java/mini/MediaCache.jav"
 Cohesion: 0.11
 Nodes (11): MediaCache, MediaCache, MediaCacheTest, MediaCache, MediaCacheTest, MediaCache, MediaCacheTest, MediaCache (+3 more)
 
 ### Community 93 - "clear"
-Cohesion: 0.20
-Nodes (21): StackState, classSummary(), latestWorkflow(), needsReview(), totalFindings(), workflowActive(), workflowProgress(), shared (+13 more)
+Cohesion: 0.14
+Nodes (38): Ctx, Lifecycle, StackState, localizeError(), t(), classSummary(), connectSummary(), lastLines() (+30 more)
 
 ### Community 94 - "C94: Example, Feedback, .escape()"
-Cohesion: 0.16
-Nodes (4): Example, Entry, FeedbackAdaptation, FeedbackAdaptationTest
+Cohesion: 0.19
+Nodes (3): Entry, FeedbackAdaptation, FeedbackAdaptationTest
 
 ### Community 95 - "C95: resources/approaches.yaml, approaches, ardoco"
 Cohesion: 0.06
@@ -961,17 +943,13 @@ Nodes (34): approaches, ardoco, ardocode, decision-mention, lissa, stub-name-mat
 Cohesion: 0.11
 Nodes (14): callerKey, executor, Options, outcome, schemaRefs, seenEntry, Skill, SkillContext (+6 more)
 
-### Community 97 - "BudgetExceededError"
+### Community 97 - "build_site.py"
 Cohesion: 0.17
-Nodes (9): BudgetExceededError, _gateway_error(), PolicyError, deny(), embed(), embed(), chat(), deny() (+1 more)
+Nodes (19): build(), classify(), compose_comments(), describe_dir(), doc_links(), file_entry(), file_role(), first_paragraph() (+11 more)
 
 ### Community 98 - "a2a.test.ts"
 Cohesion: 0.08
-Nodes (19): CALLS, deref(), DIR, docs, load(), operations(), props(), responseSchema() (+11 more)
-
-### Community 99 - "test_convert.py"
-Cohesion: 0.18
-Nodes (16): ConversionError, blob(), fake(), test_converter_env_has_no_secrets(), test_crash_by_signal(), test_garbage_output_is_decoded_lossily(), test_memory_limit(), test_non_zero_exit_reports_last_stderr_line() (+8 more)
+Nodes (16): INVOCATION_EXTENSION, ServeOptions, SkillContext, Settings, ContractError, Contracts, SCHEMA_FILES, Event (+8 more)
 
 ### Community 100 - "C100: EventPublisher, fakeMsg, .Ack()"
 Cohesion: 0.10
@@ -987,11 +965,11 @@ Nodes (19): bulk(), by_key(), get(), labels_of(), mg(), node_id(), nodes_of(), p
 
 ### Community 103 - "ChatRequest"
 Cohesion: 0.10
-Nodes (14): ChatMessage, ChatRequest, ChatResponse, OpenAiLlmClient, Usage, trace_headers(), test_gateway_402_becomes_budget_exceeded(), test_reasoning_effort_is_not_sent_to_cloud_models() (+6 more)
+Nodes (15): ChatMessage, ChatRequest, ChatResponse, OpenAiLlmClient, Usage, trace_headers(), test_gateway_402_becomes_budget_exceeded(), test_reasoning_effort_is_not_sent_to_cloud_models() (+7 more)
 
 ### Community 104 - "create_app"
-Cohesion: 0.10
-Nodes (18): require_service(), TokenVerifier, ready(), create_app(), actor(), admin(), cancel_workflow(), create_request() (+10 more)
+Cohesion: 0.09
+Nodes (19): require_service(), TokenVerifier, ready(), create_app(), actor(), admin(), cancel_workflow(), create_request() (+11 more)
 
 ### Community 105 - "C105: rules.yaml, debounceSeconds, source"
 Cohesion: 0.06
@@ -1003,59 +981,59 @@ Nodes (22): canonCases, vecFile, load(), TestConformance(), TestGeneratedIDs(), 
 
 ### Community 107 - "test_alerts.py"
 Cohesion: 0.13
-Nodes (14): Alert, AlertEngine, budget_alert(), Clock, clock(), entries(), lines(), test_dead_events_and_budgets() (+6 more)
+Nodes (16): Alert, AlertEngine, budget_alert(), Clock, clock(), engine(), entries(), lines() (+8 more)
 
 ### Community 108 - "C108: Knowledge graph page template, History page templa"
 Cohesion: 0.08
 Nodes (33): Knowledge graph page template, History page template, Login page template, Project detail page template, Projects list page template, Resources page template (traverse and cAdvisor), Services page template, _services.html fragment (+25 more)
 
 ### Community 109 - "create_app"
-Cohesion: 0.08
-Nodes (21): create_app(), alerts_fragment(), api_cypher(), api_services(), gateway_fragment(), gateway_page(), graph_page(), headers() (+13 more)
+Cohesion: 0.09
+Nodes (20): create_app(), alerts_fragment(), api_cypher(), api_services(), gateway_fragment(), gateway_page(), graph_page(), http_error() (+12 more)
 
 ### Community 110 - ".check"
-Cohesion: 0.11
-Nodes (6): CodeStatementDetector, Validator, Verdict, CodeStatementToolsTest, LangChain4jOutsideArdocoPackage, LangChain4jOutsideArdocoPackage
+Cohesion: 0.08
+Nodes (8): ArchitecturalStyleIdDetector, CodeStatementDetector, Validator, Verdict, ProgrammingLanguageIdDetector, CodeStatementToolsTest, LangChain4jOutsideArdocoPackage, LangChain4jOutsideArdocoPackage
 
-### Community 111 - "CodeModelClient"
-Cohesion: 0.12
-Nodes (4): ArtemisApproach, ArtemisExarchApproach, CodeModelClient, File
+### Community 111 - "test_traverse_isolation.py"
+Cohesion: 0.11
+Nodes (29): count(), node_names(), seed(), service(), test_cartesian_product_hits_the_memory_limit(), test_cypher_box_rejects(), test_cypher_box_returns_table_and_graph(), test_database_errors_are_mapped_to_short_messages() (+21 more)
 
 ### Community 112 - "test_enrichment.py"
-Cohesion: 0.21
-Nodes (24): counts(), cypher(), default_reply(), enable(), FakeLlm, ingest_and_extract(), test_budget_exhaustion_blocks_the_workflow(), test_budget_exhaustion_wins_over_other_failures() (+16 more)
+Cohesion: 0.22
+Nodes (23): counts(), cypher(), default_reply(), enable(), ingest_and_extract(), test_budget_exhaustion_blocks_the_workflow(), test_budget_exhaustion_wins_over_other_failures(), chat() (+15 more)
 
-### Community 113 - "DetectionScenarioTest"
-Cohesion: 0.13
-Nodes (3): DetectionScenarioTest, FingerprintTest, PluginTest
+### Community 113 - "DetectorContext"
+Cohesion: 0.08
+Nodes (10): DetectionScope, DetectorContext, Finding, Involved, ScopeMode, PAIRWISE, WHOLE_PROJECT, StubUntracedDetector (+2 more)
 
 ### Community 114 - "test_extraction.py"
-Cohesion: 0.07
-Nodes (53): PublishError, helper(), Service, match_references(), art(), classified(), created(), cypher() (+45 more)
+Cohesion: 0.08
+Nodes (53): helper(), Service, match_references(), art(), classified(), created(), cypher(), cypher_write() (+45 more)
 
-### Community 115 - "test_documents.py"
-Cohesion: 0.12
-Nodes (12): ConversionError, converter_client(), to_markdown(), client(), run_skill(), test_converter_down_falls_back(), test_converter_rejection_falls_back_and_others_extract(), test_error_detail_is_bounded_and_network_errors_are_wrapped() (+4 more)
+### Community 115 - "test_evaluation_formats.py"
+Cohesion: 0.09
+Nodes (9): row(), test_cli_export_and_compare(), test_fetch_rows_pages(), test_sam_code_rows_use_model_id_and_file_path(), test_holm_textbook(), test_mcnemar(), test_prf_hand_computed(), test_variance_pilot() (+1 more)
 
-### Community 116 - "fakes.py"
-Cohesion: 0.15
-Nodes (5): contracts(), env(), Bus, FakeSkill, Router
+### Community 116 - "test_authz.py"
+Cohesion: 0.13
+Nodes (9): FakeReader, validate_problem(), validate_projects(), headers_for(), _matches(), _operations(), test_every_operation_is_covered(), test_matrix() (+1 more)
 
 ### Community 117 - "C117: ambiguous_python_import_0f11bdba2b85, ambiguous_py"
 Cohesion: 0.18
 Nodes (17): ask(), embed_graph(), FakeLlm, graph(), onehot(), test_citation_outside_rows_and_evidence_is_dropped(), test_cloud_project_uses_default_route(), test_cypher_only_and_dry_run_embed_nothing() (+9 more)
 
-### Community 118 - "Env"
-Cohesion: 0.18
-Nodes (17): Env, test_csrf_required_on_post(), test_cypher_endpoint_with_csrf(), test_fragment_polling_does_not_extend_the_idle_session(), test_html_routes_redirect_to_login(), test_json_routes_return_401(), test_login_body_is_capped(), test_login_sets_cookie_with_flags() (+9 more)
+### Community 118 - "embed"
+Cohesion: 0.12
+Nodes (12): embed(), one(), EmbedConfig, embedding_text(), fit(), _reusable(), _select(), _write() (+4 more)
 
 ### Community 119 - "C119: desktop/package.json, dependencies, cytoscape@^3.3"
 Cohesion: 0.08
 Nodes (30): dependencies, cytoscape@^3.34.4, @tauri-apps/api@^2.12.4, devDependencies, @tauri-apps/cli@^2.12.4, @types/cytoscape@^3.21.9, @types/node@^26.6.6, typescript@^7.0.2 (+22 more)
 
 ### Community 120 - "C120: cmd(), hasToken(), KeyInfo"
-Cohesion: 0.13
-Nodes (42): Ctx, hasToken(), KeyInfo, Lifecycle, loginConnect(), Project, SecretsState, SettingsInput (+34 more)
+Cohesion: 0.15
+Nodes (42): cmd(), connectSystem(), hasToken(), KeyInfo, loadAppSettings(), loginConnect(), Project, saveAppSettings() (+34 more)
 
 ### Community 121 - "C121: TokenVerifier, .Caller(), .CallerFromHeader()"
 Cohesion: 0.10
@@ -1071,15 +1049,15 @@ Nodes (31): condition, required, depends_on, code-extractor-ardoco, kg-migrate, 
 
 ### Community 124 - "UserStore"
 Cohesion: 0.07
-Nodes (4): now(), _later(), row_dict(), UserStore
+Nodes (3): _later(), row_dict(), UserStore
 
-### Community 125 - "Settings"
-Cohesion: 0.26
-Nodes (17): Settings, Recover, setup(), test_actor_rejected_from_non_orchestrator(), test_card_is_public(), test_eviction_never_drops_pending_entries(), test_invalid_output_fails_without_event(), test_planned_skill_is_rejected_not_implemented() (+9 more)
+### Community 125 - "test_graphview.py"
+Cohesion: 0.19
+Nodes (8): Entity, Plan, Refused, service(), guard(), test_cypher_scopes_the_guard_and_binds_the_project(), test_guard_error_becomes_graph_error(), test_long_text_is_cut_and_marked()
 
 ### Community 126 - "Stack"
-Cohesion: 0.07
-Nodes (20): impact(), test_second_ingestion_reports_changed_requirement_and_linked_elements(), test_decision_is_linked_and_listed_when_the_named_file_changes(), test_declared_link_is_confirmed_and_resolves_the_untraced_requirement(), console(), links(), post_form(), reviewable() (+12 more)
+Cohesion: 0.10
+Nodes (14): impact(), test_second_ingestion_reports_changed_requirement_and_linked_elements(), test_decision_is_linked_and_listed_when_the_named_file_changes(), test_declared_link_is_confirmed_and_resolves_the_untraced_requirement(), console(), links(), post_form(), reviewable() (+6 more)
 
 ### Community 127 - "C127: test_dashboard.py, compose_command(), dashboard()"
 Cohesion: 0.14
@@ -1094,24 +1072,24 @@ Cohesion: 0.07
 Nodes (30): required, type, properties, description, required, type, description, required (+22 more)
 
 ### Community 130 - "a2a.ts"
-Cohesion: 0.08
-Nodes (25): express@^5.3.0, ACTOR_KEY, CardRaw, dataPart(), ERROR_KEY, Executor, Outcome, serve() (+17 more)
+Cohesion: 0.11
+Nodes (20): ACTOR_KEY, CardRaw, ERROR_KEY, Outcome, serve(), SKILL_KEY, SkillResult, WORKFLOW_KEY (+12 more)
 
 ### Community 131 - "CodeModelEquivalenceTest"
 Cohesion: 0.16
 Nodes (3): BenchmarkCode, Entry, CodeModelEquivalenceTest
 
 ### Community 132 - "resources.py"
-Cohesion: 0.20
-Nodes (6): Cadvisor, cpu_rate(), _number(), parse(), _seconds(), Usage
+Cohesion: 0.17
+Nodes (8): Cadvisor, cpu_rate(), _number(), parse(), _seconds(), Usage, test_parse_garbage(), test_parse_maps_compose_services_limits_and_cpu()
 
 ### Community 133 - "DetectorContext"
-Cohesion: 0.11
-Nodes (8): ArdocoIdDetector, Cached, KgInput, LinkPair, ModelElement, Sentence, Version, ArdocoIdDetectorTest
+Cohesion: 0.07
+Nodes (10): Live run on TeaStore and MediaStore (2026-11-12, `openai/gpt-6-luna`, `cloud-allowed`), ArdocoIdDetector, ArtemisIdDetector, CodeModelSource, KgInput, LinkPair, ModelElement, Sentence (+2 more)
 
 ### Community 134 - "C134: test_planner.py, Harness, .calls()"
-Cohesion: 0.20
-Nodes (18): h(), Harness, reply(), step(), test_approval_needs_a_user_actor(), test_approve_runs_exactly_once(), test_expired_plan_cannot_be_approved(), test_injection_text_stays_inside_the_fence() (+10 more)
+Cohesion: 0.21
+Nodes (17): h(), Harness, reply(), step(), test_approval_needs_a_user_actor(), test_approve_runs_exactly_once(), test_expired_plan_cannot_be_approved(), test_injection_text_stays_inside_the_fence() (+9 more)
 
 ### Community 135 - "C135: ambiguous_python_import_2d2c25cb8c66, test_auto.py"
 Cohesion: 0.23
@@ -1121,49 +1099,45 @@ Nodes (18): ask(), enable(), Router, _stub(), test_auto_dispatches_to_each_enabl
 Cohesion: 0.07
 Nodes (29): description, owner, properties, required, type, description, required, type (+21 more)
 
-### Community 137 - "test_cli.py"
-Cohesion: 0.09
-Nodes (21): kind_rule(), main(), env(), kind_of(), multipart(), server(), test_adr_rules_come_after_user_rules(), test_default_adr_rules() (+13 more)
+### Community 137 - "test_documents.py"
+Cohesion: 0.11
+Nodes (13): ConversionError, converter_client(), to_markdown(), client(), run_skill(), test_converter_down_falls_back(), test_converter_rejection_falls_back_and_others_extract(), test_error_detail_is_bounded_and_network_errors_are_wrapped() (+5 more)
 
 ### Community 138 - "gateway.py"
-Cohesion: 0.11
-Nodes (19): add_rates(), GatewaySnapshot, _group(), parse_budgets(), parse_metrics(), quantile(), Row, Sample (+11 more)
+Cohesion: 0.10
+Nodes (21): add_rates(), Budget, GatewayClient, GatewaySnapshot, _group(), parse_budgets(), parse_metrics(), quantile() (+13 more)
 
-### Community 139 - "pytest"
-Cohesion: 0.04
-Nodes (45): Entity, Plan, Refused, service(), guard(), test_cypher_scopes_the_guard_and_binds_the_project(), test_guard_error_becomes_graph_error(), test_long_text_is_cut_and_marked() (+37 more)
-
-### Community 140 - "SkillContext"
-Cohesion: 0.14
-Nodes (10): SkillContext, SkillResult, run(), run(), run(), test_status_reports_working_while_a_skill_runs(), run(), Extract (+2 more)
+### Community 140 - "Runner"
+Cohesion: 0.12
+Nodes (4): Intents, Runner, with_agreement(), test_agreement_count_is_the_number_of_distinct_approaches_per_pair()
 
 ### Community 141 - "t24_guided.py"
 Cohesion: 0.09
 Nodes (21): build_updates(), code_files(), copy_back(), f1_of(), failed_steps(), git_head(), Guide, main() (+13 more)
 
 ### Community 142 - "GraphError"
-Cohesion: 0.25
-Nodes (5): GraphError, GraphService, in_project(), ConsoleGraph, visible()
+Cohesion: 0.05
+Nodes (41): cap(), collect(), edge_element(), eid(), GraphError, GraphService, work(), in_project() (+33 more)
 
 ### Community 143 - "register"
 Cohesion: 0.15
 Nodes (19): attempt(), audit(), register(), cancel(), event_list(), event_page(), events_fragment(), events_page() (+11 more)
 
 ### Community 144 - "Env"
-Cohesion: 0.09
-Nodes (34): SkillError, Env, output_and_event(), run_manual(), statuses(), test_action_key_vectors(), test_agent_activity_is_stored_while_running_and_dropped_after(), test_blocked_workflow_retry_resumes_and_non_blocked_conflicts() (+26 more)
+Cohesion: 0.10
+Nodes (32): SkillError, Env, output_and_event(), run_manual(), statuses(), test_action_key_vectors(), test_agent_activity_is_stored_while_running_and_dropped_after(), test_blocked_workflow_retry_resumes_and_non_blocked_conflicts() (+24 more)
 
-### Community 145 - "ArdocodeApproachTest"
-Cohesion: 0.08
-Nodes (13): Acceptance criteria, Constraints, Context, Decisions (defaults taken 2026-11-12), Findings (2026-11-12, source of `21ef682`), Goal, Risks, Rollback (+5 more)
+### Community 145 - "test_models.py"
+Cohesion: 0.19
+Nodes (17): keys(), pairs(), pcm(), test_duplicate_ids_first_wins(), test_every_key_occurs_in_source(), test_file_key_id_is_skipped_and_names_bounded(), test_hostile_xml_is_rejected(), test_malformed_xml_raises() (+9 more)
 
 ### Community 146 - "C146: description, required, type"
 Cohesion: 0.07
 Nodes (28): description, required, type, properties, description, required, type, enum (+20 more)
 
 ### Community 147 - "traceview.ts"
-Cohesion: 0.16
-Nodes (23): columnLabel(), columnOf(), COLUMNS, columnsLayout(), filterLinks(), findingOpen(), worstSeverity(), Detail (+15 more)
+Cohesion: 0.15
+Nodes (24): columnLabel(), columnOf(), COLUMNS, columnsLayout(), filterLinks(), findingOpen(), worstSeverity(), Detail (+16 more)
 
 ### Community 148 - "C148: go_pkg_github_com_openai_openai_go_v3, go_pkg_gith"
 Cohesion: 0.10
@@ -1173,29 +1147,33 @@ Nodes (10): gatewayError(), traceOpts(), Traceparent(), BudgetExceededError, Cha
 Cohesion: 0.13
 Nodes (8): sink, Error, Contracts, leaves(), normalize(), BuildEvent(), Event, PublishOptions
 
-### Community 151 - "protocol.rs"
-Cohesion: 0.16
-Nodes (20): TaskState, Completed, Failed, Rejected, Submitted, Working, error_body(), Invocation (+12 more)
+### Community 151 - "CodeService"
+Cohesion: 0.18
+Nodes (4): Body, CodeService, Limits, Item
 
-### Community 152 - "json"
-Cohesion: 0.03
-Nodes (51): build(), cmd_gold(), cmd_run(), execute(), work(), inc(), jsonable(), load() (+43 more)
+### Community 152 - "sys"
+Cohesion: 0.04
+Nodes (36): write_atomic(), test_write_atomic_failure_keeps_target(), test_write_atomic_replaces_and_leaves_nothing(), download(), main(), sha256(), verify(), with_retry() (+28 more)
 
 ### Community 153 - "C153: schema.yaml, description, owner"
 Cohesion: 0.09
 Nodes (21): description, owner, description, owner, description, owner, description, owner (+13 more)
 
-### Community 154 - "3. Design"
-Cohesion: 0.20
-Nodes (10): 3.1 One shared classifier (uniform result), 3.2 New kind `documentation`, 3.3 Ignored files, 3.4 Folder tree and folding, 3.5 From decisions to rules, 3.6 The managed block in `sandman.yaml`, 3.7 Feature parity, 3.8 Review check before ingestion (Q4) (+2 more)
+### Community 154 - "test_text.py"
+Cohesion: 0.24
+Nodes (15): keys(), run(), sentences(), test_abbreviations_and_hard_wrapped_lines(), test_crlf_empty_and_invalid_bytes(), test_dispatch_by_format_extension_kind_and_fallback(), test_duplicates_get_occurrence_suffix_and_insertion_changes_no_other_key(), test_headings_setext_nesting_and_duplicates() (+7 more)
 
 ### Community 155 - "C155: traceview.js, applyFilters(), build()"
 Cohesion: 0.18
 Nodes (25): applyFilters(), build(), checked(), clearSelection(), columnOf(), columnsLayout(), el(), filterLinks() (+17 more)
 
-### Community 156 - "metrics_t27.py"
-Cohesion: 0.16
-Nodes (16): answers(), enroll(), evaluate(), gold_file(), logged_names(), macro(), main(), predicted() (+8 more)
+### Community 156 - "labeling.py"
+Cohesion: 0.18
+Nodes (10): _agreement(), disagreement_sheet(), load_exports(), sample(), score(), stratum(), view(), write_sheet() (+2 more)
+
+### Community 157 - "test_evaluation_nlquery.py"
+Cohesion: 0.18
+Nodes (10): item(), test_baseline_matches_like_the_service(), test_classify_posts_auto_and_records_errors(), test_cli_end_to_end(), test_confusion(), test_counts_do_not_claim_target(), test_exec_accuracy(), test_leakage() (+2 more)
 
 ### Community 158 - "C158: ambiguous_python_import_df7ecd1e44a4, test_impact."
 Cohesion: 0.20
@@ -1210,8 +1188,8 @@ Cohesion: 0.14
 Nodes (13): neo4jTx, RunRecorder, RunStart, Usage, Writer, NewWithDriver(), Now(), neoErr() (+5 more)
 
 ### Community 161 - "test_sampler.py"
-Cohesion: 0.40
-Nodes (10): Clock, make(), poller(), rows(), test_gateway_counters_are_summed_per_virtual_key(), test_missing_entries_and_no_gateway_do_not_break_sampling(), test_one_row_set_per_interval_with_health_and_tasks(), test_prune_removes_exactly_rows_older_than_retention() (+2 more)
+Cohesion: 0.35
+Nodes (11): Entry, Clock, make(), poller(), rows(), test_gateway_counters_are_summed_per_virtual_key(), test_missing_entries_and_no_gateway_do_not_break_sampling(), test_one_row_set_per_interval_with_health_and_tasks() (+3 more)
 
 ### Community 162 - "FakeGateway"
 Cohesion: 0.17
@@ -1221,9 +1199,9 @@ Nodes (4): ClassificationTask, ClassifierTest, LissaEmbedderTest, FakeGateway
 Cohesion: 0.13
 Nodes (14): edges, from, kind, to, glossary, term, text, intro (+6 more)
 
-### Community 164 - "test_auth_unit.py"
-Cohesion: 0.15
-Nodes (16): authorize(), plugin_principal(), code(), test_actor_and_unrestricted_admin(), test_admin_operations_need_unrestricted_admin(), test_deny_messages(), test_load_min_roles_reads_operation_roles(), test_load_plugin_grants() (+8 more)
+### Community 164 - "llm.ts"
+Cohesion: 0.19
+Nodes (10): BudgetExceededError, ChatMessage, ChatRequest, ChatResponse, gatewayError(), LOCAL_ONLY, OpenAiLlmClient, PolicyError (+2 more)
 
 ### Community 165 - "C165: description, owner, properties"
 Cohesion: 0.05
@@ -1233,13 +1211,13 @@ Nodes (38): properties, description, required, type, description, required, type
 Cohesion: 0.07
 Nodes (28): description, required, type, required, type, description, required, type (+20 more)
 
-### Community 167 - "ArtemisApproachBase"
-Cohesion: 0.09
-Nodes (10): ArtemisApproachBase, Flavor, CLASS, COMPONENT, DATAFILE, EXARCH, TRANSARC, ArtemisClassApproach (+2 more)
+### Community 167 - "CodeModelClient"
+Cohesion: 0.07
+Nodes (14): ArtemisApproach, ArtemisApproachBase, Flavor, CLASS, COMPONENT, DATAFILE, EXARCH, TRANSARC (+6 more)
 
 ### Community 168 - "hashlib"
 Cohesion: 0.04
-Nodes (35): contracts(), settings(), build(), config_hashes(), docker_images(), evaluation(), git_state(), main() (+27 more)
+Nodes (35): build(), cmd_gold(), cmd_run(), execute(), work(), inc(), jsonable(), load() (+27 more)
 
 ### Community 169 - "C169: arc, constanttimeeq, auth.rs"
 Cohesion: 0.11
@@ -1257,33 +1235,37 @@ Nodes (11): ChatMessage, ChatRequest, ChatResponse, LlmClient, LlmError, BudgetE
 Cohesion: 0.16
 Nodes (16): add(), applyFilters(), checked(), drawLegend(), fail(), fill(), get(), hue() (+8 more)
 
+### Community 173 - "setup_logging"
+Cohesion: 0.13
+Nodes (8): enabled(), JsonFormatter, setup_logging(), _trace_ids(), lifespan(), lifespan(), lifespan(), lifespan()
+
 ### Community 174 - "test_server.py"
+Cohesion: 0.19
+Nodes (14): session(), Ctx, call(), open_session(), recording(), handler(), test_all_tools_are_listed(), test_both_as_of_values_are_rejected_without_a_request() (+6 more)
+
+### Community 175 - "test_models.py"
 Cohesion: 0.18
-Nodes (12): session(), Ctx, call(), open_session(), recording(), handler(), test_all_tools_are_listed(), test_both_as_of_values_are_rejected_without_a_request() (+4 more)
+Nodes (8): add_warnings(), _attr(), extract(), _Lines, _local(), _parse(), _pcm_items(), _uml_items()
 
-### Community 175 - "models.py"
-Cohesion: 0.09
-Nodes (25): add_warnings(), _attr(), extract(), _Lines, _local(), _parse(), _pcm_items(), _uml_items() (+17 more)
-
-### Community 176 - "test_corenlp_gateway.py"
-Cohesion: 0.14
-Nodes (12): caller(), compose_service(), gateway(), networks(), request(), test_a_container_on_internal_cannot_reach_the_gateway_but_a_caller_on_corenlp_can(), test_allowed_requests_carry_only_the_gateway_credentials(), test_credentials_are_in_no_compose_file_or_container_setting() (+4 more)
+### Community 176 - ".execute"
+Cohesion: 0.23
+Nodes (6): dataPart(), Executor, Skill, SkillError, textPart(), timestamp()
 
 ### Community 177 - "C177: cap_add, cap_drop, depends_on"
 Cohesion: 0.09
 Nodes (22): cap_add, cap_drop, depends_on, entrypoint, environment, group_add, image, mem_limit (+14 more)
 
-### Community 178 - "LissaChat"
-Cohesion: 0.18
-Nodes (3): LissaChat, ReasoningClassifier, SimpleClassifier
+### Community 178 - "Classifier"
+Cohesion: 0.15
+Nodes (5): Classifier, Runnable, LissaChat, ReasoningClassifier, SimpleClassifier
 
 ### Community 180 - "C180: Testing index, Testing and CI, Path-filtered GitHu"
 Cohesion: 0.12
 Nodes (21): Testing index, Testing and CI, Path-filtered GitHub Actions CI pipeline, Cross-language conformance vectors, Contract validation (validate_contracts.py), e2e walking skeleton test, Make targets (test, lint, guard, contracts, e2e), Network-free in-process unit tests (ASGITransport, MockTransport) (+13 more)
 
-### Community 181 - "GraphService"
+### Community 181 - "ProjectStats"
 Cohesion: 0.10
-Nodes (12): schema_names(), _count(), _grouped(), one(), Stats, seed(), test_failing_queries_show_na_only_for_that_figure(), test_figures_match_hand_computed_values() (+4 more)
+Nodes (13): schema_names(), _count(), _grouped(), ProjectStats, one(), Stats, seed(), test_failing_queries_show_na_only_for_that_figure() (+5 more)
 
 ### Community 182 - "test_check_env.py"
 Cohesion: 0.19
@@ -1293,9 +1275,9 @@ Nodes (19): run(), run_without_creating(), test_compose_ollama_without_key_ok(),
 Cohesion: 0.09
 Nodes (21): additionalProperties, items, maxItems, type, maximum, minimum, type, additionalProperties (+13 more)
 
-### Community 185 - "TransitionTableTest"
-Cohesion: 0.12
-Nodes (9): Lifecycle, Status, ACCEPTED, DEFERRED, OPEN, REJECTED, REOPENED, RESOLVED (+1 more)
+### Community 185 - "test_requirements.py"
+Cohesion: 0.26
+Nodes (12): reqs(), test_csv_empty_and_header_only(), test_csv_missing_column_and_limits_raise(), test_csv_quoting_bom_crlf_and_lines(), test_csv_wide_header_fast(), test_markdown_duplicate_id_warns(), test_markdown_heading_in_fenced_code_is_ignored(), test_markdown_levels_ids_and_bodies() (+4 more)
 
 ### Community 186 - "C186: tlr-agent THIRD-PARTY licenses, ArDoCo (MIT, 2.1.0"
 Cohesion: 0.13
@@ -1314,36 +1296,32 @@ Cohesion: 0.22
 Nodes (21): closeConfirm(), confirmWrite(), copy(), currentEdits(), drawSummary(), drawTree(), effective(), el() (+13 more)
 
 ### Community 190 - "Task routing map"
-Cohesion: 0.09
-Nodes (33): SANDMAN CLI, Integrations index, Extraction Agent, eventPublished outbox flag (at-least-once), extract-artifact-versions skill, Deduplicating ingestion flow, Content-hash versioning transaction, Inconsistency Agent (+25 more)
+Cohesion: 0.06
+Nodes (62): Spike T0.4 gateway and A2A interop, Authentication, Roles and Trusted Forwarding, Cypher Guard and NL Querying, NATS JetStream Event Bus, Inconsistency Lifecycle (ADR-0007), Concepts index, Plugin System (Extractors and Detectors), OpenWiki root index (+54 more)
 
 ### Community 191 - "CorenlpClientTest"
-Cohesion: 0.16
-Nodes (8): Eolonly, AUTO, FALSE, TRUE, Provider, CorenlpClientTest, Reply, Seen
+Cohesion: 0.07
+Nodes (11): Eolonly, AUTO, FALSE, TRUE, Provider, CorenlpClientTest, Reply, Seen (+3 more)
 
 ### Community 192 - "C192: events.ts, buildEvent(), connectJetStream()"
-Cohesion: 0.09
-Nodes (25): buildEvent(), CONSUMER_BACKOFF, consumerConfig(), eventFromJson(), eventToJson(), handleMessage(), Handler, JetStreamHandle (+17 more)
+Cohesion: 0.15
+Nodes (15): buildEvent(), CONSUMER_BACKOFF, consumerConfig(), eventFromJson(), eventToJson(), handleMessage(), Handler, JetStreamHandle (+7 more)
 
 ### Community 193 - "C193: Outer.java, Inner, .go()"
 Cohesion: 0.11
 Nodes (8): Color, GREEN, RED, Inner, Outer, Shape, Helper, OuterTest
 
-### Community 195 - "register"
-Cohesion: 0.19
-Nodes (10): memory_ratio(), parse_size(), register(), api_history(), chosen(), history_page(), project_page(), projects_page() (+2 more)
+### Community 195 - "Spike T3.8: ArTEMiS runners and the new code extractor"
+Cohesion: 0.17
+Nodes (9): Live run on TeaStore (2026-11-12, `qwen3:4b`, `local-only`), Mapping notes, Result table, Scope, Spike T3.8: ArTEMiS runners and the new code extractor, U2: source analysis, U3: determinism, U4: ACM size (+1 more)
 
 ### Community 197 - "C197: Env, Error, .Error()"
 Cohesion: 0.17
 Nodes (10): Env, Error, DefaultContractsDir(), errf(), FromEnv(), LLMMode(), readFile(), env() (+2 more)
 
-### Community 198 - "tlr/ModuleRulesTest.java"
-Cohesion: 0.17
-Nodes (3): ModuleRulesTest, VersionTest, StanfordPipelineOutsideProvider
-
-### Community 199 - "test_knowledge_extract.py"
-Cohesion: 0.53
-Nodes (4): by_key(), test_alias_elements_hold_all_names_of_one_reference(), test_content_hashes_do_not_depend_on_key_order(), test_declared_elements_get_decl_keys_under_the_file_element()
+### Community 199 - "pytest"
+Cohesion: 0.02
+Nodes (67): contracts(), settings(), _bolt_ping(), _nats_ping(), nats_url(), test_memory_limit_is_not_retried(), test_publish_consume_round_trip_with_deduplication(), traverse() (+59 more)
 
 ### Community 200 - "C200: tauri.conf.json, app, security"
 Cohesion: 0.11
@@ -1361,10 +1339,6 @@ Nodes (17): current(), derive_task(), enable(), factory(), extract_current(), Fa
 Cohesion: 0.33
 Nodes (7): element_row(), finding_row(), link_row(), test_element_detail_validates(), test_unknown_element_is_404_and_bad_id_is_400(), test_view_groups_findings_and_validates(), test_view_truncates_at_cap()
 
-### Community 204 - "embed"
-Cohesion: 0.13
-Nodes (11): embed(), one(), EmbedConfig, embedding_text(), fit(), _reusable(), _select(), _write() (+3 more)
-
 ### Community 205 - "C205: g(), h(), m()"
 Cohesion: 0.13
 Nodes (17): g(), h(), m(), Mu(), v(), w(), y(), be() (+9 more)
@@ -1378,16 +1352,16 @@ Cohesion: 0.42
 Nodes (18): healthcheck, healthcheck, healthcheck, healthcheck, healthcheck, interval, retries, start_period (+10 more)
 
 ### Community 209 - "T-classification-review Classification overview and correction"
-Cohesion: 0.12
-Nodes (15): 10. Decisions on the open points, 11. Risks, 2. Goals and non-goals, 4.1 New command `sandman classify DIR`, 4.2 Mockup: default output, 4.3 Mockup: interactive loop, 4. CLI, 5. Desktop app (+7 more)
+Cohesion: 0.09
+Nodes (22): 10. Decisions on the open points, 11. Risks, 2. Goals and non-goals, 3.3 Ignored files, 3.4 Folder tree and folding, 3.5 From decisions to rules, 3.6 The managed block in `sandman.yaml`, 3.7 Feature parity (+14 more)
 
 ### Community 210 - "C210: status.rs, formats_known_unix_times(), now_rfc3339"
 Cohesion: 0.17
 Nodes (5): formats_known_unix_times(), now_rfc3339(), rfc3339_from_unix(), State, StatusTracker
 
 ### Community 211 - "C211: ids.ts, byUtf8(), canonicalJson()"
-Cohesion: 0.13
-Nodes (21): authenticatorFor(), bearerToken(), ORCHESTRATOR, PLUGIN_PREFIX, QUERY_SERVICE, TokenVerifier, byUtf8(), canonicalJson() (+13 more)
+Cohesion: 0.21
+Nodes (15): byUtf8(), canonicalJson(), evidenceHash(), fingerprint(), normalizeConceptName(), sectionLocalKey(), sentenceLocalKey(), SEP (+7 more)
 
 ### Community 212 - "C212: sandman_dashboard/static/graph.js, add(), applyFil"
 Cohesion: 0.16
@@ -1398,8 +1372,8 @@ Cohesion: 0.17
 Nodes (9): Acceptance criteria, Constraints, Context, Decisions, Goal, Password login that returns a token, and a login switch in the desktop app, Risks, Rollback (+1 more)
 
 ### Community 215 - "perf.py"
-Cohesion: 0.06
-Nodes (40): Compose, count_workload(), docker_api(), evaluate(), file_mix(), filler_schema(), generate(), http_latency() (+32 more)
+Cohesion: 0.07
+Nodes (36): Compose, count_workload(), docker_api(), evaluate(), file_mix(), filler_schema(), generate(), http_latency() (+28 more)
 
 ### Community 216 - "tests/test_console_graph.py"
 Cohesion: 0.19
@@ -1411,7 +1385,7 @@ Nodes (8): involved(), mg(), page(), test_changed_sentence_shows_text_position_l
 
 ### Community 218 - "now"
 Cohesion: 0.08
-Nodes (16): document_format(), _write(), work(), ExtractSkill, stub(), work(), work(), work() (+8 more)
+Nodes (13): now(), RunRecorder, test_cleanup_stale_removes_only_facts_created_by_unfinished_runs(), test_run_recorder_takes_replay_mode_from_env(), document_format(), ExtractSkill, stub(), work() (+5 more)
 
 ### Community 219 - "test_embedding.py"
 Cohesion: 0.26
@@ -1422,24 +1396,24 @@ Cohesion: 0.12
 Nodes (17): cap_drop, environment, group_add, mem_limit, networks, pids_limit, read_only, restart (+9 more)
 
 ### Community 221 - "C221: config.ts, ConfigError, DEFAULT_CONTRACTS_DIR"
-Cohesion: 0.18
-Nodes (12): actorFromMetadata(), ForbiddenError, ConfigError, DEFAULT_CONTRACTS_DIR, Env, LLM_MODES, LlmMode, readFile() (+4 more)
+Cohesion: 0.20
+Nodes (10): ConfigError, DEFAULT_CONTRACTS_DIR, Env, LLM_MODES, LlmMode, readFile(), requireSettings(), settingsFromEnv() (+2 more)
 
-### Community 222 - "project.ts"
-Cohesion: 0.24
-Nodes (18): cmd(), loadAppSettings(), saveAppSettings(), localizeError(), lastLines(), stackLabel(), windowTitle(), showStart() (+10 more)
+### Community 222 - "test_synthesis.py"
+Cohesion: 0.31
+Nodes (10): answer(), ask(), reply(), test_answer_with_valid_citations(), test_foreign_citation_is_regenerated_once(), test_injection_in_rows_stays_inside_the_data_block(), test_llm_failure_keeps_rows(), test_no_synthesis_for_cypher_only_or_without_llm() (+2 more)
 
 ### Community 223 - "C223: test_decisions.py, Any, parametrize"
 Cohesion: 0.18
 Nodes (10): run(), test_madr2_bullets(), test_madr3_front_matter(), test_name_falls_back_to_file_stem(), test_no_decision_section_keeps_element_and_warns(), test_nygard(), test_repository_adrs(), test_superseded() (+2 more)
 
-### Community 224 - "os"
-Cohesion: 0.04
-Nodes (40): build(), parse_targets(), test_parse_targets(), download(), main(), sha256(), verify(), apply_limits() (+32 more)
+### Community 224 - "contract.test.ts"
+Cohesion: 0.25
+Nodes (9): CALLS, deref(), DIR, docs, load(), operations(), props(), responseSchema() (+1 more)
 
-### Community 225 - "test_evaluation_nlquery.py"
+### Community 225 - "T3.9 ArTEMiS inconsistency detectors and ArTEMiS as the default"
 Cohesion: 0.18
-Nodes (10): item(), test_baseline_matches_like_the_service(), test_classify_posts_auto_and_records_errors(), test_cli_end_to_end(), test_confusion(), test_counts_do_not_claim_target(), test_exec_accuracy(), test_leakage() (+2 more)
+Nodes (10): Acceptance criteria, Constraints, Context, Decisions (defaults taken 2026-11-12), Goal, Results (2026-11-13), Risks, Rollback (+2 more)
 
 ### Community 226 - "C226: Cytoscape MIT license, htmx Zero-Clause BSD licens"
 Cohesion: 0.15
@@ -1449,9 +1423,17 @@ Nodes (17): Cytoscape MIT license, htmx Zero-Clause BSD license, admin.html user
 Cohesion: 0.12
 Nodes (15): site fonts README (SIL OFL 1.1), Inter font, JetBrains Mono font, SANDMAN Architecture Map (index.html), components.json data source, init(), layout() zone grid layout, mark() highlight and tour state (+7 more)
 
+### Community 228 - "test_knowledge_links.py"
+Cohesion: 0.47
+Nodes (8): art(), declared(), run(), test_declared_links_are_active_confirmed_and_follow_new_versions(), test_deleting_the_knowledge_file_deactivates_its_links(), test_reference_to_a_path_of_another_project_resolves_to_nothing(), test_unresolved_reference_gives_one_warning_and_no_link(), ver()
+
 ### Community 229 - "export.rs"
 Cohesion: 0.17
 Nodes (22): bad_option(), benchmark_args(), benchmark_args_hold_no_token_and_gate_the_options(), benchmark_env(), BENCHMARK_FORMATS, child_environment_carries_token_and_url(), count_rows(), counts_rows_without_header_and_blank_lines() (+14 more)
+
+### Community 230 - "subprocess"
+Cohesion: 0.29
+Nodes (5): snapshot(), test_schema_version_and_idempotent_migrate(), llm_replay_status(), stack(), test_replay_is_deterministic()
 
 ### Community 231 - "C231: extraction/plugins.yaml, builtin, converter"
 Cohesion: 0.12
@@ -1469,29 +1451,33 @@ Nodes (8): impact(), mg(), test_changes_and_distance_two_path(), test_depth_one_
 Cohesion: 0.34
 Nodes (10): element(), item(), reply(), setup(), test_console_button_and_escaped_text(), test_grounded_result_is_returned_and_recorded(), test_off_by_default_makes_no_llm_call(), test_schema_violation_or_failure_records_nothing() (+2 more)
 
-### Community 235 - "test_synthesis.py"
-Cohesion: 0.31
-Nodes (10): answer(), ask(), reply(), test_answer_with_valid_citations(), test_foreign_citation_is_regenerated_once(), test_injection_in_rows_stays_inside_the_data_block(), test_llm_failure_keeps_rows(), test_no_synthesis_for_cypher_only_or_without_llm() (+2 more)
+### Community 235 - "T3.8 ArTEMiS TLR approaches, ArTEMiS SAD-SAM-code approaches and the new code extractor"
+Cohesion: 0.18
+Nodes (10): Acceptance criteria, Constraints, Context, Decisions (defaults taken 2026-11-12), Findings (2026-11-12, source of `21ef682`), Goal, Risks, Rollback (+2 more)
+
+### Community 236 - "test_prune.py"
+Cohesion: 0.46
+Nodes (4): counts(), prune(), seed(), test_prune_removes_old_and_keeps_referenced()
 
 ### Community 237 - "test_sandman_ingest.py"
-Cohesion: 0.23
-Nodes (13): Mock, run(), server(), test_empty_token_fails_before_any_request(), test_failed_workflow_fails_step_with_status(), test_http_error_fails_with_status_code(), test_impact_failure_only_warns(), test_impact_summary_can_be_disabled_and_needs_success() (+5 more)
+Cohesion: 0.38
+Nodes (12): run(), server(), test_empty_token_fails_before_any_request(), test_failed_workflow_fails_step_with_status(), test_http_error_fails_with_status_code(), test_impact_failure_only_warns(), test_impact_summary_can_be_disabled_and_needs_success(), test_impact_summary_is_written_after_success() (+4 more)
 
 ### Community 238 - "build_server"
-Cohesion: 0.21
-Nodes (16): Tools, Tools, build_server(), ask(), get_element(), get_inconsistency(), get_ingestion_impact(), get_schema() (+8 more)
+Cohesion: 0.19
+Nodes (22): Tools, Tools, Code tools, Tools, build_server(), ask(), code_overview(), get_code_element() (+14 more)
 
 ### Community 239 - "DeriveSkill"
-Cohesion: 0.16
+Cohesion: 0.18
 Nodes (3): DeriveSkill, Item, listing()
 
 ### Community 240 - "src-tauri/src/lib.rs"
 Cohesion: 0.15
 Nodes (7): open_external(), pick_files(), pick_folder(), pick_save(), quit_app(), reveal_file(), set_title()
 
-### Community 241 - "InMemoryEventBus"
-Cohesion: 0.13
-Nodes (4): build_event(), Event, event_published(), InMemoryEventBus
+### Community 241 - "sandman_query/traceview.py"
+Cohesion: 0.43
+Nodes (3): _compact(), element(), trace_view()
 
 ### Community 242 - "C242: if, needs, runs-on"
 Cohesion: 0.14
@@ -1501,33 +1487,33 @@ Nodes (15): if, needs, runs-on, steps, if, needs, runs-on, steps (+7 more)
 Cohesion: 0.16
 Nodes (15): steps, python, rust, if, needs, runs-on, steps, if (+7 more)
 
-### Community 244 - "HostileInputTest"
-Cohesion: 0.10
-Nodes (3): Staging, SimpleFileVisitor<>, HostileInputTest
-
 ### Community 245 - "C245: contracts.rs, ContractError, .fmt()"
 Cohesion: 0.24
 Nodes (3): ContractError, Contracts, SCHEMA_FILES
 
-### Community 246 - "NlService"
-Cohesion: 0.16
-Nodes (5): NlService, auto(), candidates(), classify(), valid()
+### Community 246 - "test_client.py"
+Cohesion: 0.24
+Nodes (8): ApiError, client_for(), test_connection_error_hides_details(), test_error_carries_status_and_problem_detail(), test_error_without_problem_body_uses_reason(), test_get_sends_url_params_and_bearer_header(), handler(), test_post_sends_json_body()
 
-### Community 247 - "knowledge.py"
-Cohesion: 0.17
-Nodes (7): alias_key(), aliases_by_reference(), extract(), KnowledgeError, parse(), _pointer(), validate()
+### Community 247 - "e2e/test_console_graph.py"
+Cohesion: 0.36
+Nodes (4): admin_password(), console(), nodes(), test_graph_of_the_e2e_project()
 
 ### Community 248 - "sha256_hex"
-Cohesion: 0.15
-Nodes (16): canonical_json(), sha256_hex(), stable_id(), key(), input_key(), test_component_without_text_hashes_the_name(), test_trace_link_vector_config_hash_and_id(), art() (+8 more)
+Cohesion: 0.08
+Nodes (17): canonical_json(), sha256_hex(), stable_id(), key(), input_key(), work(), read_stored(), alias_key() (+9 more)
 
 ### Community 249 - "stats.py"
-Cohesion: 0.10
-Nodes (14): cohens_kappa(), _counts(), _diffs(), f1_ci(), items(), kappa_ci(), link_metrics(), mcnemar_counts() (+6 more)
+Cohesion: 0.07
+Nodes (23): compare(), identical(), counts(), cohens_g(), cohens_kappa(), contamination_verdict(), _counts(), _diffs() (+15 more)
 
-### Community 251 - "ArtemisIdDetector"
+### Community 250 - "TaskSnapshot"
 Cohesion: 0.11
-Nodes (13): Live run on TeaStore (2026-11-12, `qwen3:4b`, `local-only`), Live run on TeaStore and MediaStore (2026-11-12, `openai/gpt-6-luna`, `cloud-allowed`), Mapping notes, Result table, Scope, Spike T3.8: ArTEMiS runners and the new code extractor, U2: source analysis, U3: determinism (+5 more)
+Nodes (9): TaskSnapshot, CodeModelClient.Calls, Script, Script, Script, Script, Supplier<>, Script (+1 more)
+
+### Community 251 - "Agent skill: use SANDMAN through MCP or REST"
+Cohesion: 0.29
+Nodes (6): Acceptance criteria, Agent skill: use SANDMAN through MCP or REST, Context, Decisions, Goal, Steps
 
 ### Community 252 - "C252: enrichment.yaml, concurrency, elements"
 Cohesion: 0.14
@@ -1547,27 +1533,23 @@ Nodes (12): created(), _current_links(), cypher(), _extract(), _sentence(), test
 
 ### Community 256 - "EventViewer"
 Cohesion: 0.04
-Nodes (24): ensure_stream(), EventConsumer, EventPublisher, handle_message(), a2a_task_span(), context_from(), context_from_traceparent(), continued_span() (+16 more)
+Nodes (22): build_event(), ensure_stream(), Event, EventConsumer, EventPublisher, handle_message(), PublishError, event_published() (+14 more)
 
 ### Community 257 - "Telemetry"
-Cohesion: 0.07
-Nodes (6): MemoryLimitException, Body, Instruments, Telemetry, HttpPluginClientTest, TelemetryTest
-
-### Community 258 - "RateLimiter"
-Cohesion: 0.17
-Nodes (6): RateLimiter, Clock, clock(), test_rate_limiter_blocks_at_limit_and_expires(), test_rate_limiter_fail_counts_every_key_and_reset_clears_one(), test_rate_limiter_window_is_sliding()
+Cohesion: 0.08
+Nodes (5): MemoryLimitException, Body, Instruments, Telemetry, TelemetryTest
 
 ### Community 259 - "Manifest"
 Cohesion: 0.08
-Nodes (19): with_retry(), create_ingestion(), get_ingestion(), event_data(), head_of(), ingest(), apply(), KindRule (+11 more)
+Nodes (19): create_ingestion(), get_ingestion(), event_data(), head_of(), ingest(), apply(), KindRule, load_ingestion() (+11 more)
+
+### Community 260 - "console_token"
+Cohesion: 0.29
+Nodes (4): swap(), client(), console_token(), secret()
 
 ### Community 261 - "config.rs"
 Cohesion: 0.23
 Nodes (10): ConfigError, Env, llm_mode(), LLM_MODES, process_env(), read_file(), Settings, settings_from_env() (+2 more)
-
-### Community 263 - "labeling.py"
-Cohesion: 0.16
-Nodes (11): _agreement(), disagreement_sheet(), load_exports(), read_sheet(), sample(), score(), stratum(), view() (+3 more)
 
 ### Community 264 - "ingest.rs"
 Cohesion: 0.11
@@ -1598,8 +1580,12 @@ Cohesion: 0.29
 Nodes (4): ReasoningClassifierPrompt, REASON_WITH_NAME, REASON_WITH_NAME_CONCEIVABLE, REASON_WITH_NAME_YES_IF_CERTAIN
 
 ### Community 271 - "clear"
-Cohesion: 0.22
-Nodes (25): api(), ApiError, cypher(), needsCause(), reviewable(), clear(), fmt(), jsonView() (+17 more)
+Cohesion: 0.20
+Nodes (28): api(), ApiError, cypher(), needsCause(), reviewable(), Child, clear(), fmt() (+20 more)
+
+### Community 272 - "test_knowledge_extract.py"
+Cohesion: 0.53
+Nodes (4): by_key(), test_alias_elements_hold_all_names_of_one_reference(), test_content_hashes_do_not_depend_on_key_order(), test_declared_elements_get_decl_keys_under_the_file_element()
 
 ### Community 273 - "flows"
 Cohesion: 0.22
@@ -1613,13 +1599,9 @@ Nodes (13): details, flow, summary, title, zone, details, flow, summary (+5 more
 Cohesion: 0.15
 Nodes (12): elements, id, kind, label, name, text, links, rationale (+4 more)
 
-### Community 276 - "test_pages.py"
-Cohesion: 0.13
-Nodes (12): poll(), test_down_service_is_shown_down(), test_gateway_page_totals_budgets_and_na(), test_gateway_page_when_unavailable(), test_graph_page_cypher_box_is_empty_with_placeholder_and_zoom_buttons(), test_no_secret_in_responses_or_logs(), test_services_page_before_first_poll(), test_services_page_shows_all_targets_and_infrastructure() (+4 more)
-
 ### Community 277 - "ADR index and MADR process"
-Cohesion: 0.08
-Nodes (35): ADR-0001 Implementation language per component, ADR-0002 Use A2A for commands to agents, A2A protocol 1.0 JSON-RPC binding, a2a-java on Quarkus for Java agents, SANDMAN skill invocation convention (sandman.skill metadata), ADR-0003 NATS JetStream as event bus, Completion events as the only chaining signal, ADR-0005 KG schema, provenance and artifact versioning (+27 more)
+Cohesion: 0.11
+Nodes (25): ADR-0001 Implementation language per component, ADR-0002 Use A2A for commands to agents, A2A protocol 1.0 JSON-RPC binding, a2a-java on Quarkus for Java agents, SANDMAN skill invocation convention (sandman.skill metadata), ADR-0003 NATS JetStream as event bus, Completion events as the only chaining signal, ADR-0006 Rule-based orchestration with optional LLM planner (+17 more)
 
 ### Community 278 - "libs"
 Cohesion: 0.29
@@ -1633,17 +1615,13 @@ Nodes (12): description, required, type, SchemaVersion, appliedAt, version, desc
 Cohesion: 0.17
 Nodes (11): compilerOptions, allowImportingTsExtensions, module, moduleResolution, noEmit, noUncheckedIndexedAccess, skipLibCheck, strict (+3 more)
 
-### Community 282 - "Version"
-Cohesion: 0.14
-Nodes (7): KgGraph, Version, FakeGraph, test_manual_derive_runs_even_when_disabled(), FakeKg, test_kg_graph_projects_and_policy(), test_kg_graph_versions_and_current()
-
 ### Community 283 - "C283: TeaStore description PDF fixture, ArDoCo/Benchmark"
 Cohesion: 0.20
 Nodes (12): TeaStore description PDF fixture, ArDoCo/Benchmark repository, JabRef model/logic/gui layered architecture, TeaStore, ExArch prompt step 1 (elaborate components), ExArch prompt step 2 (component name list), BigBlueButton architecture text, JabRef architecture text (+4 more)
 
 ### Community 284 - ".sha256Hex"
-Cohesion: 0.10
-Nodes (6): UnitTest, ForbiddenException, ServiceAuth, UnauthorizedException, ConformanceRunner, ConformanceTest
+Cohesion: 0.07
+Nodes (6): ConformanceRunner, ConformanceTest, SentenceRendering, FingerprintTest, KeyGenerator, WarcEquivalenceTest
 
 ### Community 285 - "routes"
 Cohesion: 0.20
@@ -1674,16 +1652,16 @@ Cohesion: 0.33
 Nodes (6): blurb, col, glyph, row, title, ingest
 
 ### Community 294 - "ADR-0018 Query strategies and automatic selection"
-Cohesion: 0.13
-Nodes (19): Single-writer rule, ADR-0009 NL-to-Cypher approach, Schema-grounded single-shot Cypher generation with validation and repair, Driver read transaction as primary write guard, Parse-tree scope guard (project anchoring), ADR-0013 Users and roles, X-Sandman-Actor forwarding by trusted query-service, Built-in user store in query-service (+11 more)
+Cohesion: 0.09
+Nodes (31): ADR-0005 KG schema, provenance and artifact versioning, Run nodes for provenance, Single-writer rule, Immutable artifact version snapshots with stable element keys, Reified TraceLink nodes, ADR-0007 Inconsistency lifecycle and re-detection, evidenceHash, Inconsistency fingerprint over element keys (+23 more)
 
 ### Community 295 - "C295: test_extraction_models.py, components(), current()"
 Cohesion: 0.47
 Nodes (8): components(), current(), extract(), requirement_count(), test_csv_without_id_column_warns(), test_hostile_xml_falls_back_to_file_element(), test_model_relations_and_reextraction(), test_model_warnings_do_not_make_run_partial()
 
-### Community 296 - "compare"
-Cohesion: 0.08
-Nodes (11): compare(), identical(), cohens_g(), holm(), mcnemar_exact(), odds_ratio(), row(), test_cli_export_and_compare() (+3 more)
+### Community 296 - "PluginCodeModelSource"
+Cohesion: 0.22
+Nodes (5): Upstream quirk: duplicate codeFiles, CodeFile, Calls, PluginCodeModelSource, Calls
 
 ### Community 297 - "Artifact"
 Cohesion: 0.18
@@ -1702,8 +1680,8 @@ Cohesion: 0.20
 Nodes (10): description, value, outputs, ingestion-id, status, workflow-id, description, value (+2 more)
 
 ### Community 302 - "ADR-0019 Desktop application"
-Cohesion: 0.13
-Nodes (20): CloudEvents 1.0 envelope with correlation and causation ids, NATS JetStream stream SANDMAN, ADR-0011 User interface for inconsistencies, Server-rendered console in query-service (FastAPI, Jinja2, htmx), ADR-0016 System overview dashboard, Separate admin-only dashboard service, GET /v1/status ServiceStatus endpoint, Dashboard trace viewer page (+12 more)
+Cohesion: 0.14
+Nodes (18): CloudEvents 1.0 envelope with correlation and causation ids, NATS JetStream stream SANDMAN, ADR-0016 System overview dashboard, Separate admin-only dashboard service, GET /v1/status ServiceStatus endpoint, Dashboard trace viewer page, ADR-0019 Desktop application, Named key store with OS keychain secrets (+10 more)
 
 ### Community 303 - "C303: embedding.yaml, batchSize, concurrency"
 Cohesion: 0.20
@@ -1712,6 +1690,10 @@ Nodes (9): batchSize, concurrency, dimension, elements, kind, label, enabled, ma
 ### Community 304 - "C304: description, labels, owner"
 Cohesion: 0.20
 Nodes (10): description, labels, owner, CodeUnit, Decision, ModelElement, Requirement, TestCase (+2 more)
+
+### Community 305 - "ModelCodeDetectorTest"
+Cohesion: 0.12
+Nodes (4): Detection, ModelCodeDetector, PluginDetector, ModelCodeDetectorTest
 
 ### Community 307 - "C307: ci.yml, if, needs"
 Cohesion: 0.20
@@ -1757,21 +1739,17 @@ Nodes (9): outputs, compose, contracts, desktop, go, java, python, rust (+1 more
 Cohesion: 0.22
 Nodes (10): sandman, sandman-cli, sandman-dashboard, sandman-document-converter, sandman-extraction-agent, sandman-llm-replay, sandman-mcp, sandman-orchestrator (+2 more)
 
-### Community 322 - "test_history.py"
-Cohesion: 0.18
-Nodes (12): counter_series(), gauge_series(), history(), _history(), db_with(), test_counter_deltas_and_reset_are_not_negative(), test_counter_deltas_are_summed_per_bucket_when_downsampled(), test_downsampling_keeps_at_most_1000_points_and_min_max_of_health() (+4 more)
+### Community 322 - "sandman_query/store.py"
+Cohesion: 0.08
+Nodes (16): collect(), counter_series(), gauge_series(), history(), _history(), _later(), sha256(), db_with() (+8 more)
 
 ### Community 323 - "analysis"
 Cohesion: 0.33
 Nodes (6): blurb, col, glyph, row, title, analysis
 
-### Community 325 - ".cypher"
-Cohesion: 0.15
-Nodes (7): cap(), work(), jsonable(), is_memory_limit(), work(), unit(), rows()
-
 ### Community 326 - "_delete"
-Cohesion: 0.16
-Nodes (9): _count(), _delete(), _DryRun, _old_prune_runs(), PruneSkill, batch(), rollback(), work() (+1 more)
+Cohesion: 0.15
+Nodes (10): work(), rows(), _count(), _delete(), _DryRun, _old_prune_runs(), batch(), rollback() (+2 more)
 
 ### Community 327 - "C327: group_add, mem_limit, networks"
 Cohesion: 0.25
@@ -1793,29 +1771,17 @@ Nodes (7): apiVersion, path, providers, allowUiUpdates, name, options, type
 Cohesion: 0.20
 Nodes (10): conventions, active_facts, current, derivations, evidence_hash, fingerprint, keys, provenance (+2 more)
 
-### Community 332 - "ClassificationResult"
-Cohesion: 0.17
-Nodes (4): ClassificationResult, TraceLink, AnyResultAggregator, ResultAggregator
-
-### Community 333 - "setup_logging"
+### Community 332 - "Element"
 Cohesion: 0.13
-Nodes (8): enabled(), JsonFormatter, setup_logging(), _trace_ids(), lifespan(), lifespan(), lifespan(), lifespan()
+Nodes (5): ClassificationResult, Element, TraceLink, AnyResultAggregator, ResultAggregator
 
-### Community 334 - "formats.py"
-Cohesion: 0.22
-Nodes (7): fetch_rows(), _lissa_id(), _local_key(), read_file(), read_links(), rows_to_links(), _sort_key()
-
-### Community 335 - "ModelCodeDetector"
-Cohesion: 0.19
-Nodes (3): Finding, Involved, ModelCodeDetector
+### Community 333 - "create_app"
+Cohesion: 0.06
+Nodes (17): a2a_task_span(), bind(), context_from(), context_from_traceparent(), continued_span(), event_consume_span(), event_publish_span(), _GroupLogHandler (+9 more)
 
 ### Community 336 - "saveToken"
-Cohesion: 0.06
-Nodes (30): connectSystem(), saveToken(), tokenMessage(), Acceptance criteria, Constraints, Context, Decisions, Desktop app: full Ask tab with strategy, query-only mode, earlier state and history (+22 more)
-
-### Community 337 - "ArdocodeIncrementalTest"
-Cohesion: 0.11
-Nodes (3): ArdocodeIncrementalTest, Seeded, PruneTraceLinksTest
+Cohesion: 0.05
+Nodes (39): AppSettings, tokenMessage(), Acceptance criteria, Constraints, Context, Decisions, Desktop app: full Ask tab with strategy, query-only mode, earlier state and history, Goal (+31 more)
 
 ### Community 338 - "extraction-agent"
 Cohesion: 0.29
@@ -1833,14 +1799,6 @@ Nodes (7): command, image, mem_limit, networks, restart, volumes, nats
 Cohesion: 0.29
 Nodes (7): steps, id, run, shell, uses, with, python-version
 
-### Community 343 - "DetectionService"
-Cohesion: 0.05
-Nodes (15): InconsistencyDetector, ScopeMode, PAIRWISE, WHOLE_PROJECT, DetectionService, Edge, Prepared, Request (+7 more)
-
-### Community 346 - "mount"
-Cohesion: 0.30
-Nodes (11): listed(), mount(), access(), expand(), graph(), numbers(), page(), path() (+3 more)
-
 ### Community 347 - "C347: config:recommended, docker:pinDigests, renovate.js"
 Cohesion: 0.29
 Nodes (6): config:recommended, docker:pinDigests, enabledManagers, extends, pinDigests, $schema
@@ -1849,9 +1807,9 @@ Nodes (6): config:recommended, docker:pinDigests, enabledManagers, extends, pinD
 Cohesion: 0.38
 Nodes (4): dc(), kg_version(), backup-common.sh script, traverse_image()
 
-### Community 350 - "test_authz.py"
-Cohesion: 0.08
-Nodes (16): build_env(), env(), Env, detail(), FakeOwner, any_route(), FakeReader, validate_problem() (+8 more)
+### Community 350 - "test_cli.py"
+Cohesion: 0.09
+Nodes (24): 1. Problem, kind_rule(), scan(), main(), env(), kind_of(), multipart(), server() (+16 more)
 
 ### Community 351 - "C351: query-service, details, flow"
 Cohesion: 0.29
@@ -1861,9 +1819,9 @@ Nodes (7): query-service, details, flow, planned, summary, title, zone
 Cohesion: 0.08
 Nodes (26): blurb, col, glyph, row, title, blurb, col, glyph (+18 more)
 
-### Community 353 - ".run"
-Cohesion: 0.24
-Nodes (5): arguments(), clip(), Explorer, register(), untrusted()
+### Community 353 - "Any"
+Cohesion: 0.32
+Nodes (3): _number(), ProxyHeaders, _step_duration()
 
 ### Community 354 - "C354: default.json, description, identifier"
 Cohesion: 0.33
@@ -1872,6 +1830,10 @@ Nodes (5): description, identifier, permissions, $schema, windows
 ### Community 355 - "C355: gen-secrets.sh, fix_log_modes(), rand()"
 Cohesion: 0.60
 Nodes (5): fix_log_modes(), rand(), gen-secrets.sh script, upper(), write()
+
+### Community 356 - "MCP code tools: query the code model from agents"
+Cohesion: 0.29
+Nodes (6): Acceptance criteria, Context, Decisions, Goal, MCP code tools: query the code model from agents, Steps
 
 ### Community 359 - "C359: typescript/package.json, engines, node"
 Cohesion: 0.33
@@ -1889,13 +1851,13 @@ Nodes (6): Document converter selfcheck PDF, Document converter third-party lice
 Cohesion: 0.33
 Nodes (6): Auth service, Image Provider service, PersistenceProvider service, Recommender service, Registry, WebUI service
 
-### Community 364 - "Desktop app: settings screen with app settings, project settings and German"
-Cohesion: 0.18
-Nodes (11): AppSettings, Acceptance criteria, Constraints, Context, Decisions, Desktop app: settings screen with app settings, project settings and German, Goal, Open items (+3 more)
+### Community 364 - "test_code.py"
+Cohesion: 0.43
+Nodes (4): test_guard_accepts_query(), test_guard_requires_project_anchor(), test_query_avoids_pattern_expression_in_size(), test_query_returns_no_embedding_and_no_whole_node()
 
-### Community 366 - "dashboard/tests/test_classification.py"
-Cohesion: 0.26
-Nodes (10): post(), seed(), test_api_empty_project(), test_api_requires_session_and_valid_project(), test_api_shape_anchoring_and_absent_props(), test_page_renders_with_csp_nav_and_escaping(), test_rules_block_diff_and_file_text(), test_rules_need_session_csrf_and_valid_body() (+2 more)
+### Community 366 - "create_detect_app"
+Cohesion: 0.05
+Nodes (27): build(), parse_targets(), test_parse_targets(), create_detect_app(), detect(), create_extract_app(), Extract, healthz() (+19 more)
 
 ### Community 368 - "C368: details, flow, summary"
 Cohesion: 0.33
@@ -1989,6 +1951,10 @@ Nodes (6): traverse, details, flow, summary, title, zone
 Cohesion: 0.33
 Nodes (6): traverse-health, details, flow, summary, title, zone
 
+### Community 392 - "register"
+Cohesion: 0.19
+Nodes (10): memory_ratio(), parse_size(), register(), api_history(), chosen(), history_page(), project_page(), projects_page() (+2 more)
+
 ### Community 393 - "C393: blurb, col, glyph"
 Cohesion: 0.33
 Nodes (6): blurb, col, glyph, row, title, kg
@@ -2033,17 +1999,13 @@ Nodes (5): on, pull_request, push, workflow_dispatch, branches
 Cohesion: 0.70
 Nodes (3): in_volume(), put(), restore.sh script
 
-### Community 408 - "TaskSnapshot"
-Cohesion: 0.11
-Nodes (9): TaskSnapshot, CodeModelClient.Calls, Script, Script, Script, Script, Supplier<>, Script (+1 more)
+### Community 408 - "A2aClient"
+Cohesion: 0.04
+Nodes (7): A2aClient, ArdocodeIncrementalTest, Seeded, ArdocoIncrementalTest, Seeded, PruneTraceLinksTest, ClientCli
 
 ### Community 409 - "C409: MediaStore benchmark documentation, Facade compone"
 Cohesion: 0.40
 Nodes (5): MediaStore benchmark documentation, Facade component, MediaManagement component, TagWatermarking component, MediaStore endpoints list
-
-### Community 410 - "register"
-Cohesion: 0.27
-Nodes (8): register(), api_traceview(), api_traceview_element(), project_of(), traceview_page(), tx_rows(), rows(), test_traceview_adapter_maps_columns_to_dicts()
 
 ### Community 411 - "C411: check-env.sh, get(), otel()"
 Cohesion: 0.83
@@ -2142,40 +2104,32 @@ Cohesion: 0.67
 Nodes (3): inconsistency-agent third-party licenses, ArDoCo dependency (MIT), CoreNLP (GPL, separate container)
 
 ### Community 450 - "t"
-Cohesion: 0.17
-Nodes (28): none, rows, formatNumber(), t(), ClassRow, ClassView, classView(), editList() (+20 more)
+Cohesion: 0.15
+Nodes (26): none, rows, formatNumber(), CLASS_KINDS, ClassFilter, ClassRow, ClassScan, ClassView (+18 more)
 
-### Community 476 - "load_project"
-Cohesion: 0.27
-Nodes (6): 1. Problem, default_ignored(), git_files(), load_project(), scan(), test_manifest_of_mini_s1()
+### Community 512 - "Service"
+Cohesion: 0.05
+Nodes (16): LlmClient, Service, DeriveConfig, validate(), PlanError, PlanInvalid, prompt_hash(), propose() (+8 more)
 
-### Community 510 - "interactive"
-Cohesion: 0.33
-Nodes (9): _ask(), _how(), interactive(), _leaves(), _new_kind(), _nodes(), _open(), review_items() (+1 more)
+### Community 513 - "to_markdown"
+Cohesion: 0.13
+Nodes (7): ConvertRequest, ConvertResponse, convert(), open_in(), _read(), to_markdown(), worker_env()
 
-### Community 514 - "test_page_limit_with_real_multipage_pdf"
-Cohesion: 0.29
-Nodes (5): pdf_pages(), test_docx_headings_equal_markdown_sections(), test_golden_documents(), test_page_limit_with_real_multipage_pdf(), test_sentence_keys_match_text_extraction()
+### Community 515 - "org.junit.jupiter.api.BeforeAll"
+Cohesion: 0.09
+Nodes (6): MetricsDriver, RemovalDriver, BenchmarkEquivalenceTest, CorenlpInterimSplitTest, CorenlpParityTest, ExarchPortTest
 
-### Community 521 - "create_app"
-Cohesion: 0.28
-Nodes (3): create_app(), Limits, test_limits_from_env()
+### Community 519 - "java.util.function.BooleanSupplier"
+Cohesion: 0.10
+Nodes (3): EventConsumer, Handler, EventsTest
 
-### Community 522 - "collect"
-Cohesion: 0.50
-Nodes (6): collect(), edge_element(), eid(), node_element(), _props(), Node
-
-### Community 524 - "element"
-Cohesion: 0.36
-Nodes (3): _compact(), element(), trace_view()
+### Community 523 - "test_telemetry.py"
+Cohesion: 0.08
+Nodes (16): by_name(), clean(), FakeMsg, FakeSession, FakeTx, Js, metric_points(), _noop() (+8 more)
 
 ### Community 525 - "MCP server: tools for agents on the knowledge graph and the query engine"
 Cohesion: 0.29
 Nodes (6): Acceptance criteria, Context, Decisions, Goal, MCP server: tools for agents on the knowledge graph and the query engine, Steps
-
-### Community 529 - "_status_error"
-Cohesion: 0.40
-Nodes (4): _status_error(), missing(), flaky(), handle()
 
 ### Community 531 - "Agent access through MCP"
 Cohesion: 0.50
@@ -2183,23 +2137,23 @@ Nodes (4): Agent access through MCP, Limits, Set up, Transports
 
 ## Knowledge Gaps
 - **216 isolated node(s):** `Completed`, `Failed`, `Rejected`, `Submitted`, `Working` (+211 more)
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3672 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **135 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 3681 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **116 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `auth_rejects_plugin_callers_on_agents_and_accepts_the_inbound_token_on_plugins()` connect `C169: arc, constanttimeeq, auth.rs` to `C64: btreeset, digest, event_from_json`, `C26: bearer_token, classify_code, consumer_backoff`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+- **Why does `render()` connect `build_server` to `Client`, `typing`?**
+  _High betweenness centrality (0.049) - this node is a cross-community bridge._
 - **What connects `Completed`, `Failed`, `Rejected` to the rest of the system?**
   _216 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `Contracts` be split into smaller, more focused modules?**
-  _Cohesion score 0.027143272304562628 - nodes in this community are weakly interconnected._
-- **Why does `agent` connect `C169: arc, constanttimeeq, auth.rs` to `C31: required, type, required`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
-- **Should `rules.py` be split into smaller, more focused modules?**
-  _Cohesion score 0.06041986687147977 - nodes in this community are weakly interconnected._
-- **Why does `properties` connect `C31: required, type, required` to `C136: description, owner, properties`, `C153: schema.yaml, description, owner`, `C169: arc, constanttimeeq, auth.rs`?**
-  _High betweenness centrality (0.027) - this node is a cross-community bridge._
+  _Cohesion score 0.024619100706057228 - nodes in this community are weakly interconnected._
+- **Why does `Agent access through MCP` connect `Agent access through MCP` to `User docs index`, `build_server`?**
+  _High betweenness centrality (0.037) - this node is a cross-community bridge._
+- **Should `manual` be split into smaller, more focused modules?**
+  _Cohesion score 0.09971509971509972 - nodes in this community are weakly interconnected._
+- **Why does `auth_rejects_plugin_callers_on_agents_and_accepts_the_inbound_token_on_plugins()` connect `C169: arc, constanttimeeq, auth.rs` to `C64: btreeset, digest, event_from_json`, `C26: bearer_token, classify_code, consumer_backoff`?**
+  _High betweenness centrality (0.031) - this node is a cross-community bridge._
 - **Should `create_app` be split into smaller, more focused modules?**
-  _Cohesion score 0.03481822836661547 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.03171717171717172 - nodes in this community are weakly interconnected._

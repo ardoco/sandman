@@ -45,8 +45,25 @@ Every tool is read-only. Tool and parameter names use `snake_case`. The server m
 | `get_ingestion_impact` | read the impact of one ingestion. Parameters: `depth`, `limit` |
 | `list_workflows` | list the workflows of a project. Filters: `status`, `limit`, `cursor` |
 | `get_workflow` | read the state of one workflow |
+| `search_code` | find current code elements by part of a name. Parameters: `project_id`, `query`, `kind`, `limit` |
+| `get_code_element` | read one code element by `key`. Parameters: `project_id`, `key`, `limit` |
+| `code_overview` | count the code elements per artifact and kind, and the elements without a trace link |
 
 `ask` and `run_cypher` work in one project. Pass `project_id` every time. See [querying.md](querying.md) for strategies, `asOf` and the Cypher scope rule.
+
+## Code tools
+
+The code tools need no Cypher. They send fixed queries to `POST /v1/query/cypher` and read current elements only.
+
+1. Call `search_code` with a part of a name. Set `kind` to `file`, `package`, `type` or `method` to narrow the result.
+2. Copy the `key` of a result.
+3. Call `get_code_element` with the key.
+
+`get_code_element` returns the summary, the text, the parent, the children and the dependencies of the element. The text has at most 2000 characters. `linksAsSource` and `linksAsTarget` list the active trace links with the linked element, approach, confidence and status.
+
+`code_overview` returns one row per code artifact. Each row has `path`, `format`, `elements`, `untraced` and the counts per `kind`.
+
+`limit` is 1 to 200 and defaults to 50. No result contains embeddings.
 
 ## Limits
 

@@ -2,7 +2,7 @@
 
 Milestone: agent access (follow-up of `T-mcp-server.md`) · Effort S · Depends on: T-mcp-server
 
-Status: planned (2026-11-15)
+Status: done (2026-11-15)
 
 ## Context
 

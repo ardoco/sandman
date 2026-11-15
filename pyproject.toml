@@ -12,6 +12,7 @@ dependencies = [
   "sandman-dashboard",
   "sandman-llm-replay",
   "sandman-cli",
+  "sandman-mcp",
   "sandman-plugin-stubs",
 ]
 
@@ -29,6 +30,7 @@ sandman-query-service = { workspace = true }
 sandman-dashboard = { workspace = true }
 sandman-llm-replay = { workspace = true }
 sandman-cli = { workspace = true }
+sandman-mcp = { workspace = true }
 sandman-plugin-stubs = { workspace = true }
 
 [tool.uv.workspace]
@@ -41,6 +43,7 @@ members = [
   "services/dashboard",
   "services/llm-replay",
   "tools/cli",
+  "tools/mcp",
   "tests/plugin-stubs",
 ]
 

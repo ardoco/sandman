@@ -51,16 +51,34 @@ Token tips:
 
 Caution: A URL that starts with `http://` on a remote host sends the token without encryption. Use `https://`. The result shows a warning in this case. The app does not send a password to such a URL.
 
-## Create a local project
+## Create a managed project
 
-A local project uses a SANDMAN checkout on this computer. The app starts the Docker stack of this checkout.
+A managed project needs the app, Docker, `sh`, `curl` and `openssl`. It needs no checkout, no `make` and no `uv`. Windows is not supported.
+
+1. Install Docker with Compose. Start Docker.
+2. Click New project. Enter a name and an id. Select the mode `local`.
+3. Keep the box "Download SANDMAN from GitHub" ticked. Select a parent folder.
+4. Click Create. The app downloads the SANDMAN source of the release tag with `curl`. It unpacks the source into the folder `<parent folder>/.sandman`. The folder has the layout of the repository.
+5. Click Start. The app generates the secrets, checks the settings and runs `docker compose up -d --build`. It never overwrites existing secrets.
+6. Click Stop to run `docker compose down`. Data is kept.
+7. Ingest builds the image `sandman/cli:<version>` once. Then it runs the image in Docker. The app mounts the folder read-only. The folder path must not contain a colon.
+
+Warning: The first start builds all images. This takes many minutes and needs network access.
+
+The download URL is `https://github.com/ardoco/sandman/archive/refs/tags/v<app version>.tar.gz`. To download another ref, set the environment variable `SANDMAN_REF` before you start the app. Example: `SANDMAN_REF=develop` selects the branch `develop`.
+
+If the download fails, the app shows `download_failed` at the folder field. Curl exit code 22 means that the tag does not exist or the repository is private. The Settings view shows the path of the folder `.sandman` as read-only text. The app generates the secrets on the first start. You can also click Generate secrets.
+
+## Create a local project (checkout)
+
+This project type is for developers. Untick the box "Download SANDMAN from GitHub" to use it. A local project uses a SANDMAN checkout on this computer. The app starts the Docker stack of this checkout. It needs `make` and `uv`.
 
 1. Install Docker with Compose. Start Docker.
 2. Click New project.
 3. Enter a name. The app suggests an id from the name.
 4. Change the id if you want. The id matches `^[a-z0-9][a-z0-9-]{1,62}$`.
 5. Select the mode `local`.
-6. Click Browse. Select the folder of the SANDMAN checkout. The folder must contain `deploy/docker-compose.yml`.
+6. Click Browse. Select the folder of the SANDMAN checkout. The folder must contain `deploy/docker-compose.yml`. The app compares the `version` in `pyproject.toml` of the checkout with the app version. If the checkout is older, the app shows `checkout_outdated` at the checkout field.
 7. Enter the keys. See the next section.
 8. Click Create.
 
@@ -149,9 +167,9 @@ The app stores the token in the keychain of the operating system.
 
 The project header of a local project shows the state of the stack. The state is `stopped`, `starting`, `running` or `partial`. The text `(ready)` means that the system answers `/readyz`.
 
-1. Click Start in the project header. The app runs `make up` in the checkout.
+1. Click Start in the project header. A checkout project runs `make up`. A managed project runs `docker compose up -d --build`.
 2. Wait until the header shows `running (ready)`. The first start takes several minutes.
-3. Click Stop to stop the containers. The app runs `make down`. Data is kept.
+3. Click Stop to stop the containers. The app runs `make down` (managed project: `docker compose down`). Data is kept.
 
 The output of the commands appears in a log below the header. A remote project has no Start and no Stop button.
 
@@ -162,7 +180,7 @@ If a command fails, the log stays open. The app shows a hint and the last 15 lin
 - A `check-env` message about keys or credentials.
 - No disk space.
 
-At the start of a local project, the app checks for `make`, `docker` and `uv`. It shows a notice for each program that is missing.
+At the start of a local project, the app checks for `make`, `docker` and `uv`. For a managed project, the app checks for `docker` and `sh`. It shows a notice for each program that is missing.
 
 ## Close the app or switch the project
 
@@ -217,7 +235,7 @@ When the CLI ends, the app looks for the new workflow. It shows the steps and up
 
 Single files are always sent as mode `partial`. The app copies them first to a temporary folder. The relative paths below their common parent folder stay the same.
 
-The app runs `uv run --project <checkout> sandman ingest`. A remote project has no checkout. To ingest from a remote project, enter a CLI command in Settings, tab Project.
+A checkout project runs `uv run --project <checkout> sandman ingest`. A remote project has no checkout. To ingest from a remote project, enter a CLI command in Settings, tab Project.
 
 ## Review the classification
 
@@ -368,7 +386,7 @@ The app saves the settings in the file `settings.json` in the app configuration 
 - The app does not update itself. The bundles are not signed.
 - The benchmark formats of the tab Export need the `sandman` CLI. The app does not compare files with a gold standard.
 - Ingest needs the `sandman` CLI. A remote project without a checkout needs a CLI command in Settings, tab Project.
-- Linux and Windows builds were not tested.
+- Linux and Windows builds were not tested. Managed projects do not support Windows.
 - The app was not yet tested against a running stack. The manual acceptance run is open.
 - The graph shows at most 100 relations for each click.
 

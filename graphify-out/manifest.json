@@ -60,9 +60,9 @@
     "semantic_hash": "876602ce615b75ff5dd6229b7bf3f649"
   },
   "apps/desktop/src-tauri/src/ingest.rs": {
-    "mtime": 1794756878.0363913,
-    "seen": 1794756947.116629,
-    "ast_hash": "0ff5d4b81aa274437bb4b5cace938f23",
+    "mtime": 1794757112.145506,
+    "seen": 1794757265.983836,
+    "ast_hash": "9ab4c24f88dc84b4e4427c14cd4add4c",
     "semantic_hash": ""
   },
   "apps/desktop/src-tauri/src/keys.rs": {
@@ -72,8 +72,8 @@
     "semantic_hash": "cf4a2499b8901cc3d972a3c9211865ee"
   },
   "apps/desktop/src-tauri/src/lib.rs": {
-    "mtime": 1794756852.08991,
-    "seen": 1794756947.11663,
+    "mtime": 1794757097.371754,
+    "seen": 1794757265.983837,
     "ast_hash": "7e00b67e5abb7e123ef99ef78a2e7d92",
     "semantic_hash": ""
   },
@@ -84,27 +84,27 @@
     "semantic_hash": "d3b207f1e38ad117a2e3283f899aa0ba"
   },
   "apps/desktop/src-tauri/src/stack.rs": {
-    "mtime": 1794756852.0895965,
-    "seen": 1794756947.1166332,
-    "ast_hash": "1f3a659d70d3c65104beff49be5fdf40",
+    "mtime": 1794757097.3720605,
+    "seen": 1794757265.983839,
+    "ast_hash": "33e9fc3ce01a872edb2cf35f0562581c",
     "semantic_hash": ""
   },
   "apps/desktop/src-tauri/src/store.rs": {
-    "mtime": 1794756859.1221461,
-    "seen": 1794756947.1166341,
-    "ast_hash": "c9ce295779e2c113a3d3c1a7542e23d7",
+    "mtime": 1794757112.145842,
+    "seen": 1794757265.98384,
+    "ast_hash": "e38412e6608f1410a83ae6086ba88b37",
     "semantic_hash": ""
   },
   "apps/desktop/src-tauri/tauri.conf.json": {
-    "mtime": 1794756822.4272003,
-    "seen": 1794756947.1166341,
-    "ast_hash": "e00406081820db471e73507b8a14f3e5",
+    "mtime": 1794757046.339556,
+    "seen": 1794757265.983841,
+    "ast_hash": "fd2d455fd0c6258420ea187b6ef855cc",
     "semantic_hash": ""
   },
   "apps/desktop/src/api.ts": {
-    "mtime": 1794756903.2724943,
-    "seen": 1794756947.1166348,
-    "ast_hash": "062ec4aea928a2e598d2943e5cdb6b5c",
+    "mtime": 1794756995.4506147,
+    "seen": 1794757265.983841,
+    "ast_hash": "49ed8bbb65475569f19bb6243b9d9423",
     "semantic_hash": ""
   },
   "apps/desktop/src/contract.test.ts": {
@@ -114,15 +114,15 @@
     "semantic_hash": "c7bc6906aa95ee5cf857cc981834d0e6"
   },
   "apps/desktop/src/logic.test.ts": {
-    "mtime": 1794568564.2508097,
-    "seen": 1794568564.524296,
-    "ast_hash": "2e651243903b8fc57a5eb36325bdeb09",
+    "mtime": 1794757145.6057653,
+    "seen": 1794757265.983849,
+    "ast_hash": "e806cbc761195dedccfff720dd70bb3d",
     "semantic_hash": ""
   },
   "apps/desktop/src/logic.ts": {
-    "mtime": 1794568564.2510114,
-    "seen": 1794568564.524296,
-    "ast_hash": "78c5ac3a0558d47e51bf09a520aa2f38",
+    "mtime": 1794757145.6055782,
+    "seen": 1794757265.98385,
+    "ast_hash": "7fa9134bc55bb8601e1ad06b58648525",
     "semantic_hash": ""
   },
   "apps/desktop/src/main.ts": {
@@ -186,9 +186,9 @@
     "semantic_hash": ""
   },
   "apps/desktop/src/views/project.ts": {
-    "mtime": 1794755355.725947,
-    "seen": 1794756588.2759821,
-    "ast_hash": "86f3e9fd895b8bfc2d7a893c69cc3e3d",
+    "mtime": 1794757211.9116528,
+    "seen": 1794757265.983859,
+    "ast_hash": "309ba16541e74281ecf77d24efff5472",
     "semantic_hash": ""
   },
   "apps/desktop/src/views/secrets.ts": {
@@ -198,15 +198,15 @@
     "semantic_hash": ""
   },
   "apps/desktop/src/views/settings.ts": {
-    "mtime": 1794756208.7924895,
-    "seen": 1794756588.2759838,
-    "ast_hash": "4b10c6ec2a01b0e0b0bf8c19419eeea4",
+    "mtime": 1794756995.451577,
+    "seen": 1794757265.98386,
+    "ast_hash": "9c84437e9cd6a93f8cc38e4a97c90f17",
     "semantic_hash": ""
   },
   "apps/desktop/src/views/start.ts": {
-    "mtime": 1794756420.6793437,
-    "seen": 1794756588.2759838,
-    "ast_hash": "5930189e07a9aa6767ce9ac97dfb91ce",
+    "mtime": 1794757145.6059926,
+    "seen": 1794757265.98386,
+    "ast_hash": "27726903ddf7b1e0106624d437b919d7",
     "semantic_hash": ""
   },
   "apps/desktop/src/views/traceview.ts": {
@@ -2520,9 +2520,9 @@
     "semantic_hash": "03eb8003d4e2f9d3e2df3a368e8b391c"
   },
   "services/extraction-agent/tests/test_decisions.py": {
-    "mtime": 1794753140.0112298,
-    "seen": 1794753152.294642,
-    "ast_hash": "da1d82ee5f41daa3d0e2c88165c1b351",
+    "mtime": 1794756996.1536486,
+    "seen": 1794757265.984129,
+    "ast_hash": "973f4af016034f7eee74a37d60f649ef",
     "semantic_hash": ""
   },
   "services/extraction-agent/tests/test_derive.py": {
@@ -4548,9 +4548,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1794755580.073769,
-    "seen": 1794756588.276576,
-    "ast_hash": "fa50c7eb6a3b5b398aa5660c14155804",
+    "mtime": 1794757184.531958,
+    "seen": 1794757265.984375,
+    "ast_hash": "90e5b34a99703772c5a1afa480b4746c",
     "semantic_hash": ""
   },
   "adr/0001-language-per-component.md": {
@@ -4662,15 +4662,15 @@
     "semantic_hash": ""
   },
   "adr/0019-desktop-app.md": {
-    "mtime": 1794313403.7375917,
-    "seen": 1794313412.253991,
-    "ast_hash": "86df5d53c69c7f0c567ca297f4527e1e",
-    "semantic_hash": "86df5d53c69c7f0c567ca297f4527e1e"
+    "mtime": 1794757184.531728,
+    "seen": 1794757265.984388,
+    "ast_hash": "7481aed05415ca10e16957900a4042ac",
+    "semantic_hash": ""
   },
   "adr/README.md": {
-    "mtime": 1794752193.188273,
-    "seen": 1794752206.10287,
-    "ast_hash": "d1b47450b51530746fa988e7c85b418d",
+    "mtime": 1794757184.5316112,
+    "seen": 1794757265.9843898,
+    "ast_hash": "a922159d1430c51c9edcb6c89e19125e",
     "semantic_hash": ""
   },
   "adr/template.md": {
@@ -4680,9 +4680,9 @@
     "semantic_hash": "97a8f47bf00988c3d72ea5a7266369f4"
   },
   "apps/desktop/README.md": {
-    "mtime": 1794562184.5408099,
-    "seen": 1794562197.419573,
-    "ast_hash": "f0a5615362dea20a21aa9dec2d0db602",
+    "mtime": 1794757192.6240585,
+    "seen": 1794757265.984391,
+    "ast_hash": "564f503dcc6cf5693fd50acbb5350941",
     "semantic_hash": ""
   },
   "apps/desktop/index.html": {
@@ -4758,9 +4758,9 @@
     "semantic_hash": "b7fbcfdd90e071fe18490b6b8b3f47ba"
   },
   "docs/user/desktop-app.md": {
-    "mtime": 1794568564.2521796,
-    "seen": 1794568564.524919,
-    "ast_hash": "236b12dfe2acad6ddb15e55ffd745f20",
+    "mtime": 1794757211.911808,
+    "seen": 1794757265.9844182,
+    "ast_hash": "5610d172ba3ac869fb874b04cc0433ed",
     "semantic_hash": ""
   },
   "docs/user/evaluation.md": {
@@ -6108,15 +6108,15 @@
     "semantic_hash": ""
   },
   "apps/desktop/src/de.ts": {
-    "mtime": 1794756908.2480237,
-    "seen": 1794756947.116641,
-    "ast_hash": "b5f11a2278d086d37ba4b1b0c42ff26a",
+    "mtime": 1794757145.6052632,
+    "seen": 1794757265.983846,
+    "ast_hash": "e92bd3627532ab804e83979e7d5f547e",
     "semantic_hash": ""
   },
   "apps/desktop/src/en.ts": {
-    "mtime": 1794756908.2474325,
-    "seen": 1794756947.116642,
-    "ast_hash": "4c4690d61fdc7b05c9e1b81b08d6ec9d",
+    "mtime": 1794757145.6050105,
+    "seen": 1794757265.983847,
+    "ast_hash": "3027bd613f0a2736ada170dacbc7c4e2",
     "semantic_hash": ""
   },
   "apps/desktop/src/i18n.test.ts": {
@@ -6390,27 +6390,15 @@
     "semantic_hash": ""
   },
   "apps/desktop/src-tauri/src/managed.rs": {
-    "mtime": 1794756852.0889363,
-    "seen": 1794756947.116632,
-    "ast_hash": "eef7ae5dbd1e3bd45a8aad5db66b76fc",
-    "semantic_hash": ""
-  },
-  "scripts/build_desktop_bundle.py": {
-    "mtime": 1794756811.2055597,
-    "seen": 1794756947.116842,
-    "ast_hash": "6e0d5d95439eac4adf970d87ef1375e3",
-    "semantic_hash": ""
-  },
-  "scripts/test_build_desktop_bundle.py": {
-    "mtime": 1794756822.4463868,
-    "seen": 1794756947.1168509,
-    "ast_hash": "2b510f98e37a2ed797ec335b9e3aaea1",
+    "mtime": 1794757211.9115148,
+    "seen": 1794757265.983839,
+    "ast_hash": "8ad87ec8e0e3ccac36e610b592c2b734",
     "semantic_hash": ""
   },
   "adr/0021-self-contained-desktop-app.md": {
-    "mtime": 1794756749.7679765,
-    "seen": 1794756947.11725,
-    "ast_hash": "e14b2f50ca0abcfa82a5633362ea3256",
+    "mtime": 1794757184.5208976,
+    "seen": 1794757265.984389,
+    "ast_hash": "3cc38c89108b882a0e1105c0325c3eca",
     "semantic_hash": ""
   },
   "apps/desktop/package-lock.json": {

@@ -57,6 +57,10 @@ The app has a tab **Trace viewer** after **Trace links**. It uses the query-serv
 
 The app has a button **Generate secrets**. It runs `make secrets` on request and shows the state of the secret files. `write_local_settings` no longer generates secrets implicitly. It asks the user to generate them first. `stack_up` still generates missing secrets. The app also has a named key library next to the default profile. Metadata and URL values are in `keystore.json`. Secret values are only in the OS keychain (service `sandman-desktop`, account `key:<id>`). Values reach the webview only on explicit use or copy.
 
+## Amendment 2026-11-15: checkout requirement superseded
+
+[ADR-0021](0021-self-contained-desktop-app.md) supersedes the checkout requirement of this ADR. A managed project downloads SANDMAN from GitHub and needs no checkout, no `make` and no `uv`. The checkout project stays for developers.
+
 ## More Information
 
 * Related: ADR-0011, ADR-0013, ADR-0016. Task spec: [T-desktop-app](../docs/tasks/T-desktop-app.md).

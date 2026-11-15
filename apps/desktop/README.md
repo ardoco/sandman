@@ -1,6 +1,6 @@
 # SANDMAN desktop app
 
-The app works on one SANDMAN project at a time. It starts or connects to the system, stores settings, ingests folders and files, and shows progress and results. Decision: [ADR-0019](../../adr/0019-desktop-app.md).
+The app works on one SANDMAN project at a time. It starts or connects to the system, stores settings, ingests folders and files, and shows progress and results. Decisions: [ADR-0019](../../adr/0019-desktop-app.md), [ADR-0021](../../adr/0021-self-contained-desktop-app.md).
 
 ## Prerequisites
 
@@ -9,8 +9,9 @@ The app works on one SANDMAN project at a time. It starts or connects to the sys
 | Node.js | 22 or newer | https://nodejs.org or `brew install node` |
 | Rust | stable | `curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \| sh` |
 | Tauri system libraries | n/a | see below |
-| Docker with Compose | n/a | https://docs.docker.com/get-docker/ (local projects only) |
-| uv | recent | `brew install uv` or https://docs.astral.sh/uv/ (ingestion only) |
+| Docker with Compose | n/a | https://docs.docker.com/get-docker/ (local projects only, also for users of the built app) |
+| uv | recent | `brew install uv` or https://docs.astral.sh/uv/ (checkout projects only) |
+| curl, sh, openssl | n/a | preinstalled on macOS and Linux (managed projects) |
 
 Tauri system libraries:
 
@@ -70,10 +71,22 @@ npm run typecheck         # from apps/desktop
 
 ## Use
 
-### Local project
+### Managed project (no checkout)
+
+A managed project needs the app, Docker, `sh`, `curl` and `openssl`. Windows is not supported.
+
+1. Click New project. Enter a name and an id. Select mode local. Keep the box "Download SANDMAN from GitHub" ticked. Select a parent folder.
+2. The app downloads `https://github.com/ardoco/sandman/archive/refs/tags/v<app version>.tar.gz` with `curl`. It unpacks the archive into `<parent folder>/.sandman`. Set the environment variable `SANDMAN_REF` (for example `develop`) to download another ref.
+3. Click Start. The app generates the secrets, runs `deploy/check-env.sh` and runs `docker compose up -d --build`. Warning: The first start builds all images. It takes many minutes.
+4. Click Stop. The app runs `docker compose down`.
+5. Ingest builds the image `sandman/cli:<version>` once. Then it runs it with `docker run`. The app mounts the folder read-only. The folder path must not contain a colon.
+
+The Settings view shows the path `.sandman` as read-only text.
+
+### Local project (checkout, for developers)
 
 1. Click New project. Enter a name and an id.
-2. Select mode local. Select the SANDMAN checkout folder. The folder must contain `deploy/docker-compose.yml`.
+2. Select mode local. Untick the box "Download SANDMAN from GitHub". Select the SANDMAN checkout folder. The app compares the `version` in `pyproject.toml` of the checkout with the app version. If the checkout is older, the app reports `checkout_outdated`. The folder must contain `deploy/docker-compose.yml`.
 3. If the line shows `Secrets: missing`, click Generate secrets. The button runs `make secrets` and never overwrites files.
 4. Enter the keys. Use From store to fill a field. Keys are saved to the key store unless you clear "Save to key store". Tick "Save as default" to reuse them for new projects.
 5. Click Create. The app writes `deploy/secrets/gateway.env` and `deploy/.env`.
@@ -106,7 +119,7 @@ The Overview tab shows numbered steps when the project has no token.
 3. Check the command preview. Click Ingest. Click Cancel to stop the CLI.
 4. The log shows the CLI output. The app follows the new workflow until it ends.
 
-The app runs `uv run --project <checkout> sandman ingest`. Set a CLI command in Settings, tab Project, to use another command. Single files are staged in a temporary folder and sent with mode partial.
+A checkout project runs `uv run --project <checkout> sandman ingest`. Set a CLI command in Settings, tab Project, to use another command. Single files are staged in a temporary folder and sent with mode partial.
 
 ### Export
 
@@ -124,6 +137,6 @@ Press Ctrl+1 to Ctrl+9 (Cmd on macOS) to select one of the first nine tabs. The 
 
 * The app has no administration, no token management and no password change.
 * The app does not update itself. The bundles are not signed.
-* Ingestion needs the `sandman` CLI. A remote project without a checkout needs a CLI command in Settings, tab Project.
+* A checkout project needs the `sandman` CLI for ingestion. A remote project without a checkout needs a CLI command in Settings, tab Project.
 * Linux and Windows builds were not tested.
 * The app was not tested against a running stack in this version.

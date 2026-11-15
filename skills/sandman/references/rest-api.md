@@ -66,7 +66,7 @@ curl -sS -H "Authorization: Bearer $SANDMAN_TOKEN" "$SANDMAN_URL/v1/admin/users"
 
 ### createUser (CHANGE, admin)
 
-Body: `username`, `password` (12 characters or more), `globalRoles` (`["admin"]`).
+Body: `username`, `password` (12 characters or more), `globalRoles` (`["admin"]`, `["projectCreator"]`).
 
 ```sh
 curl -sS -X POST -H "Authorization: Bearer $SANDMAN_TOKEN" -H 'Content-Type: application/json' \

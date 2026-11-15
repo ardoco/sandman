@@ -257,7 +257,14 @@ The tab shows the selected folder or files. The app keeps the selection per proj
 
 The button Ingest stays off while an ingest runs. A progress bar and a status next to the button show the state: running, done or failed.
 
-Before the CLI starts, the app asks the server for the project. If the project does not exist, the tab shows a message and the button Create project. Select an LLM policy. Click Create project. This needs an admin token. Without an admin token, create the project in the console. See [projects-and-access.md](projects-and-access.md).
+Before the CLI starts, the app asks the server for the project. If the project does not exist, the tab shows a message and the button Create project. Select an LLM policy. Click Create project. This needs an admin token. A token of a user with the global role `projectCreator` also works for a new project. The console has no form to create a project. If the app cannot create the project, follow these steps:
+
+1. Open `<server URL>/console/login`. Sign in as admin.
+2. Open the Tokens page. Create a token without a project and without a max role. Copy the secret.
+3. Send the request `PUT <server URL>/v1/admin/projects/<project id>` with the header `Authorization: Bearer <secret>`.
+4. Set the body to `{"name": "<name>", "llmPolicy": "cloud-allowed"}`. Use `local-only` to keep the project off cloud models.
+
+See [projects-and-access.md](projects-and-access.md).
 
 If you picked a folder, a progress bar shows while the app classifies the files in the background. Then the tab shows the number of files per kind and a short summary of the classification with its classifier version. The summary says if weak guesses are not reviewed. If weak guesses are not reviewed, a dialog opens when you click Ingest. See [Review the classification](#review-the-classification).
 

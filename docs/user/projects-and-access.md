@@ -2,13 +2,14 @@
 
 ## Roles
 
-A user has one role per project, plus an optional global `admin` flag. Roles are cumulative.
+A user has one role per project, plus optional global roles `admin` and `projectCreator`. Roles are cumulative.
 
 | Role | Can additionally |
 |---|---|
 | `viewer` | list the project, read findings, workflows, trace links; run queries and exports; open the graph explorer |
 | `triager` | change the triage status of findings (with a cause); confirm, reject or reset trace links |
 | `maintainer` | upload artifacts (`sandman ingest`, console upload), trigger workflows |
+| global `projectCreator` | create new projects with an unrestricted token; becomes `maintainer` of each project created. Cannot change an existing project |
 | global `admin` | manage users, create projects, assign project roles; acts as `maintainer` in every project |
 
 A user without a role in a project does not see it: its URLs answer `404 not found`, not `403`. A role that is too low answers `403` with `role <x> required`.
@@ -17,7 +18,7 @@ A user without a role in a project does not see it: its URLs answer `404 not fou
 
 Console: **Administration** (`/console/admin`, visible to admins only). It offers:
 
-- **Create user**: user name (`[A-Za-z0-9._@-]`, 2 to 64 characters), initial password (at least 12 characters), optional "global admin". The user must change the password at the first login.
+- **Create user**: user name (`[A-Za-z0-9._@-]`, 2 to 64 characters), initial password (at least 12 characters), optional "global admin" and optional "project creator". The user must change the password at the first login.
 - **Disable / Enable**: a disabled user cannot log in and their tokens stop working; disabling ends their sessions.
 - **Reset password**: sets a new password (at least 12 characters). A reset for another user forces a password change at their next login. There is no user deletion.
 - **Set project role**: user name, project id, role (`viewer`, `triager`, `maintainer`). Setting a role again changes it. **Remove** next to a membership withdraws it. The console only checks the project id's format, not that the project exists yet.
@@ -33,8 +34,8 @@ curl -X PUT "$SANDMAN_URL/v1/admin/projects/demo/members/alice" -H "Authorizatio
 
 ## Projects
 
-Projects are created through the API only (admin), see [getting-started.md](getting-started.md):
-`PUT /v1/admin/projects/{projectId}` with `{"name": "...", "llmPolicy": "cloud-allowed" | "local-only"}`. Project ids match `^[a-z0-9][a-z0-9-]{1,62}$`. The console page **Projects** lists the projects you can read, with your role, finding counts per status, the number of findings that are new or reopened since your last visit to the project's findings page, and the status of the latest workflow. Links lead to findings, **Links** (trace links and their review), **Ask**, **Graph** (graph explorer), **Workflows** and (for maintainers and admins) **Upload**. A viewer sees the links page without review buttons.
+Projects are created through the API only. The console has no create-project form. Use an admin token, or an unrestricted token of a user with the global role `projectCreator`. See [getting-started.md](getting-started.md):
+`PUT /v1/admin/projects/{projectId}` with `{"name": "...", "llmPolicy": "cloud-allowed" | "local-only"}`. Project ids match `^[a-z0-9][a-z0-9-]{1,62}$`. A `projectCreator` can create only a new project. For an existing project, the request answers `403`. The creator becomes `maintainer` of the new project. An admin grants the role with `globalRoles` (`["projectCreator"]`) on `POST` or `PATCH /v1/admin/users`, or in the console. Existing users and tokens do not get the role. The console page **Projects** lists the projects you can read, with your role, finding counts per status, the number of findings that are new or reopened since your last visit to the project's findings page, and the status of the latest workflow. Links lead to findings, **Links** (trace links and their review), **Ask**, **Graph** (graph explorer), **Workflows** and (for maintainers and admins) **Upload**. A viewer sees the links page without review buttons.
 
 ## Personal API tokens
 
@@ -49,7 +50,7 @@ Console: **Tokens** (`/console/tokens`). Fields:
 | Max role (optional) | caps the token's role: `viewer`, `triager` or `maintainer`; the effective role is the lower of your role and the cap |
 | Expires (optional) | ISO timestamp such as `2027-01-01T00:00:00Z` |
 
-The secret (`sdm_...`) is shown once; only its hash is stored. The table lists name, project, cap, creation, expiry and last use, with **Revoke**. A token that is restricted (project or cap) cannot create or revoke tokens and cannot act as admin. A token with the cap `viewer` cannot review links or change the status of findings. Use a restricted token for CI jobs: for example project `demo`, cap `maintainer`.
+The secret (`sdm_...`) is shown once; only its hash is stored. The table lists name, project, cap, creation, expiry and last use, with **Revoke**. A token that is restricted (project or cap) cannot create or revoke tokens, cannot act as admin and cannot create projects. A token with the cap `viewer` cannot review links or change the status of findings. Use a restricted token for CI jobs: for example project `demo`, cap `maintainer`.
 
 ```sh
 curl -H "Authorization: Bearer $SANDMAN_TOKEN" http://127.0.0.1:8080/v1/auth/me

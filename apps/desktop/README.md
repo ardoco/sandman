@@ -127,7 +127,7 @@ The Overview tab shows numbered steps when the project has no token.
 5. The button Ingest stays off until the run ends. A status and a progress bar show the state.
 6. The Log panel at the bottom shows the CLI and Docker output with a marker per command. The app follows the new workflow until it ends.
 
-Before the run, the app calls `GET /v1/projects`. If the project is missing, the tab offers Create project (`PUT /v1/admin/projects/{id}`, admin token). A CLI failure with `project <id> not found` returns the code `ingest_project_missing`.
+Before the run, the app calls `GET /v1/projects`. If the project is missing, the tab offers Create project (`PUT /v1/admin/projects/{id}`, admin token or an unrestricted token of a user with the global role `projectCreator`). The console has no create-project form. If the app cannot create the project, the hint tells the user to sign in to the console as admin, create an unrestricted token on the Tokens page and send that `PUT` request. A CLI failure with `project <id> not found` returns the code `ingest_project_missing`.
 
 A checkout project runs `uv run --project <checkout> sandman ingest`. Set a CLI command in Settings, tab Project, to use another command. Single files are staged in a temporary folder and sent with mode partial.
 

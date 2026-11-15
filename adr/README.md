@@ -46,3 +46,4 @@ Status values:
 | [0017](0017-additional-agent-languages.md) | Additional agent languages: TypeScript, Go, Rust | accepted |
 | [0018](0018-query-strategies.md) | Query strategies and automatic strategy selection | accepted |
 | [0019](0019-desktop-app.md) | Desktop application (project-focused GUI) | accepted |
+| [0020](0020-mcp-server-and-agent-skill.md) | MCP server and agent skill | accepted |

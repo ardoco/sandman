@@ -282,6 +282,7 @@ zones:
 # Relations that scripts/build_site.py cannot derive from docker-compose.yml or the Caddyfile.
 edges:
   - {from: desktop, to: edge-proxy, kind: calls}
+  - {from: mcp-server, to: edge-proxy, kind: calls}
 
 components:
   edge-proxy:
@@ -326,6 +327,17 @@ components:
       It shows workflows, findings, trace links, a trace viewer with columns, questions and the graph. It calls the same REST API as the
       console and keeps the personal token in the keychain of the operating system.
     flow: Calls the front door like any other client. It runs the make targets and the command line tool on your computer.
+  mcp-server:
+    zone: access
+    title: MCP server for agents
+    summary: A bridge that lets an AI agent read SANDMAN through tools.
+    details: >-
+      An agent such as Claude Code starts the server on your computer. The server offers read-only tools:
+      list projects, ask a question, run a database query, list trace links and findings, read the impact of an upload
+      and look up code elements. It changes nothing. It calls the REST API with your personal token, so the same
+      access rules and project limits apply. An agent skill in the repository teaches the agent to use the tools,
+      to fall back to the REST API and to ask you before it changes anything.
+    flow: Calls the front door like any other client and returns bounded text results to the agent.
   dashboard:
     zone: access
     title: System overview dashboard

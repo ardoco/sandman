@@ -1644,9 +1644,9 @@
     "semantic_hash": "6e03c75641a6e32486ef43c1642558fe"
   },
   "scripts/build_site.py": {
-    "mtime": 1794569153.145029,
-    "seen": 1794569168.103446,
-    "ast_hash": "a73d1312819902cc788cabed4b828c0e",
+    "mtime": 1794747747.6465771,
+    "seen": 1794747810.816939,
+    "ast_hash": "994f9e793238cd3181c91d9939c9b87d",
     "semantic_hash": ""
   },
   "scripts/experiment_manifest.py": {
@@ -1704,9 +1704,9 @@
     "semantic_hash": "89caecde12550369d045875cb6e1dd4f"
   },
   "scripts/test_build_site.py": {
-    "mtime": 1794569153.1455324,
-    "seen": 1794569168.1036081,
-    "ast_hash": "8cf5754ab1c8d1d101acb3af15b33f0a",
+    "mtime": 1794747756.9833605,
+    "seen": 1794747810.816947,
+    "ast_hash": "296c1c8a76402b92ef42eecfe66d16a4",
     "semantic_hash": ""
   },
   "scripts/test_experiment_manifest.py": {
@@ -4074,9 +4074,9 @@
     "semantic_hash": "0e46a953d3ae55f757126f004b5461a1"
   },
   "site/src/components.yaml": {
-    "mtime": 1794569153.1458998,
-    "seen": 1794569168.114778,
-    "ast_hash": "8c3bc0a7fb9239cad28ae3f65ad109b6",
+    "mtime": 1794747747.6470747,
+    "seen": 1794747810.8172338,
+    "ast_hash": "f8bd926d5b92fb5a891115554245f6e1",
     "semantic_hash": ""
   },
   "spikes/T0.12/pom.xml": {
@@ -4548,9 +4548,9 @@
     "semantic_hash": ""
   },
   "README.md": {
-    "mtime": 1794517226.8702292,
-    "seen": 1794517239.003358,
-    "ast_hash": "6cb215b4abd008f57af9f4cdd428e516",
+    "mtime": 1794747786.1140072,
+    "seen": 1794747810.817297,
+    "ast_hash": "a1c0096867d70b1e998cf1cf1e2b09ed",
     "semantic_hash": ""
   },
   "adr/0001-language-per-component.md": {
@@ -4668,10 +4668,10 @@
     "semantic_hash": "86df5d53c69c7f0c567ca297f4527e1e"
   },
   "adr/README.md": {
-    "mtime": 1794313403.7378955,
-    "seen": 1794313412.2539918,
-    "ast_hash": "ec16c576e615390aa66074c6063bc6c9",
-    "semantic_hash": "ec16c576e615390aa66074c6063bc6c9"
+    "mtime": 1794747774.1042964,
+    "seen": 1794747810.817311,
+    "ast_hash": "d1b47450b51530746fa988e7c85b418d",
+    "semantic_hash": ""
   },
   "adr/template.md": {
     "mtime": 1791657384.0952978,
@@ -4746,9 +4746,9 @@
     "semantic_hash": "fe026b1072b7b31edd69c4e658df932c"
   },
   "docs/user/README.md": {
-    "mtime": 1794747371.1464927,
-    "seen": 1794747374.9079008,
-    "ast_hash": "fe1ecb996b64ecf8a985d6179dd02901",
+    "mtime": 1794747786.114326,
+    "seen": 1794747810.817337,
+    "ast_hash": "f93d61981fbc81d82018c33fbd6c3d2a",
     "semantic_hash": ""
   },
   "docs/user/derived-models.md": {
@@ -6222,9 +6222,9 @@
     "semantic_hash": ""
   },
   "docs/user/agents-mcp.md": {
-    "mtime": 1794747371.145733,
-    "seen": 1794747374.9079008,
-    "ast_hash": "1e0f48bef4660220f0281d6f4b51a49a",
+    "mtime": 1794747786.1156065,
+    "seen": 1794747810.8173382,
+    "ast_hash": "eb5f564090c3eca99ec70c55d8042842",
     "semantic_hash": ""
   },
   "tools/mcp/src/sandman_mcp/code.py": {
@@ -6279,6 +6279,12 @@
     "mtime": 1794747353.8814373,
     "seen": 1794747374.908003,
     "ast_hash": "9d6ecf25dbeeb4a5d881b61b9cd816ba",
+    "semantic_hash": ""
+  },
+  "adr/0020-mcp-server-and-agent-skill.md": {
+    "mtime": 1794747774.1044807,
+    "seen": 1794747810.8173099,
+    "ast_hash": "0308b8e26600433cfc1a655fcce98a6d",
     "semantic_hash": ""
   },
   "apps/desktop/package-lock.json": {

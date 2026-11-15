@@ -49,6 +49,13 @@ def test_caddyfile_and_manual_edges(data):
     assert edges[("desktop", "edge-proxy")] == "calls"
     desktop = next(c for c in data["components"] if c["id"] == "desktop")
     assert "edge-proxy" in desktop["dependsOn"]
+    assert edges[("mcp-server", "edge-proxy")] == "calls"
+
+
+def test_mcp_server_component(data):
+    c = next(c for c in data["components"] if c["id"] == "mcp-server")
+    assert c["group"] == "apps" and c["zone"] == "access"
+    assert {"tools/mcp", "skills/sandman", "docs/user/agents-mcp.md"} <= {link["path"] for link in c["links"]}
 
 
 def test_unknown_edge_is_a_sync_problem(data):

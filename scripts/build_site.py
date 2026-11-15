@@ -370,6 +370,23 @@ def build() -> dict:
             ],
         }
 
+    comps["mcp-server"] = {
+        "id": "mcp-server",
+        "name": "mcp-server",
+        "group": "apps",
+        "kind": "mcp server",
+        "profiles": [],
+        "networks": [],
+        "image": None,
+        "description": describe_dir(ROOT / "tools/mcp") or "mcp-server",
+        "links": [
+            link("Source", "tools/mcp"),
+            link("ADR-0020: MCP server and agent skill", "adr/0020-mcp-server-and-agent-skill.md"),
+            link("User guide", "docs/user/agents-mcp.md"),
+            link("Agent skill", "skills/sandman"),
+        ],
+    }
+
     allfiles = repo_files()
     for c in comps.values():
         c["links"] += doc_links(c["name"])

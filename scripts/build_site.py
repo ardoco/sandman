@@ -450,6 +450,7 @@ def main(out: Path) -> None:
     data = build()
     (out / "components.json").write_text(json.dumps(data, indent=1) + "\n")
     shutil.copy(ROOT / "site/src/index.html", out / "index.html")
+    shutil.copy(ROOT / "site/src/logo.png", out / "logo.png")
     shutil.copytree(ROOT / "site/src/fonts", out / "fonts", dirs_exist_ok=True)
     print(f"{len(data['components'])} components, {len(data['edges'])} edges -> {out}")
 

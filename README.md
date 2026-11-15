@@ -1,4 +1,6 @@
-# sandman
+<p align="center"><img src="docs/images/logo.png" alt="SANDMAN logo" width="200"></p>
+
+# SANDMAN
 Agent-based system for Software Architecture kNowledge Description and MANagement
 
 SANDMAN ingests a project snapshot (requirements, documentation, architecture models, code), lets plugin agents extract knowledge into a graph (Traverse), derive trace links and detect inconsistencies, and exposes the results through a query service with a web console and an API. Agents talk A2A over NATS; LLM calls go through a gateway.

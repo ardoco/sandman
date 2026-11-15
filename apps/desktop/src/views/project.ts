@@ -117,7 +117,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   const relabel = () => {
     start.textContent = t("header.start");
     stop.textContent = t("header.stop");
-    clear(header, h("strong", {}, project.name), state, start, stop,
+    clear(header, h("img", { src: "/logo.png", alt: "", class: "logo" }), h("strong", {}, project.name), state, start, stop,
       h("button", { class: "secondary", onclick: () => select("Keys") }, t("common.keys")),
       h("button", { class: "secondary", onclick: () => select("Settings") }, t("common.settings")),
       h("button", { class: "secondary", onclick: async () => { if (await confirmClose()) { teardown(); leave(); } } }, t("header.switchProject")));

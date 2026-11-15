@@ -4,13 +4,14 @@
 <meta charset="utf-8">
 <title>{% block title %}SANDMAN dashboard{% endblock %}</title>
 <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "[45]..", "swap": false, "error": true}]}'>
+<link rel="icon" type="image/png" href="/static/logo.png">
 <link rel="stylesheet" href="/static/dashboard.css">
 <script src="/static/htmx.min.js"></script>
 {% block head %}{% endblock %}
 </head>
 <body>
 <header>
-  <strong>SANDMAN dashboard</strong>
+  <img class="logo" src="/static/logo.png" alt="" width="28" height="28"><strong>SANDMAN dashboard</strong>
   {% if user %}
   <nav>
     <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Services</a>

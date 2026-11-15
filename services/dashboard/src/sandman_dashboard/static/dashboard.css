@@ -130,3 +130,4 @@ progress.progress::-moz-progress-bar { background: var(--accent); }
 .alerts a { color: var(--bad); font-weight: 600; }
 .filters { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; margin-bottom: 1rem; }
 .filters label { margin: 0; }
+header > .logo { height: 28px; width: 28px; margin-right: -.75rem; }

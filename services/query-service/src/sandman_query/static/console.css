@@ -127,3 +127,4 @@ progress.progress::-moz-progress-bar { background: var(--accent); }
 /* login and error pages */
 .auth { max-width: 24rem; margin: 3rem auto; }
 main { max-width: 72rem; }
+header > .logo { height: 28px; width: 28px; margin-right: -.75rem; }

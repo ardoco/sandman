@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>SANDMAN Architecture Map</title>
+<link rel="icon" type="image/png" href="logo.png">
 <script>try{const t=localStorage.getItem("theme");if(t)document.documentElement.dataset.theme=t}catch(e){}</script>
 <style>
 @font-face{font-family:Inter;font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/inter-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
@@ -18,7 +19,6 @@
 body{margin:0;background-color:var(--bg);background-image:radial-gradient(60rem 22rem at 20% -4rem,var(--glow),transparent),radial-gradient(var(--grid) 1px,transparent 1px);background-size:auto,24px 24px;background-attachment:fixed,scroll;color:var(--fg);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
 #topbar{position:sticky;top:0;z-index:6;display:flex;align-items:center;gap:var(--s2);padding:10px 24px;background:var(--glass);backdrop-filter:blur(14px) saturate(1.4);-webkit-backdrop-filter:blur(14px) saturate(1.4);border-bottom:1px solid var(--line)}
 #topbar .brand{font-weight:700;letter-spacing:.14em;font-size:.8rem;display:flex;align-items:center;gap:8px}
-#topbar .brand i{width:10px;height:10px;border-radius:3px;background:conic-gradient(var(--z-access),var(--z-ingest),var(--z-analysis),var(--z-plugins),var(--z-access))}
 #topbar .grow{flex:1}
 #topbar button{height:32px;padding:0 14px;border:1px solid var(--line);border-radius:999px;background:var(--raise);color:var(--fg);font:inherit;font-size:.8rem;cursor:pointer;transition:background .15s,transform .15s var(--ease)}
 #topbar button:hover,.btn:hover,#bar button:hover:not(:disabled),.tour .step:hover,.tour .nav:hover:not(:disabled){transform:translateY(-1px)}
@@ -161,7 +161,7 @@ dl.gloss dd{margin:2px 0 0;color:var(--muted);font-size:.92rem}
 </style>
 </head>
 <body>
-<div id="topbar"><span class="brand"><i></i>SANDMAN</span><span class="grow"></span><button id="open-find" type="button" aria-label="Search (press /)">Search<kbd>/</kbd></button><button id="theme" type="button"></button></div>
+<div id="topbar"><span class="brand"><img src="logo.png" alt="" width="24" height="24">SANDMAN</span><span class="grow"></span><button id="open-find" type="button" aria-label="Search (press /)">Search<kbd>/</kbd></button><button id="theme" type="button"></button></div>
 <header>
 <div class="eyebrow">SANDMAN architecture map</div>
 <h1 id="h1">SANDMAN</h1>

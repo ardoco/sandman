@@ -89,8 +89,10 @@ class Env:
     owner: FakeOwner
     reader: FakeReader
 
-    def user(self, name: str, roles: dict[str, str] | None = None, admin: bool = False) -> None:
-        self.store.create_user(name, "password-" + name * 2, ["admin"] if admin else [], must_change=False)
+    def user(self, name: str, roles: dict[str, str] | None = None, admin: bool = False,
+             creator: bool = False) -> None:  # fmt: skip
+        global_roles = (["admin"] if admin else []) + (["projectCreator"] if creator else [])
+        self.store.create_user(name, "password-" + name * 2, global_roles, must_change=False)
         for project, role in (roles or {}).items():
             self.store.set_member(project, name, role)
 

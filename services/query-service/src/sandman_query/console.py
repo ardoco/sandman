@@ -566,7 +566,8 @@ def build_router(svc: Service) -> APIRouter:
         if not valid_username(name) or len(pw) < 12:
             return admin_page(ctx, 400, message="User name or password (12+ characters) invalid.", error=True)
         try:
-            await asyncio.to_thread(store.create_user, name, pw, ["admin"] if data.get("admin") == "true" else [])
+            roles = [r for r in ("admin", "projectCreator") if data.get(r) == "true"]
+            await asyncio.to_thread(store.create_user, name, pw, roles)
         except Exists:
             return admin_page(ctx, 409, message="The user exists.", error=True)
         return redirect("/console/admin")

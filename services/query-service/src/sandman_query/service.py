@@ -71,14 +71,14 @@ class NewUser(BaseModel):
     model_config = ConfigDict(extra="forbid")
     username: str = Field(pattern=USERNAME)
     password: str = Field(min_length=12)
-    globalRoles: list[Literal["admin"]] = []
+    globalRoles: list[Literal["admin", "projectCreator"]] = []
 
 
 class UserPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     disabled: bool | None = None
     password: str | None = Field(default=None, min_length=12)
-    globalRoles: list[Literal["admin"]] | None = None
+    globalRoles: list[Literal["admin", "projectCreator"]] | None = None
 
 
 class Member(BaseModel):
@@ -162,6 +162,7 @@ class Service:
             "user",
             username,
             admin="admin" in user["global_roles"].split(","),
+            project_creator="projectCreator" in user["global_roles"].split(","),
             memberships=self.store.memberships(username),
             token_project=token.get("project_id"),
             token_max_role=token.get("max_role"),

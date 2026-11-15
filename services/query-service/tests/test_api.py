@@ -346,6 +346,42 @@ async def test_put_project_is_forwarded_for_admins_only(env: Env) -> None:
     assert sent(env, "/v1/projects/alpha")["headers"]["x-sandman-actor"] == "user:root"
 
 
+async def test_project_creator_creates_new_projects_only_and_becomes_maintainer(env: Env) -> None:
+    env.user("cora", creator=True)
+    spec = {"name": "N", "llmPolicy": "local-only"}
+    created = await env.http.put("/v1/admin/projects/gamma", json=spec, headers=env.token("cora"))
+    assert created.status_code == 200
+    assert sent(env, "/v1/projects/gamma")["headers"]["x-sandman-actor"] == "user:cora"
+    assert env.store.memberships("cora") == {"gamma": "maintainer"}
+    env.owner.calls.clear()
+    existing = await env.http.put("/v1/admin/projects/alpha", json=spec, headers=env.token("cora"))
+    assert existing.status_code == 403 and not env.owner.calls
+    assert "alpha" not in env.store.memberships("cora")
+
+
+async def test_project_creation_needs_the_role_and_an_unrestricted_token(env: Env) -> None:
+    env.user("cora", creator=True)
+    env.user("mia", {"alpha": "maintainer"})
+    spec = {"name": "N", "llmPolicy": "local-only"}
+    url = "/v1/admin/projects/gamma"
+    assert (await env.http.put(url, json=spec, headers=env.token("mia"))).status_code == 403
+    assert (await env.http.put(url, json=spec, headers=env.token("cora", max_role="maintainer"))).status_code == 403
+    assert (await env.http.put(url, json=spec, headers=env.token("cora", project="gamma"))).status_code == 403
+    assert not env.owner.calls
+
+
+async def test_project_creator_cannot_use_other_admin_operations(env: Env) -> None:
+    env.user("cora", creator=True)
+    assert (await env.http.get("/v1/admin/users", headers=env.token("cora"))).status_code == 403
+
+
+async def test_admin_still_changes_existing_projects_without_membership(env: Env) -> None:
+    env.user("root", admin=True)
+    spec = {"name": "A", "llmPolicy": "local-only"}
+    assert (await env.http.put("/v1/admin/projects/alpha", json=spec, headers=env.token("root"))).status_code == 200
+    assert env.store.memberships("root") == {}
+
+
 async def test_owner_rejecting_our_token_and_unreachable_owners_are_503(env: Env) -> None:
     env.user("mia", {"alpha": "maintainer"})
     h = env.token("mia")

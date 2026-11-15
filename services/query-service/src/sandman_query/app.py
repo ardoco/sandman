@@ -258,19 +258,7 @@ def create_app(
     async def put_project(
         projectId: ProjectId, request: Request, who: Annotated[Principal, access("putProject")]
     ) -> Response:
-        creator_only = not who.unrestricted_admin
-        if creator_only:
-            _, rows = await svc.reader.run(
-                "MATCH (p:Project {id: $id}) RETURN p.llmPolicy AS llmPolicy", {"id": projectId}
-            )
-            if rows:
-                raise HTTPException(403, "admin role required to change an existing project")
-        resp = await svc.forward(
-            "extraction-agent", "PUT", f"/v1/projects/{projectId}", who, projectId,
-            body=await request.body(), headers={"content-type": "application/json"},
-        )  # fmt: skip
-        if creator_only and resp.status_code == 200:
-            store.set_member(projectId, who.name, "maintainer")
+        resp = await svc.put_project(who, projectId, await request.body())
         return relay(resp)
 
     @app.put("/v1/admin/projects/{projectId}/members/{username}", status_code=204)

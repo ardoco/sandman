@@ -263,6 +263,23 @@ class Service:
         except httpx.HTTPError as e:
             raise HTTPException(503, f"{owner} unavailable: {type(e).__name__}") from None
 
+    async def put_project(self, who: Principal, project: str, body: bytes) -> httpx.Response:
+        """Create or change a project at its owner; a creator-only caller may create only and becomes maintainer."""
+        creator_only = not who.unrestricted_admin
+        if creator_only:
+            _, rows = await self.reader.run(
+                "MATCH (p:Project {id: $id}) RETURN p.llmPolicy AS llmPolicy", {"id": project}
+            )
+            if rows:
+                raise HTTPException(403, "admin role required to change an existing project")
+        resp: httpx.Response = await self.forward(
+            "extraction-agent", "PUT", f"/v1/projects/{project}", who, project,
+            body=body, headers={"content-type": "application/json"},
+        )  # fmt: skip
+        if creator_only and resp.status_code == 200:
+            self.store.set_member(project, who.name, "maintainer")
+        return resp
+
     async def inconsistency(self, who: Principal, iid: str, op: str) -> httpx.Response:
         """Owner detail, authorized against its project (404 if not readable)."""
         resp: httpx.Response = await self.forward("inconsistency-agent", "GET", f"/v1/inconsistencies/{iid}", who, None)

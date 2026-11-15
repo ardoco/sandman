@@ -36,6 +36,7 @@ STATUSES = ["OPEN", "REOPENED", "DEFERRED", "ACCEPTED", "REJECTED", "RESOLVED"]
 REASON_REQUIRED = {"ACCEPTED", "REJECTED", "DEFERRED"}
 CAUSES = ["extraction-error", "link-error", "detector-error", "artifact-inconsistency", "planned-change", "intentional"]
 KINDS = list(ARTIFACT_KINDS)
+LLM_POLICIES = ("local-only", "cloud-allowed")
 MAX_FILES = 20000
 DEFAULT_RULES = "\n".join(
     ["requirements/** = requirements:markdown", "docs/** = architecture-doc", "model/** = architecture-model",
@@ -178,7 +179,8 @@ def build_router(svc: Service) -> APIRouter:
 
     def render(ctx: Ctx | None, template: str, status: int = 200, **data: Any) -> HTMLResponse:
         base = {"user": ctx.username if ctx else None, "csrf": ctx.csrf if ctx else data.pop("csrf", ""),
-                "is_admin": bool(ctx and ctx.who.unrestricted_admin)}  # fmt: skip
+                "is_admin": bool(ctx and ctx.who.unrestricted_admin),
+                "can_create": bool(ctx and (ctx.who.unrestricted_admin or ctx.who.may_create_projects))}  # fmt: skip
         return HTMLResponse(TEMPLATES.get_template(template).render(**base, **data), status)
 
     def ctx_dep(request: Request) -> Ctx:
@@ -300,6 +302,41 @@ def build_router(svc: Service) -> APIRouter:
             rows.append({**p, "counts": counts, "new": new, "workflow": workflow,
                          "can_upload": ctx.who.level(p["id"]) >= LEVEL["maintainer"]})  # fmt: skip
         return render(ctx, "projects.html", projects=rows)
+
+    def new_project_page(ctx: Ctx, status: int = 200, **extra: Any) -> HTMLResponse:
+        return render(ctx, "new_project.html", status, policies=LLM_POLICIES, **{"values": {}, **extra})
+
+    @router.get("/projects/new")
+    async def new_project_form(ctx: Ctx = Session) -> HTMLResponse:
+        svc.check(ctx.who, "putProject")
+        return new_project_page(ctx)
+
+    @router.post("/projects/new")
+    async def new_project(request: Request, ctx: Ctx = Session) -> HTMLResponse:
+        svc.check(ctx.who, "putProject")
+        data = await form(request, ctx)
+        fields = {"id": text(data, "id"), "name": text(data, "name"), "llmPolicy": text(data, "llmPolicy")}
+
+        def again(message: str, status: int) -> HTMLResponse:
+            return new_project_page(ctx, status, message=message, error=status >= 400, values=fields)
+
+        if not valid_project(fields["id"]):
+            return again("The project id needs 2 to 63 characters: lowercase letters, digits, hyphens.", 400)
+        if not 1 <= len(fields["name"]) <= 200 or fields["llmPolicy"] not in LLM_POLICIES:
+            return again("Enter a name (1 to 200 characters) and choose an LLM policy.", 400)
+        body = json.dumps({"name": fields["name"], "llmPolicy": fields["llmPolicy"]}).encode()
+        try:
+            resp = await svc.put_project(ctx.who, fields["id"], body)
+        except HTTPException as e:
+            return again(
+                "The project exists. Only an admin can change it." if e.status_code == 403 else str(e.detail),
+                e.status_code,
+            )
+        if resp.status_code >= 400:
+            detail = resp.json() if resp.content else {}
+            return again(str(detail.get("detail") or detail.get("title") or "Could not save the project."),
+                         resp.status_code if resp.status_code != 401 else 503)  # fmt: skip
+        return new_project_page(ctx, message=f"Project {fields['id']} saved.")
 
     @router.get("/projects/{project}/inconsistencies")
     async def inconsistencies(project: str, request: Request, ctx: Ctx = Session) -> HTMLResponse:

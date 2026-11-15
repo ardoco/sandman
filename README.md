@@ -9,7 +9,7 @@ SANDMAN ingests a project snapshot (requirements, documentation, architecture mo
 
 ## Status
 
-The walking skeleton runs end to end: upload, extraction, trace link recovery, inconsistency detection, query. It includes the trace link approaches ArDoCo, LiSSA and TransArC (the classic approaches; ArTEMiS `artemis` and `artemis-transarc` are the defaults when an LLM route exists, with architecture models derived from documentation when a project has none), the ArDoCo code extraction plugin and the ArDoCo inconsistency detector. Files without a matching kind rule are classified automatically, and a changed rule re-classifies existing artifacts. Triagers review trace links and give a cause for each triage decision. The console has a graph explorer. The dashboard shows the system for admins. Retention prune, backup and restore, and the GitHub Action for ingestion exist. LLM calls can be recorded and replayed for reproducible runs. Natural language queries answer fixed question patterns first and use the LLM strategy `cypher` otherwise. The strategies `graphrag` and `explore` exist, but `config/query/strategies.yaml` disables them ([ADR-0018](adr/0018-query-strategies.md)). Planned: the change impact report (T6.3). The LLM detector `artemis-id` is the default with an LLM route.
+The walking skeleton runs end to end: upload, extraction, trace link recovery, inconsistency detection, query. It includes the trace link approaches ArDoCo, LiSSA and TransArC (the classic approaches; ArTEMiS `artemis` and `artemis-transarc` are the defaults when an LLM route exists, with architecture models derived from documentation when a project has none), the ArDoCo code extraction plugin and the ArDoCo inconsistency detector. Files without a matching kind rule are classified automatically, and a changed rule re-classifies existing artifacts. Triagers review trace links and give a cause for each triage decision. The console has a graph explorer. The dashboard shows the system for admins. Retention prune, backup and restore, and the GitHub Action for ingestion exist. LLM calls can be recorded and replayed for reproducible runs. Natural language queries answer fixed question patterns first and use the LLM strategy `cypher` otherwise. The strategies `graphrag` and `explore` exist, but `config/query/strategies.yaml` disables them ([ADR-0018](adr/0018-query-strategies.md)). Agents read SANDMAN through the read-only MCP server `sandman-mcp` and the agent skill `sandman` ([docs/user/agents-mcp.md](docs/user/agents-mcp.md)). Planned: the change impact report (T6.3). The LLM detector `artemis-id` is the default with an LLM route.
 
 ## Components
 
@@ -23,7 +23,9 @@ The walking skeleton runs end to end: upload, extraction, trace link recovery, i
 - `services/llm-replay` (Python): OpenAI-compatible record/replay proxy
 - `libs/python/sandman-agent`, `libs/java/agent-lib` (+ `agent-lib-a2a`): agent libraries; `sandman_agent.graphview` is the graph conversion shared by console and dashboard
 - `actions/sandman-ingest`: GitHub Action that ingests a repository, waits for the workflow and writes the change impact to the job summary
-- `tools/cli`: `sandman` CLI (`ingest`, `workflows`, `export`, `impact`, `eval`)
+- `tools/cli`: `sandman` CLI (`ingest`, `classify`, `workflows`, `export`, `impact`, `eval`)
+- `tools/mcp`: `sandman-mcp`, MCP server with 14 read-only tools that calls the REST API ([agents-mcp.md](docs/user/agents-mcp.md))
+- `skills/sandman`: agent skill that uses the MCP tools, or the REST API without them, and asks before it changes state
 - `tests/plugin-stubs`, `tests/e2e`, `tests/conformance`: plugin stubs, end-to-end and conformance tests
 - `apps/desktop` (Tauri 2, TypeScript): desktop app for one project at a time; starts or connects to the system, ingests, shows results (see [Desktop app](#desktop-app))
 - `deploy/`: Docker Compose stack, edge proxy, LLM gateway config, CoreNLP gateway and provider, secret generation
@@ -43,6 +45,8 @@ uv run sandman ingest --project demo --mode full tests/e2e/fixtures/mini/s1
 uv run sandman workflows --project demo
 uv run sandman export --project demo tracelinks
 ```
+
+To connect an agent such as Claude Code, see [docs/user/agents-mcp.md](docs/user/agents-mcp.md).
 
 `make e2e` runs the walking skeleton with plugin stubs, the link review and triage cause test, dashboard and replay determinism tests against the stack in replay mode (first build about 6 min). It changes the bootstrap admin password to the one in `deploy/secrets/e2e_admin_password`.
 

@@ -30,7 +30,7 @@ claude mcp add sandman --env SANDMAN_TOKEN=<token> --env SANDMAN_URL=http://127.
 
 ## Tools
 
-Every tool is read-only. Tool and parameter names use `snake_case`. The server maps them to the REST fields.
+Every MCP tool is read-only. The REST API also has calls that change state. Only the skill describes them. Tool and parameter names use `snake_case`. The server maps them to the REST fields.
 
 | Tool | Use it to |
 |---|---|
@@ -38,16 +38,16 @@ Every tool is read-only. Tool and parameter names use `snake_case`. The server m
 | `get_schema` | read the graph model before you write Cypher |
 | `ask` | ask a question in natural language. Parameters: `project_id`, `question`, `strategy`, `mode`, `as_of`, `as_of_revision` |
 | `run_cypher` | run read-only Cypher in one project. Parameters: `project_id`, `cypher`, `params`, `limit`, `timeout_ms` |
-| `list_trace_links` | list trace links. Filters: `approach`, `min_confidence`, `include_rejected` |
-| `list_inconsistencies` | list findings. Filters: `status`, `type`, `severity`, `artifact_id`, `changed_since`, `limit`, `cursor` |
-| `get_inconsistency` | read one finding with evidence and history |
-| `get_element` | read one element of the trace view |
-| `get_ingestion_impact` | read the impact of one ingestion. Parameters: `depth`, `limit` |
-| `list_workflows` | list the workflows of a project. Filters: `status`, `limit`, `cursor` |
-| `get_workflow` | read the state of one workflow |
+| `list_trace_links` | list trace links. Parameters: `project_id`. Filters: `approach`, `min_confidence`, `include_rejected` |
+| `list_inconsistencies` | list findings. Parameters: `project_id`. Filters: `status`, `type`, `severity`, `artifact_id`, `changed_since`, `limit`, `cursor` |
+| `get_inconsistency` | read one finding with evidence and history. Parameters: `inconsistency_id` |
+| `get_element` | read one element of the trace view. Parameters: `project_id`, `element_id` |
+| `get_ingestion_impact` | read the impact of one ingestion. Parameters: `project_id`, `ingestion_id`, `depth`, `limit` |
+| `list_workflows` | list the workflows of a project. Parameters: `project_id`. Filters: `status`, `limit`, `cursor` |
+| `get_workflow` | read the state of one workflow. Parameters: `workflow_id` |
 | `search_code` | find current code elements by part of a name. Parameters: `project_id`, `query`, `kind`, `limit` |
 | `get_code_element` | read one code element by `key`. Parameters: `project_id`, `key`, `limit` |
-| `code_overview` | count the code elements per artifact and kind, and the elements without a trace link |
+| `code_overview` | count the code elements per artifact and kind, and the elements without a trace link. Parameters: `project_id` |
 
 `ask` and `run_cypher` work in one project. Pass `project_id` every time. See [querying.md](querying.md) for strategies, `asOf` and the Cypher scope rule.
 

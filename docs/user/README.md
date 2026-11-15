@@ -28,7 +28,7 @@ Audience: operators who run the stack and project users (architects, researchers
 | Console (web): projects, findings, links, ask, graph explorer, upload, workflows, tokens, administration | `http://127.0.0.1:8080/console` |
 | Desktop app (`apps/desktop`): one project at a time, start and stop of a local stack, ingest, results ([desktop-app.md](desktop-app.md)) | started from the built bundle |
 | REST API | `http://127.0.0.1:8080/v1/...` (bearer token) |
-| CLI | `uv run sandman` (subcommands `ingest`, `classify`, `workflows`, `export`) from a checkout |
+| CLI | `uv run sandman` (subcommands `ingest`, `classify`, `workflows`, `export`, `impact`, `eval`) from a checkout |
 | MCP server | `uv run sandman-mcp` from a checkout ([agents-mcp.md](agents-mcp.md)) |
 | System overview (dashboard, admins only, profile `dashboard`) | `http://127.0.0.1:8090` ([operations.md](operations.md#dashboard)) |
 
@@ -54,6 +54,7 @@ All user-facing traffic goes through one address, the edge proxy on `127.0.0.1:8
 | Trace links | `explicit-reference` (built in), `stub-name-match` (token overlap, for pipeline checks), `artemis` (document to model, default with an LLM route), `artemis-transarc` (document to code, default with an LLM route), `ardoco` and `transarc` (the same without an LLM route), `lissa` (requirements to code), `ardocode` (document to code, off by default); review by triagers; derived architecture models ([derived-models.md](derived-models.md)) | further approaches |
 | Findings | `stub-untraced` (requirement without active link), `ardoco-id` (model elements missing in the documentation, sentences with entities missing in the model); triage with a cause; evidence view | `artemis-id` is the default with an LLM route; `ardoco-id` runs without one. `programming-language-id` and `architectural-style-id` are disabled |
 | Natural language questions | five fixed question patterns; other questions go to the LLM strategy `cypher`. The strategies `graphrag` and `explore` exist but are disabled in `config/query/strategies.yaml` | enabling them by default |
+| Agent access | MCP server `sandman-mcp` with 14 read-only tools (projects, schema, questions, Cypher, trace links, findings, workflows, impact, code elements); agent skill `sandman` with REST fallback ([agents-mcp.md](agents-mcp.md)) | tools that change state (ingestion, review, triage) |
 | Web UI | console (projects, findings, links with review, upload, workflows, ask, graph explorer, tokens, administration); dashboard for admins; change impact page of an ingestion; trace viewer (dashboard page and desktop tab); classification review (dashboard page and desktop tab); desktop app (projects, start and stop, ingest, classification, workflows, findings, trace links, trace viewer, ask, graph, settings; [desktop-app.md](desktop-app.md)) | LLM ranking of the impact; token creation and administration in the desktop app |
 
 The stub components exist to exercise the pipeline end to end. Treat their links and findings as demonstration data, not as analysis results.

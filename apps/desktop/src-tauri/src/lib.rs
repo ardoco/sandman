@@ -5,6 +5,7 @@ mod errcode;
 mod export;
 mod ingest;
 mod keys;
+mod managed;
 mod stack;
 mod store;
 
@@ -221,6 +222,7 @@ pub fn run() {
             stack::stack_state,
             stack::stack_up,
             stack::stack_down,
+            managed::create_managed_project,
             api::api,
             pick_folder,
             pick_files,

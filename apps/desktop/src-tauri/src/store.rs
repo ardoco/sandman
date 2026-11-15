@@ -21,6 +21,8 @@ pub struct Project {
     pub checkout: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cli_command: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub managed: bool,
     #[serde(default)]
     pub last_used: u64,
 }
@@ -58,6 +60,29 @@ pub fn valid_checkout(path: &str) -> Result<PathBuf, String> {
     Ok(p)
 }
 
+fn parse_semver(v: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = v.trim().split('.').map(|p| p.split(|c: char| !c.is_ascii_digit()).next().filter(|d| !d.is_empty())?.parse::<u64>().ok());
+    Some((parts.next()??, parts.next()??, parts.next()??))
+}
+
+pub fn checkout_version(checkout: &Path) -> Option<String> {
+    fs::read_to_string(checkout.join("pyproject.toml"))
+        .ok()?
+        .lines()
+        .find_map(|l| l.strip_prefix("version")?.trim_start().strip_prefix('=').map(|v| v.trim().trim_matches('"').to_string()))
+}
+
+pub fn check_version(found: Option<&str>, required: &str) -> Result<(), String> {
+    match (found.and_then(parse_semver), parse_semver(required)) {
+        (Some(f), Some(r)) if f < r => Err(coded(
+            "checkout_outdated",
+            json!({"found": found, "required": required}),
+            format!("The checkout has version {}, but the app needs {required} or newer.", found.unwrap_or_default()),
+        )),
+        _ => Ok(()),
+    }
+}
+
 fn no_control(s: &str) -> bool {
     !s.chars().any(char::is_control)
 }
@@ -76,6 +101,9 @@ pub fn validate(p: &mut Project) -> Result<Option<String>, String> {
     match p.mode.as_str() {
         "local" => {
             let c = valid_checkout(p.checkout.as_deref().ok_or_else(|| coded("checkout_needed", json!({}), "local project needs a checkout"))?)?;
+            if !p.managed {
+                check_version(checkout_version(&c).as_deref(), env!("CARGO_PKG_VERSION"))?;
+            }
             p.checkout = Some(c.to_string_lossy().into_owned());
             p.url = LOCAL_URL.into();
             Ok(None)
@@ -84,6 +112,7 @@ pub fn validate(p: &mut Project) -> Result<Option<String>, String> {
             let (url, warning) = valid_url(&p.url)?;
             p.url = url;
             p.checkout = p.checkout.take().filter(|c| valid_checkout(c).is_ok());
+            p.managed = false;
             Ok(warning)
         }
         _ => Err(coded("mode_invalid", json!({}), "mode must be local or remote")),
@@ -246,6 +275,7 @@ mod tests {
             url: "https://sandman.example".into(),
             checkout: None,
             cli_command: None,
+            managed: false,
             last_used: used,
         }
     }
@@ -328,8 +358,24 @@ mod tests {
     }
 
     #[test]
+    fn checkout_version_check() {
+        assert!(check_version(Some("0.1.0"), "0.1.0").is_ok());
+        assert!(check_version(Some("0.2.0"), "0.1.5").is_ok());
+        assert!(check_version(Some("1.0.0-rc1"), "0.9.9").is_ok());
+        assert!(check_version(None, "0.1.0").is_ok());
+        assert!(check_version(Some("garbage"), "0.1.0").is_ok());
+        let e = check_version(Some("0.0.9"), "0.1.0").unwrap_err();
+        assert!(e.contains("checkout_outdated") && e.contains("0.0.9") && e.contains("0.1.0"));
+        assert!(check_version(Some("0.9.0"), "0.10.0").is_err());
+        let d = tempfile::tempdir().unwrap();
+        assert_eq!(checkout_version(d.path()), None);
+        fs::write(d.path().join("pyproject.toml"), "[project]\nname = \"x\"\nversion = \"0.3.1\"\n").unwrap();
+        assert_eq!(checkout_version(d.path()).as_deref(), Some("0.3.1"));
+    }
+
+    #[test]
     fn forget_system_removes_only_remote_projects_of_that_url() {
-        let p = |id: &str, mode: &str, url: &str| Project { id: id.into(), name: id.into(), mode: mode.into(), url: url.into(), checkout: None, cli_command: None, last_used: 0 };
+        let p = |id: &str, mode: &str, url: &str| Project { id: id.into(), name: id.into(), mode: mode.into(), url: url.into(), checkout: None, cli_command: None, managed: false, last_used: 0 };
         let list = vec![p("aa", "remote", "https://s.example"), p("bb", "remote", "https://t.example"), p("cc", "remote", "https://s.example"), p("dd", "local", "")];
         let (kept, ids) = forget_system(&list, "https://s.example");
         assert_eq!(ids, vec!["aa", "cc"]);

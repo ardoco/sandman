@@ -364,3 +364,19 @@ export function asOfSummary(info: { ingestionSeq: number; ingestedAt?: string; s
     revision: info.sourceRevision ? t("ask.asOfRevision", { revision: info.sourceRevision }) : "",
   });
 }
+
+export type WizardField = "id" | "name" | "url" | "checkout" | "folder";
+
+export function wizardField(code: string): WizardField | undefined {
+  if (code === "project_id") return "id";
+  if (code === "project_name") return "name";
+  if (code.startsWith("url_")) return "url";
+  if (code.startsWith("checkout_")) return "checkout";
+  if (["download_failed", "bundle_invalid", "folder_invalid"].includes(code)) return "folder";
+  return undefined;
+}
+
+export function wizardProject(f: { id: string; name: string; mode: "local" | "remote"; url: string; checkout: string; managed: boolean }) {
+  const local = f.mode === "local";
+  return { id: f.id, name: f.name, mode: f.mode, url: local ? "" : f.url, checkout: local && !f.managed ? f.checkout : undefined, lastUsed: 0 };
+}

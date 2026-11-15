@@ -9,6 +9,7 @@ export interface Project {
   url: string;
   checkout?: string;
   cliCommand?: string;
+  managed?: boolean;
   lastUsed: number;
 }
 
@@ -99,6 +100,8 @@ export interface Ctx {
   go: (tab: string) => void;
   onLanguage?: () => void;
 }
+
+export const createManagedProject = (project: Project, folder: string) => cmd<Project>("create_managed_project", { project, folder });
 
 export const hasToken = (projectId: string) => cmd<boolean>("has_token", { projectId });
 

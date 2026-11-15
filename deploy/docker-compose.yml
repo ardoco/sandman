@@ -64,6 +64,7 @@ services:
     restart: unless-stopped
 
   kg-migrate:                                  # one-shot: applies contracts/kg/init.cypher (idempotent, R-029); agents wait for it
+    image: sandman/kg-migrate:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/extraction-agent/Dockerfile }
     command: ["python", "-m", "sandman_agent.kg"]
     environment:
@@ -117,6 +118,7 @@ services:
     restart: unless-stopped
 
   llm-replay:
+    image: sandman/llm-replay:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/llm-replay/Dockerfile }
     environment:
       SANDMAN_SERVICE_NAME: llm-replay
@@ -176,6 +178,7 @@ services:
 
   # ---------------------------------------------------------------- agents and services
   extraction-agent:
+    image: sandman/extraction-agent:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/extraction-agent/Dockerfile }
     environment:
       <<: *agent-env
@@ -200,6 +203,7 @@ services:
     restart: unless-stopped
 
   document-converter:                          # PDF/DOCX to Markdown (Docling, T1.4); only the extraction-agent may call it
+    image: sandman/document-converter:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/document-converter/Dockerfile }
     environment:
       SANDMAN_SERVICE_NAME: document-converter
@@ -218,6 +222,7 @@ services:
     restart: unless-stopped
 
   tlr-agent:
+    image: sandman/tlr-agent:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/tlr-agent/Dockerfile }
     environment:
       <<: *agent-env
@@ -251,6 +256,7 @@ services:
     restart: unless-stopped
 
   code-extractor-ardoco:                       # code elements from ArDoCo's code extractors (T2.6); extraction plugin, called by the extraction-agent only
+    image: sandman/code-extractor-ardoco:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/code-extractor-ardoco/Dockerfile }
     environment:
       SANDMAN_SERVICE_NAME: code-extractor-ardoco
@@ -285,6 +291,7 @@ services:
     restart: unless-stopped
 
   inconsistency-agent:
+    image: sandman/inconsistency-agent:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/inconsistency-agent/Dockerfile }
     environment:
       <<: *agent-env
@@ -317,6 +324,7 @@ services:
     restart: unless-stopped
 
   orchestrator:
+    image: sandman/orchestrator:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/orchestrator/Dockerfile }
     environment:
       <<: *agent-env
@@ -343,6 +351,7 @@ services:
     restart: unless-stopped
 
   query-service:
+    image: sandman/query-service:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/query-service/Dockerfile }
     environment:
       <<: *agent-env
@@ -375,6 +384,7 @@ services:
 
   dashboard:                                   # system overview for admins (ADR-0016)
     profiles: [dashboard]
+    image: sandman/dashboard:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/dashboard/Dockerfile }
     environment:
       SANDMAN_SERVICE_NAME: dashboard
@@ -458,6 +468,7 @@ services:
 
   plugin-stubs:
     profiles: [stubs]
+    image: sandman/plugin-stubs:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: tests/plugin-stubs/Dockerfile }
     environment:
       SANDMAN_SERVICE_NAME: plugin-stubs

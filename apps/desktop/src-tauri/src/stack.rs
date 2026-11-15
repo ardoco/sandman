@@ -1,4 +1,4 @@
-use crate::{errcode::coded, store, AppState};
+use crate::{errcode::coded, managed, store, AppState};
 use serde_json::json;
 use serde::Serialize;
 use std::{collections::VecDeque, process::Stdio, sync::Arc};
@@ -168,8 +168,15 @@ pub fn secrets_failure(code: i32, tail: &str) -> String {
     diagnose(tail).unwrap_or_else(|| coded("secrets_failed", json!({"code": code, "tail": tail}), format!("make secrets failed with exit code {code}.\n{tail}")))
 }
 
+async fn sh_script(app: &AppHandle, checkout: &str, script: &str, env: &[(&str, String)]) -> Result<Run, String> {
+    let mut cmd = command("sh");
+    cmd.arg(script).envs(env.iter().map(|(k, v)| (*k, v))).current_dir(checkout);
+    run_streamed(app, "stack-log", cmd, None).await
+}
+
 pub async fn generate(app: &AppHandle, checkout: &str) -> Result<(), String> {
-    match make(app, checkout, "secrets").await? {
+    let run = if is_managed(checkout) { sh_script(app, checkout, "deploy/gen-secrets.sh", &[]).await? } else { make(app, checkout, "secrets").await? };
+    match run {
         Run { code: 0, .. } => Ok(()),
         Run { code, tail } => Err(secrets_failure(code, &tail)),
     }
@@ -191,6 +198,10 @@ pub fn secrets_state(checkout: String) -> Result<SecretsState, String> {
 #[tauri::command]
 pub async fn generate_secrets(app: AppHandle, checkout: String) -> Result<(), String> {
     generate(&app, &store::valid_checkout(&checkout)?.to_string_lossy()).await
+}
+
+pub fn is_managed(checkout: &str) -> bool {
+    std::path::Path::new(checkout).file_name().is_some_and(|n| n == managed::STACK_DIR) && std::path::Path::new(checkout).join("VERSION").is_file()
 }
 
 fn local_checkout(state: &AppState, id: &str) -> Result<(String, String), String> {
@@ -249,7 +260,7 @@ pub fn search_path() -> String {
 
 #[tauri::command]
 pub fn missing_tools(names: Vec<String>) -> Result<Vec<String>, String> {
-    if let Some(n) = names.iter().find(|n| !matches!(n.as_str(), "make" | "docker" | "uv")) {
+    if let Some(n) = names.iter().find(|n| !matches!(n.as_str(), "make" | "docker" | "uv" | "sh" | "curl")) {
         return Err(format!("tool {n} is not allowed"));
     }
     let path = search_path();
@@ -270,6 +281,21 @@ pub fn diagnose(log: &str) -> Option<String> {
     } else {
         None
     }
+}
+
+async fn managed_run(app: &AppHandle, checkout: &str, up: bool) -> Result<Run, String> {
+    let version = managed::version(checkout)?;
+    let mode = managed::corenlp_mode(checkout);
+    let env = managed::compose_env(&version, &mode);
+    if up {
+        let run = sh_script(app, checkout, "deploy/check-env.sh", &env).await?;
+        if run.code != 0 {
+            return Ok(run);
+        }
+    }
+    let mut cmd = command("docker");
+    cmd.args(if up { managed::up_args(&mode) } else { managed::down_args(&mode) }).envs(env.iter().map(|(k, v)| (*k, v))).current_dir(checkout);
+    run_streamed(app, "stack-log", cmd, None).await
 }
 
 #[derive(Serialize)]
@@ -293,7 +319,7 @@ async fn lifecycle(app: AppHandle, state: State<'_, AppState>, project_id: Strin
             }
             ensure_secrets(&app, &checkout).await?;
         }
-        let run = make(&app, &checkout, if up { "up" } else { "down" }).await?;
+        let run = if is_managed(&checkout) { managed_run(&app, &checkout, up).await? } else { make(&app, &checkout, if up { "up" } else { "down" }).await? };
         let hint = if run.code == 0 { None } else { diagnose(&run.tail) };
         Ok(Lifecycle { code: run.code, hint })
     }

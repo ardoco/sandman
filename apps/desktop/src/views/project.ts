@@ -88,7 +88,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
     if (!stack || stack.state === "stopped") return true;
     return new Promise((resolve) => {
       const done = (v: boolean) => { dlg.remove(); resolve(v); };
-      const command = `make -C ${project.checkout} down`;
+      const command = project.managed ? `docker compose -f ${project.checkout}/deploy/docker-compose.yml down` : `make -C ${project.checkout} down`;
       const dlg = h("div", { class: "modal" }, h("div", { class: "dialog" },
         h("p", {}, t("project.stackRunning")),
         h("pre", {}, command),
@@ -130,7 +130,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   clear(root, header, nav, log, content);
   relabel();
   if (local) {
-    const names = project.cliCommand ? ["make", "docker"] : ["make", "docker", "uv"];
+    const names = project.managed ? ["docker", "sh"] : project.cliCommand ? ["make", "docker"] : ["make", "docker", "uv"];
     missing = await cmd<string[]>("missing_tools", { names }).catch(() => []);
     if (missing.length) { relabel(); content.before(notice); }
   }

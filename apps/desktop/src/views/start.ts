@@ -1,6 +1,6 @@
-import { cmd, connectSystem, hasToken, loadAppSettings, loginConnect, Project, saveToken, SettingsInput, SettingsView } from "../api";
+import { cmd, connectSystem, createManagedProject, hasToken, loadAppSettings, loginConnect, Project, saveToken, SettingsInput, SettingsView } from "../api";
 import { localizeError, t } from "../i18n";
-import { connectSummary, localProject, LoginMode, loginFields, prefillUrl, slugify, validSlug } from "../logic";
+import { connectSummary, localProject, LoginMode, loginFields, prefillUrl, slugify, validSlug, wizardField, wizardProject } from "../logic";
 import { clear, field, h, select, setFieldError, showError, toast } from "./dom";
 import { keyField } from "./keyfield";
 import { renderAppSettings } from "./appsettings";
@@ -118,6 +118,8 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
   const mode = select([["local", t("mode.local")], ["remote", t("mode.remote")]], "local");
   const checkout = h("input", { type: "text", placeholder: t("wizard.checkoutPlaceholder") });
   void loadAppSettings().then((s) => { if (!checkout.value) checkout.value = s.defaultCheckout; if (checkout.value) void verify(); }).catch(() => undefined);
+  const folder = h("input", { type: "text" });
+  const download = h("input", { type: "checkbox", checked: true });
   const pn = () => name.value;
   const kf = {
     openaiApiKey: keyField(t("key.openaiApiKey"), "OPENAI_API_KEY", secretInput("openai", defaults.keysSet.includes("openaiApiKey")), pn),
@@ -133,6 +135,10 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
     const p = await cmd<string | null>("pick_folder");
     if (p) { checkout.value = p; void verify(); }
   } }, t("wizard.browse"))));
+  const folderField = field(t("wizard.folder"), h("div", { class: "row" }, folder, h("button", { class: "secondary", type: "button", onclick: async () => {
+    const p = await cmd<string | null>("pick_folder");
+    if (p) folder.value = p;
+  } }, t("wizard.browse"))), t("wizard.folderHint"));
   const verify = async (): Promise<boolean> => {
     const ok = await secrets.check(checkout.value);
     setFieldError(checkoutField, secrets.error());
@@ -144,38 +150,55 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
   const url = h("input", { type: "text", placeholder: "https://sandman.example" });
   const token = h("input", { type: "password", autocomplete: "off" });
   const msg = h("div", {});
+  const secretsAuto = h("p", { class: "muted" }, t("secrets.auto"));
   const localBox = h("div", {},
+    h("label", {}, download, t("wizard.download")),
+    h("p", { class: "muted" }, t("wizard.downloadHint")),
+    folderField,
     checkoutField,
     secrets.el,
+    secretsAuto,
     h("h3", {}, t("settings.keys")),
     kf.openaiApiKey.el, kf.openrouterApiKey.el, kf.selfhostedLlmUrl.el, kf.selfhostedLlmKey.el,
     field(t("settings.coreNlpMode"), corenlp),
     h("label", {}, saveDefault, t("wizard.saveDefault")));
   const remoteBox = h("div", {}, field(t("common.url"), url), field(t("common.token"), token, t("common.keychainHint")));
-  const sync = () => { localBox.hidden = mode.value !== "local"; remoteBox.hidden = mode.value !== "remote"; };
+  const sync = () => {
+    localBox.hidden = mode.value !== "local";
+    remoteBox.hidden = mode.value !== "remote";
+    folderField.hidden = secretsAuto.hidden = !download.checked;
+    checkoutField.hidden = secrets.el.hidden = download.checked;
+  };
   mode.addEventListener("change", sync);
+  download.addEventListener("change", sync);
   sync();
   const create = h("button", { type: "submit" }, t("wizard.create"));
   const form = h("form", { onsubmit: async (ev: Event) => {
     ev.preventDefault();
     clear(msg);
-    for (const el of [name, id, url, checkout, secrets.el]) setFieldError(el);
+    for (const el of [name, id, url, checkout, folder, secrets.el]) setFieldError(el);
     if (!validSlug(id.value)) return setFieldError(id, t("wizard.idInvalid"));
     const local = mode.value === "local";
     if (!name.value.trim()) return setFieldError(name, t("err.project_name"));
-    if (local) {
+    const managed = local && download.checked;
+    if (managed && !folder.value) return setFieldError(folder, t("wizard.folderNeeded"));
+    if (local && !managed) {
       if (!checkout.value) return setFieldError(checkout, t("err.checkout_needed"));
       if (!(await verify())) return secrets.error() ? undefined : setFieldError(secrets.el, t("wizard.secretsMissing"));
     }
     create.disabled = true;
     try {
-      const warning = await cmd<string | null>("save_project", { project: {
-        id: id.value, name: name.value, mode: mode.value, url: local ? "" : url.value, checkout: local ? checkout.value : undefined, lastUsed: 0 } });
+      const project = wizardProject({ id: id.value, name: name.value, mode: mode.value as "local" | "remote", url: url.value, checkout: checkout.value, managed });
+      let warning: string | null = null;
+      let dir = checkout.value;
+      if (managed) {
+        dir = (await createManagedProject(project, folder.value)).checkout!;
+      } else warning = await cmd<string | null>("save_project", { project });
       if (local) {
         const settings: SettingsInput = {
           openaiApiKey: keys.openaiApiKey.value, openrouterApiKey: keys.openrouterApiKey.value,
           selfhostedLlmKey: keys.selfhostedLlmKey.value, selfhostedLlmUrl: llmUrl.value, corenlpMode: corenlp.value };
-        await cmd("write_local_settings", { checkout: checkout.value, settings, fromDefaults: true });
+        await cmd("write_local_settings", { checkout: dir, settings, fromDefaults: true });
         for (const k of Object.values(kf)) await k.save();
         if (saveDefault.checked) await cmd("save_defaults", { settings });
       } else if (token.value) await cmd("set_token", { projectId: id.value, token: token.value });
@@ -183,8 +206,8 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
       open((await cmd<Project[]>("list_projects")).find((p) => p.id === id.value)!);
     } catch (e) {
       const code = (e as { code?: string }).code ?? "";
-      const target = code === "project_id" ? id : code === "project_name" ? name : code.startsWith("url_") ? url
-        : code.startsWith("checkout_") ? checkout : undefined;
+      const fieldName = wizardField(code);
+      const target = fieldName && { id, name, url, checkout, folder }[fieldName];
       if (target) setFieldError(target, e instanceof Error ? e.message : String(e));
       else showError(msg, e);
       create.disabled = false;

@@ -26,7 +26,7 @@ export async function renderSettings(root: HTMLElement, ctx: Ctx): Promise<void>
   };
   clear(root, h("h3", {}, t("settings.connection")), h("p", {}, t("settings.projectLine", { mode: t(`mode.${p.mode}`), url: p.url })),
     field(t("common.token"), token, t("common.keychainHint")),
-    h("h3", {}, t("settings.localStack")), field(t("settings.cliCommand"), cli));
+    h("h3", {}, t("settings.localStack")), p.managed && p.checkout ? field(t("settings.managedFolder"), h("input", { type: "text", value: p.checkout, readOnly: true })) : null, field(t("settings.cliCommand"), cli));
   let keys: (() => Promise<void>) | undefined;
   if (p.mode === "local" && p.checkout) {
     const s = await cmd<SettingsView>("read_local_settings", { checkout: p.checkout });
@@ -43,7 +43,7 @@ export async function renderSettings(root: HTMLElement, ctx: Ctx): Promise<void>
     const secrets = secretsBox();
     void secrets.check(p.checkout).then(() => setFieldError(secrets.el, secrets.error()));
     const nlp = select([["remote", t("mode.remote")], ["local", t("mode.local")]], s.corenlpMode || "remote");
-    clear(root, ...Array.from(root.childNodes) as Node[], secrets.el, h("h3", {}, t("settings.keys")),
+    clear(root, ...Array.from(root.childNodes) as Node[], secrets.el, p.managed ? h("p", { class: "muted" }, t("secrets.auto")) : null, h("h3", {}, t("settings.keys")),
       kf.openaiApiKey.el, kf.openrouterApiKey.el, kf.selfhostedLlmUrl.el, kf.selfhostedLlmKey.el, field(t("settings.coreNlpMode"), nlp),
       h("p", { class: "muted" }, t("settings.restartHint")));
     keys = async () => {

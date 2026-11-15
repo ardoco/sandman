@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_HISTORY_MAX, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, workflowActive, workflowProgress } from "./logic";
+import { ASK_HISTORY_MAX, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, wizardField, wizardProject, workflowActive, workflowProgress } from "./logic";
 
 describe("logic", () => {
   it("validates project slugs like the server", () => {
@@ -189,5 +189,25 @@ describe("key store helpers", () => {
     expect(asOfSummary({ ingestionSeq: 0 })).toMatch(/no ingestion/);
     expect(asOfSummary({ ingestionSeq: 3, ingestedAt: "2026-10-02T10:00:00Z", sourceRevision: "abc" })).toBe("State read: ingestion 3, ingested at 2026-10-02T10:00:00Z, revision abc");
     expect(asOfSummary({ ingestionSeq: 3 })).toBe("State read: ingestion 3");
+  });
+});
+
+describe("wizard helpers", () => {
+  it("maps error codes to wizard fields", () => {
+    expect(wizardField("download_failed")).toBe("folder");
+    expect(wizardField("checkout_outdated")).toBe("checkout");
+    expect(wizardField("bundle_invalid")).toBe("folder");
+    expect(wizardField("folder_invalid")).toBe("folder");
+    expect(wizardField("checkout_compose")).toBe("checkout");
+    expect(wizardField("url_scheme")).toBe("url");
+    expect(wizardField("project_id")).toBe("id");
+    expect(wizardField("other")).toBeUndefined();
+  });
+
+  it("builds the project payload without a checkout for managed projects", () => {
+    const f = { id: "demo", name: "Demo", mode: "local" as const, url: "x", checkout: "/c", managed: true };
+    expect(wizardProject(f)).toEqual({ id: "demo", name: "Demo", mode: "local", url: "", checkout: undefined, lastUsed: 0 });
+    expect(wizardProject({ ...f, managed: false }).checkout).toBe("/c");
+    expect(wizardProject({ ...f, mode: "remote" })).toMatchObject({ url: "x", checkout: undefined });
   });
 });

@@ -101,7 +101,18 @@ export interface Ctx {
   onLanguage?: () => void;
 }
 
-export const createManagedProject = (project: Project, folder: string) => cmd<Project>("create_managed_project", { project, folder });
+export interface ManagedStatus {
+  status: "up_to_date" | "outdated" | "newer";
+  installed: string;
+  app: string;
+}
+export interface AppUpdate {
+  latest: string;
+  url: string;
+  newer: boolean;
+}
+
+export const createManagedProject = (project: Project) => cmd<Project>("create_managed_project", { project });
 
 export const hasToken = (projectId: string) => cmd<boolean>("has_token", { projectId });
 

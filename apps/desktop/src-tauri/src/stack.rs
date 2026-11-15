@@ -165,7 +165,7 @@ pub fn secrets_failure(code: i32, tail: &str) -> String {
     if tail.contains("docker: command not found") || tail.contains("docker: not found") {
         return missing_program_message("docker");
     }
-    diagnose(tail).unwrap_or_else(|| coded("secrets_failed", json!({"code": code, "tail": tail}), format!("make secrets failed with exit code {code}.\n{tail}")))
+    diagnose(tail).unwrap_or_else(|| coded("secrets_failed", json!({"code": code, "tail": tail}), format!("Generating the secrets failed with exit code {code}.\n{tail}")))
 }
 
 async fn sh_script(app: &AppHandle, checkout: &str, script: &str, env: &[(&str, String)]) -> Result<Run, String> {
@@ -201,7 +201,7 @@ pub async fn generate_secrets(app: AppHandle, checkout: String) -> Result<(), St
 }
 
 pub fn is_managed(checkout: &str) -> bool {
-    std::path::Path::new(checkout).file_name().is_some_and(|n| n == managed::STACK_DIR) && std::path::Path::new(checkout).join("VERSION").is_file()
+    managed::is_managed(checkout)
 }
 
 fn local_checkout(state: &AppState, id: &str) -> Result<(String, String), String> {
@@ -410,7 +410,7 @@ mod tests {
     fn explains_secrets_failure() {
         assert!(secrets_failure(127, "sh: docker: command not found").contains("Docker Desktop"));
         assert!(secrets_failure(1, "Cannot connect to the Docker daemon").contains("Docker is not running"));
-        assert!(crate::errcode::plain(&secrets_failure(2, "boom")).starts_with("make secrets failed with exit code 2."));
+        assert!(crate::errcode::plain(&secrets_failure(2, "boom")).starts_with("Generating the secrets failed with exit code 2."));
     }
 
     #[test]

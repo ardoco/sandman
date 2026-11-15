@@ -1,7 +1,7 @@
 import { listen } from "@tauri-apps/api/event";
-import { cmd, Ctx, Lifecycle, Project, StackState } from "../api";
+import { cmd, Ctx, Lifecycle, ManagedStatus, Project, StackState } from "../api";
 import { Key, localizeError, t } from "../i18n";
-import { lastLines, stackLabel, windowTitle } from "../logic";
+import { lastLines, stackActive, stackLabel, windowTitle } from "../logic";
 import { clear, h, toast } from "./dom";
 import { renderAsk } from "./ask";
 import { renderClassification } from "./classification";
@@ -27,6 +27,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   const state = h("span", { class: "muted" });
   const header = h("header", {});
   const notice = h("p", { class: "notice" });
+  const updateBox = h("div", { class: "notice", hidden: true });
   let missing: string[] = [];
   const nav = h("nav", {});
   const content = h("div", { class: "content" });
@@ -57,6 +58,19 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
     try { stack = await cmd<StackState>("stack_state", { projectId: project.id }); } catch { stack = null; }
     clear(state, stack ? `${stackLabel(stack.state)}${stack.ready ? ` (${t("stack.ready")})` : ""}` : stackLabel("unknown"));
     void cmd("set_title", { title: windowTitle(project.name, local ? (stack?.state ?? "unknown") : null) }).catch(() => undefined);
+  }
+  async function checkManaged(): Promise<void> {
+    const s = await cmd<ManagedStatus>("managed_update_status", { id: project.id }).catch(() => null);
+    if (s?.status !== "outdated") return;
+    const button = h("button", { onclick: async () => {
+      button.disabled = true;
+      try {
+        await cmd("update_managed_project", { id: project.id });
+        clear(updateBox, t(stackActive(stack?.state) ? "update.restart" : "update.done"));
+      } catch (e) { button.disabled = false; toast(String(e instanceof Error ? e.message : e), "error"); }
+    } }, t("update.button"));
+    updateBox.hidden = false;
+    clear(updateBox, h("span", {}, t("update.project", { installed: s.installed, app: s.app })), " ", button);
   }
   async function select(t: string): Promise<void> {
     tab = t;
@@ -127,7 +141,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
     void refresh();
   };
   ctx.onLanguage = relabel;
-  clear(root, header, nav, log, content);
+  clear(root, header, nav, updateBox, log, content);
   relabel();
   if (local) {
     const names = project.managed ? ["docker", "sh"] : project.cliCommand ? ["make", "docker"] : ["make", "docker", "uv"];
@@ -135,5 +149,6 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
     if (missing.length) { relabel(); content.before(notice); }
   }
   await refresh();
+  if (project.managed) void checkManaged();
   await select("Overview");
 }

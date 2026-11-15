@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_HISTORY_MAX, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, wizardField, wizardProject, workflowActive, workflowProgress } from "./logic";
+import { ASK_HISTORY_MAX, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, managedPath, stackActive, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, wizardField, wizardProject, workflowActive, workflowProgress } from "./logic";
 
 describe("logic", () => {
   it("validates project slugs like the server", () => {
@@ -194,14 +194,21 @@ describe("key store helpers", () => {
 
 describe("wizard helpers", () => {
   it("maps error codes to wizard fields", () => {
-    expect(wizardField("download_failed")).toBe("folder");
+    expect(wizardField("download_failed")).toBeUndefined();
     expect(wizardField("checkout_outdated")).toBe("checkout");
-    expect(wizardField("bundle_invalid")).toBe("folder");
-    expect(wizardField("folder_invalid")).toBe("folder");
+    expect(wizardField("bundle_invalid")).toBeUndefined();
+    expect(wizardField("folder_invalid")).toBeUndefined();
+    expect(wizardField("project_exists")).toBe("id");
     expect(wizardField("checkout_compose")).toBe("checkout");
     expect(wizardField("url_scheme")).toBe("url");
     expect(wizardField("project_id")).toBe("id");
     expect(wizardField("other")).toBeUndefined();
+  });
+
+  it("shows the managed path and detects an active stack", () => {
+    expect(managedPath("demo")).toBe("~/.sandman/projects/demo");
+    expect(["running", "starting", "partial"].map(stackActive)).toEqual([true, true, true]);
+    expect([stackActive("stopped"), stackActive(undefined)]).toEqual([false, false]);
   });
 
   it("builds the project payload without a checkout for managed projects", () => {

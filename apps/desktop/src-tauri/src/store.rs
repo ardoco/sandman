@@ -60,7 +60,7 @@ pub fn valid_checkout(path: &str) -> Result<PathBuf, String> {
     Ok(p)
 }
 
-fn parse_semver(v: &str) -> Option<(u64, u64, u64)> {
+pub fn parse_semver(v: &str) -> Option<(u64, u64, u64)> {
     let mut parts = v.trim().split('.').map(|p| p.split(|c: char| !c.is_ascii_digit()).next().filter(|d| !d.is_empty())?.parse::<u64>().ok());
     Some((parts.next()??, parts.next()??, parts.next()??))
 }

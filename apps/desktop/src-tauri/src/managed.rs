@@ -1,13 +1,87 @@
 use crate::{errcode::coded, env, stack, store, AppState};
+use serde::Serialize;
 use serde_json::json;
 use std::{
+    cmp::Ordering,
+    ffi::OsString,
     fs,
     path::{Component, Path, PathBuf},
 };
 use tauri::State;
 
-pub const STACK_DIR: &str = ".sandman";
 const COMPOSE_FILE: &str = "deploy/docker-compose.yml";
+const PRESERVED: [&str; 4] = ["deploy/secrets", "deploy/.env", "data", "experiments"];
+const RELEASE_URL: &str = "https://api.github.com/repos/ardoco/sandman/releases/latest";
+const RELEASE_PAGE: &str = "https://github.com/ardoco/sandman/";
+
+pub fn home_from(sandman_home: Option<OsString>, home: Option<OsString>) -> PathBuf {
+    match sandman_home.filter(|h| !h.is_empty()) {
+        Some(h) => PathBuf::from(h),
+        None => PathBuf::from(home.unwrap_or_default()).join(".sandman"),
+    }
+}
+
+pub fn projects_dir() -> PathBuf {
+    home_from(std::env::var_os("SANDMAN_HOME"), std::env::var_os("HOME")).join("projects")
+}
+
+pub fn is_managed_in(projects: &Path, checkout: &Path) -> bool {
+    let (Ok(projects), Ok(checkout)) = (fs::canonicalize(projects), fs::canonicalize(checkout)) else { return false };
+    checkout.starts_with(projects) && checkout.join("VERSION").is_file()
+}
+
+pub fn is_managed(checkout: &str) -> bool {
+    is_managed_in(&projects_dir(), Path::new(checkout))
+}
+
+fn cmp_versions(a: &str, b: &str) -> Option<Ordering> {
+    let v = |s: &str| store::parse_semver(s.strip_prefix('v').unwrap_or(s));
+    Some(v(a)?.cmp(&v(b)?))
+}
+
+#[derive(Serialize, PartialEq, Debug)]
+#[serde(rename_all = "snake_case")]
+pub enum UpdateStatus {
+    UpToDate,
+    Outdated,
+    Newer,
+}
+
+pub fn update_status(app_version: &str, installed_version: &str) -> UpdateStatus {
+    match cmp_versions(installed_version, app_version) {
+        Some(Ordering::Less) => UpdateStatus::Outdated,
+        Some(Ordering::Greater) => UpdateStatus::Newer,
+        _ => UpdateStatus::UpToDate,
+    }
+}
+
+#[derive(Serialize, PartialEq, Debug, Default)]
+pub struct AppUpdate {
+    latest: String,
+    url: String,
+    newer: bool,
+}
+
+pub fn release_args() -> Vec<String> {
+    ["--fail", "--silent", "--show-error", "--location", "--proto", "=https", "--max-time", "10", RELEASE_URL].map(String::from).to_vec()
+}
+
+pub fn parse_release(body: &str, app_version: &str) -> Option<AppUpdate> {
+    let v: serde_json::Value = serde_json::from_str(body).ok()?;
+    let latest = v.get("tag_name")?.as_str().filter(|t| safe_token(t))?.to_string();
+    let url = v.get("html_url").and_then(|u| u.as_str()).filter(|u| u.starts_with(RELEASE_PAGE)).map(String::from).unwrap_or_else(|| format!("{RELEASE_PAGE}releases/tag/{latest}"));
+    let newer = cmp_versions(&latest, app_version) == Some(Ordering::Greater);
+    Some(AppUpdate { latest, url, newer })
+}
+
+#[tauri::command]
+pub async fn check_app_update() -> AppUpdate {
+    let Ok(out) = stack::command("curl").args(release_args()).output().await else { return AppUpdate::default() };
+    if !out.status.success() {
+        return AppUpdate::default();
+    }
+    parse_release(&String::from_utf8_lossy(&out.stdout), env!("CARGO_PKG_VERSION")).unwrap_or_default()
+}
 
 pub fn source_ref() -> String {
     std::env::var("SANDMAN_REF").ok().filter(|r| !r.is_empty()).unwrap_or_else(|| format!("v{}", env!("CARGO_PKG_VERSION")))
@@ -69,7 +143,7 @@ pub fn unpack(archive: &Path, dest: &Path, strip_first: bool) -> Result<(), Stri
         if kind.is_dir() {
             fs::create_dir_all(&target).map_err(bundle_invalid)?;
         } else if kind.is_file() {
-            if rel.starts_with("deploy/secrets") && target.exists() {
+            if PRESERVED.iter().any(|p| rel.starts_with(p)) && target.exists() {
                 continue;
             }
             if fs::symlink_metadata(&target).is_ok_and(|m| m.file_type().is_symlink()) {
@@ -82,14 +156,6 @@ pub fn unpack(archive: &Path, dest: &Path, strip_first: bool) -> Result<(), Stri
         }
     }
     Ok(())
-}
-
-pub fn valid_folder(folder: &str) -> Result<PathBuf, String> {
-    let p = Path::new(folder);
-    if folder.chars().any(char::is_control) || !p.is_absolute() {
-        return Err(coded("folder_invalid", json!({"detail": "absolute path required"}), "The folder must be an absolute path without control characters."));
-    }
-    Ok(p.to_path_buf())
 }
 
 pub fn version(checkout: &str) -> Result<String, String> {
@@ -142,33 +208,80 @@ pub fn cli_build_args(version: &str) -> Vec<String> {
     ["build", "-f", "tools/cli/Dockerfile", "-t"].map(String::from).into_iter().chain([cli_image(version), ".".to_string()]).collect()
 }
 
-pub async fn create(state: &AppState, mut project: store::Project, folder: &str) -> Result<store::Project, String> {
-    let root = valid_folder(folder)?.join(STACK_DIR);
-    let reference = source_ref();
-    let url = tarball_url(&reference)?;
-    fs::create_dir_all(&root).map_err(|e| coded("folder_invalid", json!({"detail": e.to_string()}), format!("Cannot create the folder: {e}")))?;
+async fn download_into(root: &Path, reference: &str) -> Result<(), String> {
+    let url = tarball_url(reference)?;
     let tmp = root.join(".download.tar.gz");
     let out = stack::command("curl").args(download_args(&url, &tmp)).output().await.map_err(|e| stack::spawn_error("curl", &e))?;
     if !out.status.success() {
         let _ = fs::remove_file(&tmp);
         return Err(download_failed(out.status.code().unwrap_or(-1), &url, String::from_utf8_lossy(&out.stderr).trim()));
     }
-    let unpacked = unpack(&tmp, &root, true);
+    let unpacked = unpack(&tmp, root, true);
     let _ = fs::remove_file(&tmp);
     unpacked?;
-    fs::write(root.join("VERSION"), format!("{reference}\n")).map_err(bundle_invalid)?;
-    project.mode = "local".into();
-    project.managed = true;
-    project.checkout = Some(root.to_string_lossy().into_owned());
-    store::validate(&mut project)?;
-    project.last_used = store::now();
-    store::upsert(&state.dir, project.clone())?;
-    Ok(project)
+    fs::write(root.join("VERSION"), format!("{reference}\n")).map_err(bundle_invalid)
+}
+
+pub async fn create(state: &AppState, mut project: store::Project) -> Result<store::Project, String> {
+    if !store::valid_slug(&project.id) {
+        return Err(coded("project_id", json!({}), "project id must match ^[a-z0-9][a-z0-9-]{1,62}$"));
+    }
+    let root = projects_dir().join(&project.id);
+    if root.exists() {
+        return Err(coded("project_exists", json!({"path": root.to_string_lossy()}), format!("The folder {} already exists. Choose another project id or delete the folder.", root.display())));
+    }
+    fs::create_dir_all(&root).map_err(|e| coded("folder_invalid", json!({"detail": e.to_string()}), format!("Cannot create the folder: {e}")))?;
+    let created = async {
+        download_into(&root, &source_ref()).await?;
+        project.mode = "local".into();
+        project.managed = true;
+        project.checkout = Some(root.to_string_lossy().into_owned());
+        store::validate(&mut project)?;
+        project.last_used = store::now();
+        store::upsert(&state.dir, project.clone())
+    }
+    .await;
+    if created.is_err() {
+        let _ = fs::remove_dir_all(&root);
+    }
+    created.map(|_| project)
 }
 
 #[tauri::command]
-pub async fn create_managed_project(state: State<'_, AppState>, project: store::Project, folder: String) -> Result<store::Project, String> {
-    create(&state, project, &folder).await
+pub async fn create_managed_project(state: State<'_, AppState>, project: store::Project) -> Result<store::Project, String> {
+    create(&state, project).await
+}
+
+fn managed_checkout(state: &AppState, id: &str) -> Result<String, String> {
+    let checkout = store::find(&state.dir, id)?.checkout.filter(|c| stack::is_managed(c));
+    checkout.ok_or_else(|| coded("not_managed", json!({}), "The project has no managed SANDMAN files."))
+}
+
+#[derive(Serialize)]
+pub struct ManagedStatus {
+    status: UpdateStatus,
+    installed: String,
+    app: &'static str,
+}
+
+fn managed_status(checkout: &str) -> Result<ManagedStatus, String> {
+    let installed = version(checkout)?;
+    Ok(ManagedStatus { status: update_status(env!("CARGO_PKG_VERSION"), &installed), installed, app: env!("CARGO_PKG_VERSION") })
+}
+
+#[tauri::command]
+pub fn managed_update_status(state: State<'_, AppState>, id: String) -> Result<ManagedStatus, String> {
+    managed_status(&managed_checkout(&state, &id)?)
+}
+
+#[tauri::command]
+pub async fn update_managed_project(state: State<'_, AppState>, id: String) -> Result<ManagedStatus, String> {
+    let checkout = managed_checkout(&state, &id)?;
+    if state.starting.lock().unwrap().contains(&id) {
+        return Err(coded("stack_busy", json!({}), "another stack command is running"));
+    }
+    download_into(Path::new(&checkout), &source_ref()).await?;
+    managed_status(&checkout)
 }
 
 #[cfg(test)]
@@ -196,17 +309,85 @@ mod tests {
         let tgz = d.path().join("s.tar.gz");
         archive(&tgz, |b| {
             add(b, "VERSION", b"1.2.3\n");
-            add(b, "deploy/docker-compose.yml", b"services: {}");
+            add(b, "deploy/docker-compose.yml", b"new");
             add(b, "deploy/secrets/gateway.env", b"bundle");
+            add(b, "deploy/.env", b"bundle");
+            add(b, "deploy/.env.example", b"new");
+            add(b, "data/a.txt", b"bundle");
+            add(b, "experiments/e.txt", b"bundle");
+            add(b, "src/code.py", b"new");
         });
-        let dest = d.path().join(".sandman");
-        fs::create_dir_all(dest.join("deploy/secrets")).unwrap();
-        fs::write(dest.join("deploy/secrets/gateway.env"), "mine").unwrap();
+        let dest = d.path().join("p");
+        for dir in ["deploy/secrets", "data", "experiments", "src"] {
+            fs::create_dir_all(dest.join(dir)).unwrap();
+        }
+        for f in ["deploy/secrets/gateway.env", "deploy/.env", "data/a.txt", "experiments/e.txt"] {
+            fs::write(dest.join(f), "mine").unwrap();
+        }
+        for f in ["deploy/docker-compose.yml", "deploy/.env.example", "src/code.py", "VERSION"] {
+            fs::write(dest.join(f), "old").unwrap();
+        }
         unpack(&tgz, &dest, false).unwrap();
-        assert!(dest.join("deploy/docker-compose.yml").is_file());
-        assert_eq!(fs::read_to_string(dest.join("deploy/secrets/gateway.env")).unwrap(), "mine");
+        for f in ["deploy/secrets/gateway.env", "deploy/.env", "data/a.txt", "experiments/e.txt"] {
+            assert_eq!(fs::read_to_string(dest.join(f)).unwrap(), "mine", "{f}");
+        }
+        for f in ["deploy/docker-compose.yml", "deploy/.env.example", "src/code.py"] {
+            assert_eq!(fs::read_to_string(dest.join(f)).unwrap(), "new", "{f}");
+        }
         assert_eq!(version(dest.to_str().unwrap()).unwrap(), "1.2.3");
         assert!(store::valid_checkout(dest.to_str().unwrap()).is_ok());
+    }
+
+    #[test]
+    fn classifies_update_status() {
+        assert_eq!(update_status("0.2.0", "v0.1.0"), UpdateStatus::Outdated);
+        assert_eq!(update_status("0.2.0", "v0.2.0"), UpdateStatus::UpToDate);
+        assert_eq!(update_status("0.2.0", "v0.10.0"), UpdateStatus::Newer);
+        assert_eq!(update_status("0.2.0", "develop"), UpdateStatus::UpToDate);
+        assert_eq!(update_status("0.2.0", ""), UpdateStatus::UpToDate);
+    }
+
+    #[test]
+    fn resolves_home_and_managed_paths() {
+        assert_eq!(home_from(Some("/s".into()), Some("/h".into())), PathBuf::from("/s"));
+        assert_eq!(home_from(Some("".into()), Some("/h".into())), PathBuf::from("/h/.sandman"));
+        assert_eq!(home_from(None, Some("/h".into())), PathBuf::from("/h/.sandman"));
+        let d = tempfile::tempdir().unwrap();
+        let projects = d.path().join("projects");
+        let p = projects.join("demo");
+        let other = d.path().join("other");
+        fs::create_dir_all(&p).unwrap();
+        fs::create_dir_all(&other).unwrap();
+        assert!(!is_managed_in(&projects, &p));
+        fs::write(p.join("VERSION"), "v1.0.0\n").unwrap();
+        fs::write(other.join("VERSION"), "v1.0.0\n").unwrap();
+        assert!(is_managed_in(&projects, &p));
+        assert!(!is_managed_in(&projects, &other));
+        assert!(!is_managed_in(&projects, &projects.join("../other")));
+        assert!(!is_managed_in(&projects, &d.path().join("missing")));
+    }
+
+    #[test]
+    fn parses_the_latest_release() {
+        let body = r#"{"tag_name":"v0.3.0","html_url":"https://github.com/ardoco/sandman/releases/tag/v0.3.0","name":"x"}"#;
+        let u = parse_release(body, "0.2.0").unwrap();
+        assert_eq!((u.latest.as_str(), u.newer), ("v0.3.0", true));
+        assert_eq!(u.url, "https://github.com/ardoco/sandman/releases/tag/v0.3.0");
+        assert!(!parse_release(body, "0.3.0").unwrap().newer);
+        assert!(!parse_release(body, "0.10.0").unwrap().newer);
+        let evil = parse_release(r#"{"tag_name":"v1.0.0","html_url":"https://evil.example/x"}"#, "0.1.0").unwrap();
+        assert_eq!(evil.url, "https://github.com/ardoco/sandman/releases/tag/v1.0.0");
+        assert!(parse_release("not json", "0.1.0").is_none());
+        assert!(parse_release(r#"{"message":"Not Found"}"#, "0.1.0").is_none());
+        assert!(parse_release(r#"{"tag_name":"v1/../x"}"#, "0.1.0").is_none());
+    }
+
+    #[test]
+    fn builds_release_curl_args() {
+        assert_eq!(
+            release_args().join(" "),
+            "--fail --silent --show-error --location --proto =https --max-time 10 https://api.github.com/repos/ardoco/sandman/releases/latest"
+        );
     }
 
     #[test]
@@ -242,10 +423,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_bad_folders_and_versions() {
-        assert!(valid_folder("relative/dir").is_err());
-        assert!(valid_folder("/tmp/a\nb").is_err());
-        assert!(valid_folder("/tmp/ok").is_ok());
+    fn rejects_bad_versions() {
         let d = tempfile::tempdir().unwrap();
         fs::write(d.path().join("VERSION"), "1.0; rm -rf").unwrap();
         assert!(version(d.path().to_str().unwrap()).is_err());

@@ -1,6 +1,6 @@
-import { cmd, connectSystem, createManagedProject, hasToken, loadAppSettings, loginConnect, Project, saveToken, SettingsInput, SettingsView } from "../api";
+import { AppUpdate, cmd, connectSystem, createManagedProject, hasToken, loadAppSettings, loginConnect, Project, saveToken, SettingsInput, SettingsView } from "../api";
 import { localizeError, t } from "../i18n";
-import { connectSummary, localProject, LoginMode, loginFields, prefillUrl, slugify, validSlug, wizardField, wizardProject } from "../logic";
+import { connectSummary, localProject, LoginMode, loginFields, managedPath, prefillUrl, slugify, validSlug, wizardField, wizardProject } from "../logic";
 import { clear, field, h, select, setFieldError, showError, toast } from "./dom";
 import { keyField } from "./keyfield";
 import { renderAppSettings } from "./appsettings";
@@ -8,6 +8,21 @@ import { renderKeys } from "./keys";
 import { secretsBox } from "./secrets";
 
 let loginMode: LoginMode = "password";
+let appUpdate: Promise<AppUpdate | null> | undefined;
+let updateDismissed = false;
+
+function updateBanner(): HTMLElement {
+  const box = h("div", { class: "notice", hidden: true });
+  appUpdate ??= cmd<AppUpdate>("check_app_update").catch(() => null);
+  void appUpdate.then((u) => {
+    if (!u?.newer || updateDismissed) return;
+    box.hidden = false;
+    clear(box, h("span", {}, t("update.app", { latest: u.latest })), " ",
+      h("button", { type: "button", class: "secondary", title: u.url, onclick: () => void cmd("open_external", { url: u.url }).catch((e) => toast(String(e), "error")) }, t("update.release")), " ",
+      h("button", { type: "button", class: "secondary", onclick: () => { updateDismissed = true; box.hidden = true; } }, t("common.dismiss")));
+  });
+  return box;
+}
 
 export async function renderStart(root: HTMLElement, open: (p: Project) => void): Promise<void> {
   let selected: Project | undefined;
@@ -81,7 +96,7 @@ export async function renderStart(root: HTMLElement, open: (p: Project) => void)
       }),
     );
   }
-  clear(root, h("h1", {}, h("img", { src: "/logo.png", alt: "", class: "logo" }), "SANDMAN"), connectForm,
+  clear(root, h("h1", {}, h("img", { src: "/logo.png", alt: "", class: "logo" }), "SANDMAN"), updateBanner(), connectForm,
     h("hr", {}), h("button", { type: "button", onclick: () => void runLocally().catch((e) => showError(root, e)) }, t("start.runLocally")), h("hr", {}), list,
     h("div", { class: "row" }, h("button", { onclick: () => wizard(root, open, () => renderStart(root, open)) }, t("start.newProject")), open_, remove,
       h("button", { class: "secondary", onclick: () => renderKeys(root, () => renderStart(root, open)) }, t("common.keys")),
@@ -118,7 +133,7 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
   const mode = select([["local", t("mode.local")], ["remote", t("mode.remote")]], "local");
   const checkout = h("input", { type: "text", placeholder: t("wizard.checkoutPlaceholder") });
   void loadAppSettings().then((s) => { if (!checkout.value) checkout.value = s.defaultCheckout; if (checkout.value) void verify(); }).catch(() => undefined);
-  const folder = h("input", { type: "text" });
+  const folder = h("input", { type: "text", readOnly: true });
   const download = h("input", { type: "checkbox", checked: true });
   const pn = () => name.value;
   const kf = {
@@ -135,10 +150,11 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
     const p = await cmd<string | null>("pick_folder");
     if (p) { checkout.value = p; void verify(); }
   } }, t("wizard.browse"))));
-  const folderField = field(t("wizard.folder"), h("div", { class: "row" }, folder, h("button", { class: "secondary", type: "button", onclick: async () => {
-    const p = await cmd<string | null>("pick_folder");
-    if (p) folder.value = p;
-  } }, t("wizard.browse"))), t("wizard.folderHint"));
+  const showPath = () => { folder.value = managedPath(id.value || "<id>"); };
+  id.addEventListener("input", showPath);
+  name.addEventListener("input", showPath);
+  showPath();
+  const folderField = field(t("wizard.folder"), folder, t("wizard.folderHint"));
   const verify = async (): Promise<boolean> => {
     const ok = await secrets.check(checkout.value);
     setFieldError(checkoutField, secrets.error());
@@ -176,12 +192,11 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
   const form = h("form", { onsubmit: async (ev: Event) => {
     ev.preventDefault();
     clear(msg);
-    for (const el of [name, id, url, checkout, folder, secrets.el]) setFieldError(el);
+    for (const el of [name, id, url, checkout, secrets.el]) setFieldError(el);
     if (!validSlug(id.value)) return setFieldError(id, t("wizard.idInvalid"));
     const local = mode.value === "local";
     if (!name.value.trim()) return setFieldError(name, t("err.project_name"));
     const managed = local && download.checked;
-    if (managed && !folder.value) return setFieldError(folder, t("wizard.folderNeeded"));
     if (local && !managed) {
       if (!checkout.value) return setFieldError(checkout, t("err.checkout_needed"));
       if (!(await verify())) return secrets.error() ? undefined : setFieldError(secrets.el, t("wizard.secretsMissing"));
@@ -192,7 +207,7 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
       let warning: string | null = null;
       let dir = checkout.value;
       if (managed) {
-        dir = (await createManagedProject(project, folder.value)).checkout!;
+        dir = (await createManagedProject(project)).checkout!;
       } else warning = await cmd<string | null>("save_project", { project });
       if (local) {
         const settings: SettingsInput = {
@@ -207,7 +222,7 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
     } catch (e) {
       const code = (e as { code?: string }).code ?? "";
       const fieldName = wizardField(code);
-      const target = fieldName && { id, name, url, checkout, folder }[fieldName];
+      const target = fieldName && { id, name, url, checkout }[fieldName];
       if (target) setFieldError(target, e instanceof Error ? e.message : String(e));
       else showError(msg, e);
       create.disabled = false;

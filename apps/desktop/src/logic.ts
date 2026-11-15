@@ -365,14 +365,17 @@ export function asOfSummary(info: { ingestionSeq: number; ingestedAt?: string; s
   });
 }
 
-export type WizardField = "id" | "name" | "url" | "checkout" | "folder";
+export type WizardField = "id" | "name" | "url" | "checkout";
+
+export const managedPath = (id: string): string => `~/.sandman/projects/${id}`;
+
+export const stackActive = (state: string | undefined): boolean => !!state && state !== "stopped";
 
 export function wizardField(code: string): WizardField | undefined {
-  if (code === "project_id") return "id";
+  if (code === "project_id" || code === "project_exists") return "id";
   if (code === "project_name") return "name";
   if (code.startsWith("url_")) return "url";
   if (code.startsWith("checkout_")) return "checkout";
-  if (["download_failed", "bundle_invalid", "folder_invalid"].includes(code)) return "folder";
   return undefined;
 }
 

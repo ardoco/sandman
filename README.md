@@ -65,7 +65,7 @@ make desktop-dev     # development mode
 make desktop-build   # bundle in apps/desktop/src-tauri/target/release/bundle/
 ```
 
-A user of the built app needs Docker, `sh`, `curl` and `openssl`. The app downloads SANDMAN from GitHub into `<project folder>/.sandman`. It needs no checkout, no `make` and no `uv`. The first start builds the images and takes many minutes. Set `SANDMAN_REF=develop` to download a branch instead of the release tag. Windows is not supported. Decision: [ADR-0021](adr/0021-self-contained-desktop-app.md).
+A user of the built app needs Docker, `sh`, `curl` and `openssl`. The app downloads SANDMAN from GitHub into `~/.sandman/projects/<id>`, one copy per project. Set `SANDMAN_HOME` to use another folder than `~/.sandman`. It needs no checkout, no `make` and no `uv`. The first start builds the images and takes many minutes. Set `SANDMAN_REF=develop` to download a branch instead of the release tag. The app shows a notice if the project files or the app are outdated. Windows is not supported. Decision: [ADR-0021](adr/0021-self-contained-desktop-app.md).
 
 Start the built app on macOS with `open apps/desktop/src-tauri/target/release/bundle/macos/SANDMAN.app`. Start it on Linux or Windows with `apps/desktop/src-tauri/target/release/sandman-desktop` (`.exe` on Windows).
 

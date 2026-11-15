@@ -17,7 +17,7 @@ The start screen shows the list of your projects. Each row shows the name, the i
 | Open | opens the selected project (a double click does the same) |
 | Remove | removes the selected project from the list |
 
-Warning: Remove deletes only the entry in the app. It does not delete the project in SANDMAN. It does not delete files of a checkout.
+Warning: Remove deletes only the entry in the app. It does not delete the project in SANDMAN. It does not delete files of a checkout. It does not delete the project folder `~/.sandman/projects/<id>` of a managed project. Delete this folder by hand if you do not need it. A new project with the same id needs a free folder.
 
 ## Connect to a running system
 
@@ -57,8 +57,8 @@ A managed project needs the app, Docker, `sh`, `curl` and `openssl`. It needs no
 
 1. Install Docker with Compose. Start Docker.
 2. Click New project. Enter a name and an id. Select the mode `local`.
-3. Keep the box "Download SANDMAN from GitHub" ticked. Select a parent folder.
-4. Click Create. The app downloads the SANDMAN source of the release tag with `curl`. It unpacks the source into the folder `<parent folder>/.sandman`. The folder has the layout of the repository.
+3. Keep the box "Download SANDMAN from GitHub" ticked. The form shows the project folder `~/.sandman/projects/<id>` as read-only text.
+4. Click Create. The app downloads the SANDMAN source of the release tag with `curl`. It unpacks the source into the folder `~/.sandman/projects/<id>`. The folder has the layout of the repository. If the folder exists, the app shows `project_exists` at the id field. Choose another id or delete the folder.
 5. Click Start. The app generates the secrets, checks the settings and runs `docker compose up -d --build`. It never overwrites existing secrets.
 6. Click Stop to run `docker compose down`. Data is kept.
 7. Ingest builds the image `sandman/cli:<version>` once. Then it runs the image in Docker. The app mounts the folder read-only. The folder path must not contain a colon.
@@ -67,7 +67,21 @@ Warning: The first start builds all images. This takes many minutes and needs ne
 
 The download URL is `https://github.com/ardoco/sandman/archive/refs/tags/v<app version>.tar.gz`. To download another ref, set the environment variable `SANDMAN_REF` before you start the app. Example: `SANDMAN_REF=develop` selects the branch `develop`.
 
-If the download fails, the app shows `download_failed` at the folder field. Curl exit code 22 means that the tag does not exist or the repository is private. The Settings view shows the path of the folder `.sandman` as read-only text. The app generates the secrets on the first start. You can also click Generate secrets.
+If the download fails, the app shows `download_failed` and removes the new folder. Curl exit code 22 means that the tag does not exist or the repository is private. The Settings view shows the path of the project folder as read-only text. The app generates the secrets on the first start. You can also click Generate secrets.
+
+Set the environment variable `SANDMAN_HOME` before you start the app to use another folder than `~/.sandman`.
+
+### Update a managed project
+
+The app compares the version in the file `VERSION` of the project folder with the app version. If the project files are older, the project view shows a notice with the button Update.
+
+1. Click Update. The app downloads the SANDMAN source of the app version.
+2. The app replaces the repository files in the project folder.
+3. The app keeps `deploy/secrets`, `deploy/.env`, `data` and `experiments`.
+4. If the stack runs, the app shows "Restart to apply". Click Stop and then Start.
+5. The next Start rebuilds the images.
+
+The app does not restart the stack by itself.
 
 ## Create a local project (checkout)
 
@@ -106,7 +120,7 @@ A local stack needs secret files in `deploy/secrets`. The app shows the line `Se
 
 1. Select the checkout folder in the new-project dialog, or open Settings, tab General.
 2. If the line shows `missing`, click Generate secrets.
-3. Read the output in the log. The app runs `make secrets` in the checkout.
+3. Read the output in the log. The app runs `make secrets` in a checkout. In a managed project, it runs `sh deploy/gen-secrets.sh`.
 
 The button is off when all files exist. The command never overwrites existing files. If the command fails, the app shows the cause. Install `make` or start Docker if the message asks for it.
 
@@ -381,9 +395,9 @@ The app saves the settings in the file `settings.json` in the app configuration 
 
 ## Limitations
 
-- The app has no administration, no password change, no token management and no project creation. Use the console and the REST API.
+- The app has no administration, no password change, no token management and no creation of projects in SANDMAN. The wizard New project creates only entries in the app and managed folders. Use the console and the REST API for the rest.
 - Rejecting a trace link needs a reason. Links of the approaches `explicit-reference` and `user-declared` cannot be reviewed.
-- The app does not update itself. The bundles are not signed.
+- The app does not update itself. At each launch, the start screen checks the latest release on GitHub. If a newer release exists, the start screen shows a notice with a link. Click Dismiss to hide the notice. The check needs network access and fails without a message. The bundles are not signed.
 - The benchmark formats of the tab Export need the `sandman` CLI. The app does not compare files with a gold standard.
 - Ingest needs the `sandman` CLI. A remote project without a checkout needs a CLI command in Settings, tab Project.
 - Linux and Windows builds were not tested. Managed projects do not support Windows.

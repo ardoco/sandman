@@ -75,19 +75,21 @@ npm run typecheck         # from apps/desktop
 
 A managed project needs the app, Docker, `sh`, `curl` and `openssl`. Windows is not supported.
 
-1. Click New project. Enter a name and an id. Select mode local. Keep the box "Download SANDMAN from GitHub" ticked. Select a parent folder.
-2. The app downloads `https://github.com/ardoco/sandman/archive/refs/tags/v<app version>.tar.gz` with `curl`. It unpacks the archive into `<parent folder>/.sandman`. Set the environment variable `SANDMAN_REF` (for example `develop`) to download another ref.
+1. Click New project. Enter a name and an id. Select mode local. Keep the box "Download SANDMAN from GitHub" ticked. The form shows the project folder `~/.sandman/projects/<id>` as read-only text.
+2. The app downloads `https://github.com/ardoco/sandman/archive/refs/tags/v<app version>.tar.gz` with `curl`. It unpacks the archive into `~/.sandman/projects/<id>`. If that folder exists, the app reports `project_exists`. Set the environment variable `SANDMAN_REF` (for example `develop`) to download another ref. Set `SANDMAN_HOME` to use another folder than `~/.sandman`.
 3. Click Start. The app generates the secrets, runs `deploy/check-env.sh` and runs `docker compose up -d --build`. Warning: The first start builds all images. It takes many minutes.
 4. Click Stop. The app runs `docker compose down`.
 5. Ingest builds the image `sandman/cli:<version>` once. Then it runs it with `docker run`. The app mounts the folder read-only. The folder path must not contain a colon.
 
-The Settings view shows the path `.sandman` as read-only text.
+The Settings view shows the project folder as read-only text. Remove deletes only the entry in the app and keeps the folder.
+
+If the project files are older than the app, the project view shows the button Update. Update downloads the files of the app version. It keeps `deploy/secrets`, `deploy/.env`, `data` and `experiments`. If the stack runs, restart it to apply the update. The command `check_app_update` asks the GitHub releases API once per launch. The start screen shows a notice if a newer app exists. The app never installs updates.
 
 ### Local project (checkout, for developers)
 
 1. Click New project. Enter a name and an id.
 2. Select mode local. Untick the box "Download SANDMAN from GitHub". Select the SANDMAN checkout folder. The app compares the `version` in `pyproject.toml` of the checkout with the app version. If the checkout is older, the app reports `checkout_outdated`. The folder must contain `deploy/docker-compose.yml`.
-3. If the line shows `Secrets: missing`, click Generate secrets. The button runs `make secrets` and never overwrites files.
+3. If the line shows `Secrets: missing`, click Generate secrets. The button runs `make secrets` in a checkout and `sh deploy/gen-secrets.sh` in a managed project. It never overwrites files.
 4. Enter the keys. Use From store to fill a field. Keys are saved to the key store unless you clear "Save to key store". Tick "Save as default" to reuse them for new projects.
 5. Click Create. The app writes `deploy/secrets/gateway.env` and `deploy/.env`.
 6. Click Start in the project header. The app runs `make up` in the checkout. The URL is `http://127.0.0.1:8080`.

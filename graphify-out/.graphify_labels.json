@@ -34,7 +34,6 @@
   "108": "C108: Knowledge graph page template, History page templa",
   "117": "C117: ambiguous_python_import_0f11bdba2b85, ambiguous_py",
   "119": "C119: desktop/package.json, dependencies, cytoscape@^3.3",
-  "120": "C120: cmd(), hasToken(), KeyInfo",
   "121": "C121: TokenVerifier, .Caller(), .CallerFromHeader()",
   "122": "C122: context, dockerfile, build",
   "123": "C123: condition, required, depends_on",

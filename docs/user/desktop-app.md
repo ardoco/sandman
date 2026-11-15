@@ -189,6 +189,8 @@ Caution: Use an `https://` URL for each host that is not this computer. A token 
 
 The app stores the token in the keychain of the operating system.
 
+The app keeps all secrets in one keychain item. macOS asks for your password again when the app identity changes. Use a signed release build and click Always Allow.
+
 ## Start and stop a local stack
 
 The project header of a local project shows the state of the stack. The state is `stopped`, `starting`, `running` or `partial`. The text `(ready)` means that the system answers `/readyz`.
@@ -197,7 +199,7 @@ The project header of a local project shows the state of the stack. The state is
 2. Wait until the header shows `running (ready)`. The first start takes several minutes.
 3. Click Stop to stop the containers. The app runs `make down` (managed project: `docker compose down`). Data is kept.
 
-A progress bar shows below the header while a command runs. The output of the commands appears in the Log panel at the bottom of the project view. The panel is closed by default. A remote project has no Start and no Stop button.
+A progress bar shows below the header while a command runs. The output of the commands appears in the Log panel at the bottom of the project view. The panel is closed by default. It records output while closed. It lists the oldest entry first and scrolls to the newest line. If you scroll up, it keeps your position. A remote project has no Start and no Stop button.
 
 If a command fails, the app shows a hint and the last 15 lines. The Log panel marks the command as failed. The app detects these causes:
 
@@ -257,14 +259,18 @@ The tab shows the selected folder or files. The app keeps the selection per proj
 
 The button Ingest stays off while an ingest runs. A progress bar and a status next to the button show the state: running, done or failed.
 
-Before the CLI starts, the app asks the server for the project. If the project does not exist, the tab shows a message and the button Create project. Select an LLM policy. Click Create project. This needs an admin token. A token of a user with the global role `projectCreator` also works for a new project. The console has no form to create a project. If the app cannot create the project, follow these steps:
+Before the CLI starts, the app asks the server for the project. If the project does not exist, the tab shows a message and the button Create project. Select an LLM policy. Click Create project. This needs an admin token. A token of a user with the global role `projectCreator` also works for a new project. If the app cannot create the project, create it in the console:
 
-1. Open `<server URL>/console/login`. Sign in as admin.
-2. Open the Tokens page. Create a token without a project and without a max role. Copy the secret.
-3. Send the request `PUT <server URL>/v1/admin/projects/<project id>` with the header `Authorization: Bearer <secret>`.
-4. Set the body to `{"name": "<name>", "llmPolicy": "cloud-allowed"}`. Use `local-only` to keep the project off cloud models.
+1. Open `<server URL>/console/login`. Sign in as admin or as a user with the role `projectCreator`.
+2. Click New project.
+3. Enter the project id and the name. Select the LLM policy.
+4. Click Create.
+
+Use the policy `local-only` to keep the project off cloud models.
 
 See [projects-and-access.md](projects-and-access.md).
+
+If you return to this tab with the same folder, the app shows the earlier result. It classifies again only after you pick another folder or save rules.
 
 If you picked a folder, a progress bar shows while the app classifies the files in the background. Then the tab shows the number of files per kind and a short summary of the classification with its classifier version. The summary says if weak guesses are not reviewed. If weak guesses are not reviewed, a dialog opens when you click Ingest. See [Review the classification](#review-the-classification).
 

@@ -19,7 +19,7 @@ Tauri system libraries:
 * Linux (Debian, Ubuntu): run `sudo apt-get install libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libsoup-3.0-dev libjavascriptcoregtk-4.1-dev build-essential`.
 * Windows: install the Microsoft C++ Build Tools and the WebView2 runtime.
 
-The OS keychain stores tokens and key store values (service `sandman-desktop`, account `key:<id>`). Labels and URL values are in `keystore.json`. On Linux, a Secret Service provider (for example GNOME Keyring) must run.
+The OS keychain stores all tokens and key store values in one item (service `sandman-desktop`, account `secrets`, JSON map). The app reads the item once per run. Older per-secret items move into it on first read. Labels and URL values are in `keystore.json`. On Linux, a Secret Service provider (for example GNOME Keyring) must run.
 
 ## Install dependencies
 

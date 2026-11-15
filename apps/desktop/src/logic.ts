@@ -427,6 +427,15 @@ export class LogBook {
   }
 }
 
+export interface LogScroll { top: number; follow: boolean; }
+export const LOG_BOTTOM_SLACK = 4;
+
+export const trackScroll = (top: number, height: number, content: number): LogScroll =>
+  ({ top, follow: content - top - height <= LOG_BOTTOM_SLACK });
+
+export const scrollTarget = (s: LogScroll, height: number, content: number): number =>
+  s.follow ? Math.max(0, content - height) : s.top;
+
 export function entryMarker(e: LogEntry): string {
   const time = formatTime(new Date(e.ended ?? e.started));
   if (e.state === "running") return t("log.running", { time });

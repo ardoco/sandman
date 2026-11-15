@@ -70,6 +70,7 @@ details { margin: 8px 0; }
 .field-error { display: block; }
 input[aria-invalid] { border-color: var(--err); }
 .logpanel { margin-top: 16px; }
+.logpanel > div { max-height: 320px; overflow-y: auto; }
 .logpanel summary { cursor: pointer; }
 .logentry { margin: 4px 0; }
 .logentry .log { margin: 2px 0; }

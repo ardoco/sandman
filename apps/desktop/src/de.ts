@@ -399,7 +399,7 @@ export const de: Record<Key, string> = {
   "export.saved": "{rows} Zeilen in {path} gespeichert",
   "export.reveal": "Datei anzeigen",
   "export.working": "Export läuft ...",
-  "err.ingest_project_missing": "Das Projekt '{project}' existiert nicht auf dem Server. Legen Sie es in der Konsole an oder verwenden Sie die Schaltfläche unten.",
+  "err.ingest_project_missing": "Das Projekt '{project}' existiert nicht auf dem Server. Verwenden Sie die Schaltfläche unten, um es anzulegen. Wenn die App das nicht kann, melden Sie sich als Admin an der Konsole des Servers an und erstellen Sie auf der Seite Tokens ein unbeschränktes Token. Die Konsole hat kein Formular zum Anlegen von Projekten. Senden Sie PUT /v1/admin/projects/{project} mit diesem Token und einem Body mit name und llmPolicy.",
   "header.working": "Arbeitet ...",
   "log.title": "Protokoll",
   "log.empty": "Es wurde noch kein Befehl ausgeführt.",
@@ -425,6 +425,6 @@ export const de: Record<Key, string> = {
   "ingest.createProject": "Projekt anlegen",
   "ingest.llmPolicy": "LLM-Richtlinie",
   "ingest.projectCreated": "Projekt '{project}' angelegt.",
-  "ingest.createForbidden": "Das Token ist kein Admin-Token. Legen Sie das Projekt in der Konsole oder mit einem Admin-Token an.",
+  "ingest.createForbidden": "Das Token kann keine Projekte anlegen. Verwenden Sie ein Admin-Token oder das Token eines Benutzers mit der globalen Rolle projectCreator. Ohne diese Rolle senden Sie PUT /v1/admin/projects/{project} mit einem Admin-Token.",
   "log.secrets": "Geheimnisse erzeugen",
 };

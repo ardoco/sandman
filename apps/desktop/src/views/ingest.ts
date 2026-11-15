@@ -94,7 +94,7 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
         missingBox.hidden = true;
         toast(t("ingest.projectCreated", { project: id }));
       } catch (e) {
-        clear(problem, e instanceof ApiError && e.status === 403 ? t("ingest.createForbidden") : e instanceof Error ? e.message : String(e));
+        clear(problem, e instanceof ApiError && e.status === 403 ? t("ingest.createForbidden", { project: id }) : e instanceof Error ? e.message : String(e));
         create.disabled = false;
       }
     } }, t("ingest.createProject"));

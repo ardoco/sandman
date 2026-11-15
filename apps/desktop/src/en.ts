@@ -390,7 +390,7 @@ export const en = {
   "export.saved": "Saved {rows} rows to {path}",
   "export.reveal": "Show file",
   "export.working": "Exporting...",
-  "err.ingest_project_missing": "Project '{project}' does not exist on the server. Create it in the console, or use the button below.",
+  "err.ingest_project_missing": "Project '{project}' does not exist on the server. Use the button below to create it. If the app cannot, sign in to the console of the server as admin and create an unrestricted token on the Tokens page. The console has no create-project form. Send PUT /v1/admin/projects/{project} with that token and a body with name and llmPolicy.",
   "header.working": "Working...",
   "log.title": "Log",
   "log.empty": "No commands have run yet.",
@@ -416,7 +416,7 @@ export const en = {
   "ingest.createProject": "Create project",
   "ingest.llmPolicy": "LLM policy",
   "ingest.projectCreated": "Project '{project}' created.",
-  "ingest.createForbidden": "The token is not an admin token. Create the project in the console or with an admin token.",
+  "ingest.createForbidden": "The token cannot create projects. Use an admin token, or the token of a user with the global role projectCreator. Without that role, send PUT /v1/admin/projects/{project} with an admin token.",
   "log.secrets": "Generate secrets",
 };
 

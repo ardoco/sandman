@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_HISTORY_MAX, dockerBanner, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, managedPath, stackActive, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, wizardField, wizardProject, workflowActive, workflowProgress } from "./logic";
+import { ASK_HISTORY_MAX, dockerBanner, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, managedPath, stackActive, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, wizardField, wizardProject, workflowActive, workflowProgress, trackScroll, scrollTarget } from "./logic";
 
 describe("logic", () => {
   it("validates project slugs like the server", () => {
@@ -226,5 +226,24 @@ describe("wizard helpers", () => {
     expect(dockerBanner(s("notRunning", "macos"))).toBe("start");
     expect(dockerBanner(s("notRunning", "linux", "sudo systemctl start docker"))).toBe("command");
     expect(dockerBanner(s("notRunning", "windows"))).toBe("manual");
+  });
+});
+
+describe("log scroll", () => {
+  it("follows new output when closed at the bottom", () => {
+    const s = trackScroll(700, 300, 1000);
+    expect(s.follow).toBe(true);
+    expect(scrollTarget(s, 300, 1400)).toBe(1100);
+  });
+
+  it("restores the position and stops following when scrolled up", () => {
+    const s = trackScroll(120, 300, 1000);
+    expect(s).toEqual({ top: 120, follow: false });
+    expect(scrollTarget(s, 300, 1400)).toBe(120);
+  });
+
+  it("starts at the bottom and handles content shorter than the view", () => {
+    expect(scrollTarget({ top: 0, follow: true }, 300, 1000)).toBe(700);
+    expect(scrollTarget({ top: 0, follow: true }, 300, 100)).toBe(0);
   });
 });

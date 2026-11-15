@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:26df0d0b11d10001377d8c51d82fa1ae266d577e19cf2a8019257200e4db40a7",
+  "claims": [
+    {
+      "id": "claim_4f1640f8e521400e86caa57f664705c1",
+      "statement": "POST /v1/query/nl dispatches by strategy (auto, cypher, graphrag, explore) through the NlService registry; a disabled or unregistered strategy answers 501, and config/query/strategies.yaml enables only cypher by default.",
+      "evidence": [
+        {
+          "resource": "repo://config/query/strategies.yaml",
+          "version": "repo-file-v1:sha256:844e86d89d73eecb8c4b3a08714482835d83189786747c2583225af9dae5db30"
+        },
+        {
+          "resource": "repo://services/query-service/src/sandman_query/nl.py",
+          "version": "repo-file-v1:sha256:7a5823fe96454ad8b5e827a814017b315c499b9d1d37db96beda29f7a0f40722"
+        }
+      ]
+    },
+    {
+      "id": "claim_51e813de88b947339c084b79f2fb5e9e",
+      "statement": "Strategy auto skips the classifier when one strategy is enabled or the question matches a fixed intent, otherwise it makes one structured LLM call and falls back to cypher when the confidence is below classifierThreshold (0.6), the call fails, or the output is invalid.",
+      "evidence": [
+        {
+          "resource": "repo://services/query-service/src/sandman_query/strategies/auto.py",
+          "version": "repo-file-v1:sha256:c6b0cd4852fd980f2ccd41f7f7847888538c8e245910591aba0ec81b34e7316f"
+        }
+      ]
+    },
+    {
+      "id": "claim_30dea48bc45f4d4792f033ff34b758ca",
+      "statement": "Strategy graphrag embeds the question, searches the element_embedding vector index, post-checks hits against the project scope (422 on violation), and expands seeds with fixed parameterized Cypher over structural relations and active trace links; it answers 409 when the project has no embeddings.",
+      "evidence": [
+        {
+          "resource": "repo://services/query-service/src/sandman_query/strategies/graphrag.py",
+          "version": "repo-file-v1:sha256:46fb2997a4f370410e3d0a62399a73c5db931954b88adb068a4b4c33c86e4245"
+        }
+      ]
+    },
+    {
+      "id": "claim_fe15dbe1781b4b31a5abee017c7680cb",
+      "statement": "Strategy explore runs a bounded LLM tool loop over fixed tools (list_types, find_elements, get_element, neighbors, trace_links, finish) with parameterized templates, writes no Cypher, and stops when steps, tokens, rows or seconds are exhausted.",
+      "evidence": [
+        {
+          "resource": "repo://services/query-service/src/sandman_query/strategies/explore.py",
+          "version": "repo-file-v1:sha256:374b6874767ce883f976d310ea2aedca8905c67dbb444b294fe345ba8904fb9c"
+        }
+      ]
+    },
+    {
+      "id": "claim_94219ad79ac64143991e7bd3f3c5ec27",
+      "statement": "asOf and asOfRevision reconstruct the artifact versions current after a past ingestion from Ingestion ACTIVATED/DELETED edges and rewrite CURRENT_VERSION reads onto those version ids; exactly one of the two inputs is allowed (422 otherwise), and the response warns that trace links and inconsistencies show their current state.",
+      "evidence": [
+        {
+          "resource": "repo://services/query-service/src/sandman_query/asof.py",
+          "version": "repo-file-v1:sha256:ce8ca61876e16cc1aa142ce15c44d6311c9d7bfe9c28a6d3a6d0ad9928a1bda1"
+        },
+        {
+          "resource": "repo://services/query-service/src/sandman_query/nl.py",
+          "version": "repo-file-v1:sha256:7a5823fe96454ad8b5e827a814017b315c499b9d1d37db96beda29f7a0f40722"
+        }
+      ]
+    },
+    {
+      "id": "claim_b0527c914f6149a28ffa28322ce4835b",
+      "statement": "The cypher strategy answers matching fixed intents first, otherwise asks the LLM for one query with a schema-derived prompt and few-shot examples, validates it with the scope guard, and feeds rejections back for up to maxRepairs repair rounds before answering 422.",
+      "evidence": [
+        {
+          "resource": "repo://services/query-service/src/sandman_query/nl.py",
+          "version": "repo-file-v1:sha256:7a5823fe96454ad8b5e827a814017b315c499b9d1d37db96beda29f7a0f40722"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-15T13:04:40.428Z"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:98fa887b556949bb981901ceacd5dd01ae4cb5457a95666465dcb20487edfa4d",
+  "claims": [
+    {
+      "id": "claim_f52e2d556f734a99ba5bbdac5a0bec5c",
+      "statement": "sandman-mcp is a client of the query-service REST API, not of the graph database: it authenticates with SANDMAN_TOKEN (required, exits at start if missing), defaults to http://127.0.0.1:8080, runs over stdio by default or streamable-http bound to 127.0.0.1 only, so the query-service remains the only place for token checks, project scope and the Cypher guard.",
+      "evidence": [
+        {
+          "resource": "repo://adr/0020-mcp-server-and-agent-skill.md",
+          "version": "repo-file-v1:sha256:74b4e94d460f40046f54a95fe12b9dc5dd893a65590707bf23b9e98942aeaaf5"
+        },
+        {
+          "resource": "repo://tools/mcp/src/sandman_mcp/__main__.py",
+          "version": "repo-file-v1:sha256:0a073bd54115949904fdb36959d285dad436d9c58ecbe8dd5fffbd34e9bfbf3e"
+        },
+        {
+          "resource": "repo://tools/mcp/src/sandman_mcp/client.py",
+          "version": "repo-file-v1:sha256:26675e8fb02623db964334ba9c7d0c827f41b6f4e2fed687d0399db54d80ddc9"
+        }
+      ]
+    },
+    {
+      "id": "claim_483ae4cdfa1f4e04973053f90d74b17a",
+      "statement": "All 14 MCP tools are read-only: they send GET requests or POST requests to /v1/query/*, and results are truncated at 20 000 characters; HTTP errors become tool errors with the problem detail, and connection errors reveal only the exception type.",
+      "evidence": [
+        {
+          "resource": "repo://tools/mcp/src/sandman_mcp/client.py",
+          "version": "repo-file-v1:sha256:26675e8fb02623db964334ba9c7d0c827f41b6f4e2fed687d0399db54d80ddc9"
+        },
+        {
+          "resource": "repo://tools/mcp/src/sandman_mcp/server.py",
+          "version": "repo-file-v1:sha256:9a6988294d3606f493edea6fec33e7e223b41698456e347842e14588cd397bb7"
+        },
+        {
+          "resource": "repo://tools/mcp/tests/test_server.py",
+          "version": "repo-file-v1:sha256:f3e7905537fb59727d5249b06540acba2a40d3714cac9c7c889c713494960f38"
+        }
+      ]
+    },
+    {
+      "id": "claim_66f9afa1983643448345152b8c92f91b",
+      "statement": "The code tools search_code, get_code_element and code_overview send fixed parameterized Cypher through POST /v1/query/cypher. The queries are anchored on projectId, read only current elements, return no embeddings, and take a limit of 1 to 200 that is validated before any request; a test runs every query through the Cypher guard.",
+      "evidence": [
+        {
+          "resource": "repo://tools/mcp/src/sandman_mcp/code.py",
+          "version": "repo-file-v1:sha256:100356be68eba7a35efb5c92223cd3397ba7efd51675350a7667f7d518175690"
+        },
+        {
+          "resource": "repo://tools/mcp/src/sandman_mcp/server.py",
+          "version": "repo-file-v1:sha256:9a6988294d3606f493edea6fec33e7e223b41698456e347842e14588cd397bb7"
+        },
+        {
+          "resource": "repo://tools/mcp/tests/test_code.py",
+          "version": "repo-file-v1:sha256:f5ea4d1b5bbe68c8e47245c325cccc6689a6cb6337f19191f896d82642ea4c0e"
+        }
+      ]
+    },
+    {
+      "id": "claim_4460f7ed093f4c3686eb454da464b8a3",
+      "statement": "The skills/sandman agent skill prefers the MCP tools, falls back to curl with SANDMAN_URL and SANDMAN_TOKEN, never prints the token, and requires explicit user consent before any state-changing REST operation; tests check that its references list every tool and operation and contain no literal token.",
+      "evidence": [
+        {
+          "resource": "repo://adr/0020-mcp-server-and-agent-skill.md",
+          "version": "repo-file-v1:sha256:74b4e94d460f40046f54a95fe12b9dc5dd893a65590707bf23b9e98942aeaaf5"
+        },
+        {
+          "resource": "repo://skills/sandman/SKILL.md",
+          "version": "repo-file-v1:sha256:482220c23f8046c77d33e4815e579c7532fdab4a759fbefe203be7f65bd1b7b0"
+        },
+        {
+          "resource": "repo://tools/mcp/tests/test_skill.py",
+          "version": "repo-file-v1:sha256:91d65f9e3037e65a47aba70db294ed4e2f44c5ec2dc858f01951c009db450fb7"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-15T13:04:40.428Z"
+  }
+}

@@ -1,0 +1,98 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:fe78ac30e85ed33a4dee0ed7d9b25af3e821b74a10ec715a1af4bd9b95d64939",
+  "claims": [
+    {
+      "id": "claim_3c2aa8aedd7341b3a2888df3e74f985a",
+      "statement": "The desktop app webview never makes network calls and never holds the token: it invokes one Rust command that looks up the project, adds the bearer token, and sends only GET or POST requests to paths under /v1/ without dot segments, with redirects disabled.",
+      "evidence": [
+        {
+          "resource": "repo://adr/0019-desktop-app.md",
+          "version": "repo-file-v1:sha256:14be30b7993c174156c36efa7a966bb3017530d0855ca6ca7a5955abea6f7116"
+        },
+        {
+          "resource": "repo://apps/desktop/src-tauri/src/api.rs",
+          "version": "repo-file-v1:sha256:68f8986e6dd8556aa3536654f7307d9aa57831d76881e2fdefa219fe0c704f4c"
+        }
+      ]
+    },
+    {
+      "id": "claim_ad1ae33da3ae4306b95b77adb1a0c0f4",
+      "statement": "The webview policy is restrictive: the CSP is default-src 'self' with IPC only, and the default capability grants only core:event:default.",
+      "evidence": [
+        {
+          "resource": "repo://apps/desktop/src-tauri/capabilities/default.json",
+          "version": "repo-file-v1:sha256:f408247be7658809ed75ce1e065a8f906902938f550285d0cec28683fb4bd19e"
+        },
+        {
+          "resource": "repo://apps/desktop/src-tauri/tauri.conf.json",
+          "version": "repo-file-v1:sha256:97b2423096cfa0f9a7c0a94a14040e43fd276a53657c8ffe4758ccffaf56e3ea"
+        }
+      ]
+    },
+    {
+      "id": "claim_07abd9bd5b7b4384b29ac13cbcde1bd2",
+      "statement": "A desktop project is local or remote. A local project stores a checkout path containing deploy/docker-compose.yml, and the app runs make secrets, make up and make down there and reads stack state through docker. A remote project stores only URL and token.",
+      "evidence": [
+        {
+          "resource": "repo://apps/desktop/README.md",
+          "version": "repo-file-v1:sha256:ebf7f1681c02024b394ec9e3137b7ff4b620eec05ac5eaf6988df2666d2df909"
+        },
+        {
+          "resource": "repo://apps/desktop/src-tauri/src/stack.rs",
+          "version": "repo-file-v1:sha256:8673d18c782b18e933adf78912dd2947cfe9e8040497738ae80025624b9dfeb5"
+        },
+        {
+          "resource": "repo://apps/desktop/src-tauri/src/store.rs",
+          "version": "repo-file-v1:sha256:1851d37fac2fb7a0cc54cc7c9872af50e0d31e681bfc0648c5c3924054ca17e1"
+        }
+      ]
+    },
+    {
+      "id": "claim_d7c3b6dbceab4c49b325a82a7f88c0a5",
+      "statement": "Project tokens and the named key library live in the OS keychain (service sandman-desktop); only labels and URL values are kept in keystore.json.",
+      "evidence": [
+        {
+          "resource": "repo://apps/desktop/README.md",
+          "version": "repo-file-v1:sha256:ebf7f1681c02024b394ec9e3137b7ff4b620eec05ac5eaf6988df2666d2df909"
+        },
+        {
+          "resource": "repo://apps/desktop/src-tauri/src/keys.rs",
+          "version": "repo-file-v1:sha256:3d7b88865233af177bc55398f295af862a02222eebcb652032a85171ac4cf2ff"
+        }
+      ]
+    },
+    {
+      "id": "claim_6ee61cc1f1904803b5e3b8a7e5c9d065",
+      "statement": "The desktop app ingests by running the sandman CLI (uv run --project <checkout> sandman, or a user-set command) rather than reimplementing archive logic; single files are staged in a temporary directory and sent with --mode partial.",
+      "evidence": [
+        {
+          "resource": "repo://apps/desktop/src-tauri/src/classify.rs",
+          "version": "repo-file-v1:sha256:8b2f6c2da8e4b0608a79305e49398e3eef3bfba1ac05f1d4c259bbb3c0d746c6"
+        },
+        {
+          "resource": "repo://apps/desktop/src-tauri/src/ingest.rs",
+          "version": "repo-file-v1:sha256:d1eedf7ee1dd362e1b2a7edaa4765102dadf635d7cff7f8e7028abe293e47daf"
+        }
+      ]
+    },
+    {
+      "id": "claim_450d9d633f864c729ca23fa00a93b8a2",
+      "statement": "The app opens administration, tokens and the dashboard in the system browser instead of embedding the console.",
+      "evidence": [
+        {
+          "resource": "repo://adr/0019-desktop-app.md",
+          "version": "repo-file-v1:sha256:14be30b7993c174156c36efa7a966bb3017530d0855ca6ca7a5955abea6f7116"
+        },
+        {
+          "resource": "repo://apps/desktop/src/views/project.ts",
+          "version": "repo-file-v1:sha256:02b10b32f112d7573c41b4723510072de9a6e324bb8c7ca5cbd6d199e176432b"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-15T13:04:40.428Z"
+  }
+}

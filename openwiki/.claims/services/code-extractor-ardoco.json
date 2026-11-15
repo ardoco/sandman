@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:0eff0c6a969b467b581b9a6d15694322e80754b5621380ec9b190d2fb1ebeba6",
+  "claims": [
+    {
+      "id": "claim_017f6611878749dc863da30404f59ef3",
+      "statement": "code-extractor-ardoco exposes sandman.plugin.extract (caller extraction-agent only) and sandman.plugin.code-model (callers tlr-agent and inconsistency-agent only); any other caller gets FORBIDDEN, and the caller is identified by one inbound token per caller.",
+      "evidence": [
+        {
+          "resource": "repo://services/code-extractor-ardoco/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/code/CodeModelSkill.java",
+          "version": "repo-file-v1:sha256:4faeceab7d8131de058a85dd43d116008c03dc6094816eb9b0211670ea9ea82a"
+        },
+        {
+          "resource": "repo://services/code-extractor-ardoco/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/code/CodeService.java",
+          "version": "repo-file-v1:sha256:8c30230cb6468a4fac962244034d59a7a974c1709f1e2cd14288f3f42c0404fe"
+        },
+        {
+          "resource": "repo://services/code-extractor-ardoco/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/code/ExtractSkill.java",
+          "version": "repo-file-v1:sha256:f0633a4e049a71534edf39eecc11245cac8bc8ece9f530207229bc40f8af9c6e"
+        }
+      ]
+    },
+    {
+      "id": "claim_988452f5410f41428c9a7be8e2cddcb6",
+      "statement": "Extractions run one at a time under a static lock and reset ArDoCo's JVM-global IdentifierProvider first; the code-model ACM is canonicalized (codeFiles sorted by path, ids reused in order, duplicates removed) so equal input gives an equal ACM, and a busy lock gives the retryable DEPENDENCY_UNAVAILABLE after SANDMAN_CODE_LOCK_TIMEOUT_SECONDS (default 300).",
+      "evidence": [
+        {
+          "resource": "repo://services/code-extractor-ardoco/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/code/CodeService.java",
+          "version": "repo-file-v1:sha256:8c30230cb6468a4fac962244034d59a7a974c1709f1e2cd14288f3f42c0404fe"
+        }
+      ]
+    },
+    {
+      "id": "claim_396fda54c17f43a18b3bd3e6eb2ac9ab",
+      "statement": "Staging treats input as untrusted: it rejects unsafe project paths, storagePaths outside the artifact store, symbolic links, non-regular files and hard links, and input over the file-count and byte caps (defaults 20000 files, 64 MB, 4 MB per file) with INVALID_INPUT, and copies the files into a temporary directory that is deleted after the call.",
+      "evidence": [
+        {
+          "resource": "repo://services/code-extractor-ardoco/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/code/Limits.java",
+          "version": "repo-file-v1:sha256:f237b6771a660ba2896bd5a65a8b5a5b228a52d00b26e1a734d1cf6c3388bf13"
+        },
+        {
+          "resource": "repo://services/code-extractor-ardoco/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/code/Staging.java",
+          "version": "repo-file-v1:sha256:47009d4ca98768fb638a3e5b78fc50cf7c432a99a1a29c6c15d0b3605808746e"
+        }
+      ]
+    },
+    {
+      "id": "claim_416c710269324f83b415a6c6e8794f41",
+      "statement": "ElementMapping maps the ACM to CodeUnit or TestCase elements and DEPENDS_ON relations keyed by path, qualified name and method name rather than by ACM ids, because ACM ids depend on extraction order.",
+      "evidence": [
+        {
+          "resource": "repo://services/code-extractor-ardoco/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/code/ElementMapping.java",
+          "version": "repo-file-v1:sha256:dd3b17c4e1c443456ca61c9edf9a0d6e31e4658a962eb6d74d68de965de8b748"
+        }
+      ]
+    },
+    {
+      "id": "claim_e5a87b2e7ac24a3e9e8b9b3f7669cd76",
+      "statement": "The container runs hardened: read-only root, all capabilities dropped, no egress network or published port, read-only artifact store, a 320 MB noexec tmpfs, mem_limit 4g with -Xmx2560m; every call deletes Magika's tmp_magika temporary files, and onnxruntime is unpacked at build time because the noexec /tmp blocks dlopen.",
+      "evidence": [
+        {
+          "resource": "repo://deploy/docker-compose.yml",
+          "version": "repo-file-v1:sha256:eddcb8efdfdd608de4aedf27c1e29b987d3f667c968c135c7fdddcb84f1c5a7d"
+        },
+        {
+          "resource": "repo://services/code-extractor-ardoco/Dockerfile",
+          "version": "repo-file-v1:sha256:6d69808543e58773861618b49a0778dc7f169232a5de1d7f67576c8ff4f824f7"
+        },
+        {
+          "resource": "repo://services/code-extractor-ardoco/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/code/CodeService.java",
+          "version": "repo-file-v1:sha256:8c30230cb6468a4fac962244034d59a7a974c1709f1e2cd14288f3f42c0404fe"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-15T13:04:40.428Z"
+  }
+}

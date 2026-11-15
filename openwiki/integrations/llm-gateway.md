@@ -3,14 +3,13 @@ type: integration
 title: LLM Gateway (Bifrost)
 description: The Bifrost llm-gateway as the only egress path for LLM calls — provider and per-component virtual-key configuration in deploy/gateway/config.json, cloud and Ollama-only keys, budgets and rate limits, the local Ollama profile, and how a project's llmPolicy selects keys and routes.
 tags: [llm-gateway, bifrost, virtual-keys, budgets, rate-limits, ollama, llm-replay, llm-policy, adr-0004]
-verified:
-  - by: openwiki/0.5.2
-    at: 2026-10-07T15:57:21.237Z
 sources:
   - id: openwiki-source-0d874f88db3763de88974106
     resource: repo://adr/0004-llm-gateway.md
   - id: openwiki-source-2587ad9e2e04a4429721cac2
     resource: repo://adr/0010-minimal-agent-library.md
+  - id: openwiki-source-4d9d531b4c0126ed8ed03fc6
+    resource: repo://config/llm/models.yaml
   - id: openwiki-source-60dc76e4e54349aa6793a8db
     resource: repo://contracts/kg/schema.yaml
   - id: openwiki-source-39b446fb18e7ddf4812ef534
@@ -23,10 +22,6 @@ sources:
     resource: repo://docs/notes/spike-T0.4.md
   - id: openwiki-source-90ab86597712b7881e7c8057
     resource: repo://docs/plugins.md
-  - id: openwiki-source-fa42c7f23e0708d7d777c9a2
-    resource: repo://docs/stage-1-analysis-architecture.md
-  - id: openwiki-source-1abeefc270f483f845d5e74d
-    resource: repo://docs/stage-2-contracts-repository.md
   - id: openwiki-source-ce0ff0898e8102815f6e4ced
     resource: repo://libs/java/agent-lib/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/agent/LlmAccess.java
   - id: openwiki-source-7142c0eb8d28d1b30174ad46
@@ -37,6 +32,8 @@ sources:
     resource: repo://libs/python/sandman-agent/src/sandman_agent/llm.py
   - id: openwiki-source-7ba1d11ac80bd4536b8828ff
     resource: repo://libs/python/sandman-agent/tests/test_units.py
+  - id: openwiki-source-012f2c78e3b1446dfc35803f
+    resource: repo://Makefile
   - id: openwiki-source-46056da07ca9053478646d14
     resource: repo://services/extraction-agent/src/sandman_extraction/app.py
   - id: openwiki-source-dc2a7c5a920d7b7bf3a0cd00
@@ -45,14 +42,15 @@ sources:
     resource: repo://spikes/T0.4/gateway_checks.py
   - id: openwiki-source-fc6a759b9309e35d7e76a7fc
     resource: repo://spikes/T0.4/gateway-results.txt
-  - id: openwiki-source-e74227ee06b16f894c3e3826
-    resource: repo://TODO.md
-generated: { by: "openwiki/0.5.2", at: "2026-10-07T15:57:21.237Z" }
+generated: { by: "claude-code", at: "2026-11-15T13:04:40.428Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-15T13:04:40.428Z
 ---
 
 # LLM Gateway (Bifrost)
 
-The `llm-gateway` container (**Bifrost** by Maxim, pinned to `maximhq/bifrost:v2.2.6`) is the single egress point for every LLM call in SANDMAN: chat completions and embeddings from the Python services, the Java agents, LangChain4j running inside reused ArDoCo/LiSSA code, and plugged-in services. It owns the provider keys, per-component virtual keys, monthly USD budgets, rate limits and the request log; no other container can reach an LLM provider. Callers address it only indirectly, through the `llm-replay` proxy, using logical routes and their own virtual key — never a provider key.
+The `llm-gateway` container (**Bifrost** by Maxim, pinned to `maximhq/bifrost:v2.2.6` by tag and image digest) is the single egress point for every LLM call in SANDMAN: chat completions and embeddings from the Python services, the Java agents, LangChain4j running inside reused ArDoCo/LiSSA code, and plugged-in services. It owns the provider keys, per-component virtual keys, monthly USD budgets, rate limits and the request log; no other container can reach an LLM provider. Callers address it only indirectly, through the `llm-replay` proxy, using logical routes and their own virtual key — never a provider key.
 
 ## Why Bifrost (ADR-0004)
 
@@ -101,7 +99,7 @@ The gateway's whole governance setup is declarative in [deploy/gateway/config.js
 |---|---|
 | `client` | `enforce_auth_on_inference: true` (inference requires a valid virtual key) and `enable_logging: true` |
 | `config_store` / `logs_store` | SQLite at `./config.db` / `./logs.db` inside the `gateway-data` volume |
-| `providers` | `openai` (`env.OPENAI_API_KEY`), `openrouter` (`env.OPENROUTER_API_KEY`), `ollama` (empty key, `ollama_key_config.url: http://ollama:11434`), each with `models: ["*"]` |
+| `providers` | `openai` (`env.OPENAI_API_KEY`), `openrouter` (`env.OPENROUTER_API_KEY`), `ollama` (key `ollama-selfhosted` = `env.SELFHOSTED_LLM_KEY`, `ollama_key_config.url: env.SELFHOSTED_LLM_URL`, private network allowed, 900 s request timeout), each with `models: ["*"]` |
 | `governance.auth_config` | admin login: username `admin`, password `env.BIFROST_ADMIN_PASSWORD` |
 | `governance.virtual_keys` | ten keys, values `env.VK_*` (below) |
 | `governance.budgets` | six monthly USD budgets bound to the cloud keys |
@@ -113,7 +111,7 @@ Spike T0.4 confirmed the gateway starts with this read-only file, loads governan
 
 Agents never hard-code provider models. Requests name a **gateway model** of the form `openai/<model>`, `openrouter/<vendor>/<model>` or `ollama/<model>:<tag>`, and the gateway resolves it (e.g. `openai/gpt-4.1-nano` → `gpt-4.1-nano-2025-04-14`; OpenRouter resolved `openrouter/openai/gpt-4.1-nano`). The gateway returns the resolved name, which clients surface as `ChatResponse.resolved_model` and which `Run.resolvedModel` records for provenance (`Run.model` keeps the logical route). **No cross-provider fallbacks are configured**: a fallback would move `local-only` content to the cloud and mix models within one experiment.
 
-OpenRouter is used only for `cloud-allowed` projects, and its account-level privacy setting that excludes providers training on prompts has been enabled (V-32, `TODO.md`).
+OpenRouter is used only for `cloud-allowed` projects. For `openrouter/` models, `llm-replay` adds `provider.order` (one pinned upstream provider from `openrouterProviders` in `config/llm/models.yaml`) and `allow_fallbacks=false` to the request. A model without a pin logs one warning and gets `allow_fallbacks=false` only.
 
 ## Virtual keys: one cloud key and one local-only key per component
 
@@ -134,8 +132,8 @@ Bifrost's virtual keys (VKs) are the only credentials agents hold. Each VK pins 
 
 Design points:
 
-* The **`-local` keys are restricted to the `ollama` provider in the gateway itself** (`provider_configs` lists only ollama), which is how `Project.llmPolicy = local-only` is enforced for code the project does not control (see below). The orchestrator deliberately has no `-local` key — it makes no LLM calls in M0.
-* Budget and rate-limit values are **placeholders** to be set by the operator (`TODO.md`: "Set real budgets and rate limits in deploy/gateway/config.json"); the tlr key is intended to get the highest budget.
+* The **`-local` keys are restricted to the `ollama` provider in the gateway itself** (`provider_configs` lists only ollama), which is how `Project.llmPolicy = local-only` is enforced for code the project does not control (see below). The orchestrator deliberately has no `-local` key — it needs no local-only route.
+* Budget and rate-limit values are **placeholders** for the operator to set in `deploy/gateway/config.json`; the tlr and experiments keys have the highest budget.
 * **LLM-using plugins** are external systems (ADR-0012, D-9) and get their own keys `plugin-<id>` and `plugin-<id>-local`, provisioned by the operator in `deploy/gateway/config.json` and `gateway.env` when the plugin is added (`gen-secrets.sh` reminds about this in its header). No plugin keys exist in the committed config yet.
 
 ### Where the key material lives
@@ -146,7 +144,7 @@ The generation and distribution flow, per [deploy/gen-secrets.sh](../../deploy/g
 2. It writes the **same values** into per-component Docker secret files `deploy/secrets/llm_key_<component>` and `llm_key_<component>_local`, which the compose file mounts into exactly one agent each (`SANDMAN_LLM_KEY_FILE` / `SANDMAN_LLM_LOCAL_KEY_FILE`). `VK_EXPERIMENTS` gets no secret file — it is for evaluation scripts outside compose.
 3. It generates the admin password (random, prefixed to satisfy Bifrost's policy of ≥ 12 characters with upper/lower/digit/special) into `secrets/gateway_admin_password` — operator-only, never mounted into agents — and sets `BIFROST_ADMIN_PASSWORD` in `gateway.env`.
 4. `BIFROST_ENCRYPTION_KEY` is generated into `gateway.env`.
-5. `OPENAI_API_KEY` and `OPENROUTER_API_KEY` are left **empty** — the operator fills real provider keys into `deploy/secrets/gateway.env` afterwards; only the `llm-gateway` container reads that file (`env_file`), so provider keys never enter agent containers.
+5. `OPENAI_API_KEY` and `OPENROUTER_API_KEY` are left **empty** — the operator fills real provider keys into `deploy/secrets/gateway.env` afterwards. The file also holds `SELFHOSTED_LLM_URL` (default `http://ollama:11434`) and an empty `SELFHOSTED_LLM_KEY`. Only the `llm-gateway` container reads that file (`env_file`), so provider keys never enter agent containers.
 
 ## Budgets and rate limits
 
@@ -162,7 +160,7 @@ The generation and distribution flow, per [deploy/gen-secrets.sh](../../deploy/g
 | Rate limit | Requests | Tokens |
 |---|---|---|
 | `rl-default` | 60 / minute (`1m` reset) | 200,000 / hour (`1h` reset) |
-| `rl-heavy` | 300 / minute | 2,000,000 / hour |
+| `rl-heavy` | 1,000 / minute | 100,000,000 / hour |
 
 `rl-heavy` is attached to the tlr, inconsistency and experiments keys (and their `-local` variants); everything else uses `rl-default`. The `-local` (Ollama) keys carry rate limits but no budget — local models cost nothing.
 
@@ -213,15 +211,17 @@ One chat request through the chain, with the gateway's decision branches. In `re
 
 ## Admin plane, request log and metrics
 
-The admin plane is secured with `governance.auth_config` (ADR-0004 amendment D-4): username `admin`, password from `BIFROST_ADMIN_PASSWORD`. The **admin UI and request log are published on `127.0.0.1:8081`** (compose port mapping `127.0.0.1:8081:8080`) — the gateway's only published port, and the only published port in the default stack besides the edge-proxy's. The admin password is generated by `gen-secrets.sh` into `secrets/gateway_admin_password` and never enters agent containers.
+The admin plane is secured with `governance.auth_config` (ADR-0004 amendment D-4): username `admin`, password from `BIFROST_ADMIN_PASSWORD`. The **admin UI and request log are published on `127.0.0.1:8081`** (compose port mapping `127.0.0.1:8081:8080`) — the gateway's only published port. The admin password is generated by `gen-secrets.sh` into `secrets/gateway_admin_password` and never enters agent containers.
 
 * **Request log**: enabled via `client.enable_logging` with the SQLite `logs_store` (`./logs.db` in the `gateway-data` volume); readable through the management API (`/api/logs`) with admin Basic auth. Measured limitation: **the gateway request log does not store the `traceparent` header** — correlate LLM calls through OpenTelemetry and the `user` field (= run id) instead. The design target is a 30-day retention for audit purposes (ADR-0004 D-4; the retention mechanism is still to be verified, V-15).
 * **Metrics**: `/metrics` with admin Basic auth exposes ~20 `bifrost_*` series including `bifrost_cost_total`, `bifrost_input_tokens_total` / `bifrost_output_tokens_total`, `bifrost_error_requests_total` and latency histograms — the basis for the M1 dashboard's LLM statistics, which reads the gateway with `SANDMAN_GATEWAY_URL: http://llm-gateway:8080` and its own `gateway_admin_password` secret.
 * Spike T0.4 additionally confirmed that unauthenticated calls to the management plane are rejected with 401 **also from a container on the `internal` network**, i.e. agents cannot read logs, edit keys or scrape metrics.
 
-## The Ollama local profile
+## Self-hosted models: Ollama
 
-Ollama runs only under the compose **`local-llm` profile** (`ollama/ollama:0.35.1`): it sits on `llm-local` — an `internal: true` network whose only members are the gateway and Ollama, so **local models are reachable only through the gateway** — and on `egress`, because model pulls need internet access. The gateway reaches it at `http://ollama:11434` (the `ollama_key_config.url` in the provider entry; the key value is empty). Health check is `ollama list`; the GPU reservation for NVIDIA is present but commented out. Models are named `ollama/<model>:<tag>` in `models.yaml` routes and must be pulled once (the `chat-local` / `embed-local` route models are an open TODO, as is the concrete route mapping).
+The `ollama` provider points to `SELFHOSTED_LLM_URL`, with the optional key `SELFHOSTED_LLM_KEY`. The default is the compose container `http://ollama:11434`. A remote Ollama behind Open WebUI also works: set the URL to `https://<host>/ollama` (the `/ollama` suffix, not `/api`) and set the Open WebUI API key. The gateway then calls `<url>/v1/chat/completions` and `<url>/v1/embeddings`.
+
+The container runs only under the compose **`local-llm` profile** (`ollama/ollama` pinned by digest, version 0.35.1). It sits on `llm-local` — an `internal: true` network whose only members are the gateway and Ollama, so **local models are reachable only through the gateway** — and on `egress`, because model pulls need internet access. It is limited to one parallel request, one loaded model, a 4096-token context and 4 GB memory. The health check is `ollama list`. `make models` starts the container, pulls every `ollama/*` model of `config/llm/models.yaml` (or `MODELS="a b"`), and restarts the gateway because the gateway caches the model list at start.
 
 ## How `llmPolicy` selects keys and routes
 
@@ -235,19 +235,20 @@ Ollama runs only under the compose **`local-llm` profile** (`ollama/ollama:0.35.
 
 ### Logical routes in `config/llm/models.yaml`
 
-The route file is part of the configuration file contracts (Stage 2 §1.6) and is mounted read-only into every LLM-using service:
+The route file is mounted read-only into every LLM-using service and into `llm-replay`. It maps five logical routes to gateway model names and carries the OpenRouter provider pins:
 
 ```yaml
-# config/llm/models.yaml – logical routes → gateway model names (all LLM users)
 routes:
-  chat-default: openai/<pinned-model>
-  chat-alt: openrouter/<vendor>/<model>
-  chat-local: ollama/<model>:<tag>
-  embed-default: openai/<embedding-model>
-  embed-local: ollama/<embedding-model>
+  chat-default: openai/gpt-6-luna
+  chat-alt: openrouter/anthropic/claude-haiku-5.5
+  embed-default: openai/text-embedding-3-large
+  chat-local: ollama/qwen3.8:27b
+  embed-local: ollama/qwen3-embedding:4b      # 2560 dimensions
+openrouterProviders:
+  anthropic/claude-haiku-5.5: anthropic
 ```
 
-The concrete models are deliberately **not committed yet** — choosing them (and pulling the Ollama models) is an open M0 TODO, so experiments can pin models per run; the chosen names are recorded in the experiment manifest and in every `Run` (`model` = route, `resolvedModel` = gateway-resolved name). Note the interaction with record/replay: the cassette key contains the gateway model name, so **re-pointing a route invalidates recorded cassettes**.
+The experiment manifest and every `Run` record the choice (`model` = route, `resolvedModel` = gateway-resolved name). The cassette key contains the gateway model name, so **re-pointing a route invalidates recorded cassettes**.
 
 ### `OpenAiLlmClient` behavior
 
@@ -270,6 +271,7 @@ All callers target the proxy, not the gateway ([services/llm-replay](../../servi
 * The cassette key is `sha256` of the RFC 8785-canonical request body **without** `user`, `stream` and `stream_options` — so the same prompt replayed for a different run id hits the cassette. Only `chat/completions` and `embeddings` are recordable; streaming requests are rejected with 400 `streaming_not_supported` in record/replay mode.
 * It forwards the caller's `Authorization` header unchanged, i.e. the **virtual key** — the proxy holds no keys of its own. `GET /v1/status` (service token required) reports mode, experiment, cassette entries and hit/miss counters; `/readyz` fails only in `record` mode when the records dir is not writable.
 
+<!-- openwiki: broken internal link [/openwiki/services/llm-replay.md] link "/openwiki/services/llm-replay.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 Details of the proxy itself are on [LLM Replay](/openwiki/services/llm-replay.md); this page cares about the gateway relationship: the proxy is on `internal` only, reaches the gateway over the internal network, and its cassettes are invalidated by route changes.
 
 ## Operations
@@ -277,7 +279,8 @@ Details of the proxy itself are on [LLM Replay](/openwiki/services/llm-replay.md
 ```sh
 make secrets                    # deploy/gen-secrets.sh → deploy/secrets/* (idempotent, never overwrites)
 # … then put real provider keys into deploy/secrets/gateway.env (OPENAI_API_KEY, OPENROUTER_API_KEY)
-make infra                      # memgraph, nats, llm-gateway (dev overlay, for spike scripts)
+make models                     # optional: local Ollama container and model pulls
+make infra                      # traverse, nats, llm-gateway (dev overlay, for spike scripts)
 cd deploy && docker compose up -d --build      # whole stack; gateway port 8081 stays on 127.0.0.1
 ```
 
@@ -298,9 +301,15 @@ cd deploy && docker compose up -d --build      # whole stack; gateway port 8081 
 
 ## Related pages
 
+<!-- openwiki: broken internal link [/openwiki/architecture/system-overview.md] link "/openwiki/architecture/system-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 * [System Overview](/openwiki/architecture/system-overview.md) — the four networks and the "one path through the gateway" rule.
+<!-- openwiki: broken internal link [/openwiki/operations/deployment.md] link "/openwiki/operations/deployment.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 * [Deployment](/openwiki/operations/deployment.md) — compose profiles, secrets and health-gated startup.
+<!-- openwiki: broken internal link [/openwiki/services/llm-replay.md] link "/openwiki/services/llm-replay.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 * [LLM Replay](/openwiki/services/llm-replay.md) — the record/replay proxy in front of the gateway.
+<!-- openwiki: broken internal link [/openwiki/services/extraction-agent.md] link "/openwiki/services/extraction-agent.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 * [Extraction Agent](/openwiki/services/extraction-agent.md) — where `llmPolicy` is created and stored.
+<!-- openwiki: broken internal link [/openwiki/architecture/agent-libraries.md] link "/openwiki/architecture/agent-libraries.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 * [Agent Libraries](/openwiki/architecture/agent-libraries.md) — `ModelSelector`, `OpenAiLlmClient` and `LlmAccess` in their library context.
+<!-- openwiki: broken internal link [/openwiki/concepts/plugins.md] link "/openwiki/concepts/plugins.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 * [Plugins](/openwiki/concepts/plugins.md) — the plugin obligations that include the gateway keys.

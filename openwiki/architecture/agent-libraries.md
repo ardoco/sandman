@@ -1,11 +1,11 @@
 ---
 type: architecture
-title: Agent Libraries (Python and Java)
-description: The two minimal shared agent libraries under libs/ — their module surfaces, the A2A skill-invocation glue with its validate–publish–complete ordering, and cross-language conformance via contracts/conformance/vectors.json.
-tags: [agent-libraries, a2a, conformance, python, java, adr-0010, nfr-3]
+title: Agent Libraries (Python, Java, TypeScript, Go, Rust)
+description: The minimal shared agent libraries under libs/ (Python, Java, plus TypeScript, Go and Rust kits) — module surfaces, the A2A skill-invocation glue with its validate–publish–complete ordering, Traverse knowledge-graph access, and cross-language conformance via contracts/conformance/vectors.json.
+tags: [agent-libraries, a2a, conformance, python, java, typescript, go, rust, traverse, adr-0010, adr-0017, nfr-3]
 verified:
-  - by: openwiki/0.5.2
-    at: 2026-10-07T15:57:21.237Z
+  - by: openwiki/0.7.3
+    at: 2026-11-15T13:04:40.428Z
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
@@ -15,10 +15,8 @@ sources:
     resource: repo://adr/0017-additional-agent-languages.md
   - id: openwiki-source-4691baca8f0d9f568fc1abd7
     resource: repo://contracts/conformance/vectors.json
-  - id: openwiki-source-ead099f6c498d3eac14561ac
-    resource: repo://docs/notes/spike-T0.4.md
-  - id: openwiki-source-02ecccec42fe668726f77b81
-    resource: repo://docs/stage-4-review.md
+  - id: openwiki-source-a3528e43bc6fa95dfe490bf4
+    resource: repo://libs/go/sandman-agent/guard.sh
   - id: openwiki-source-f8185ec3e3dc02d6f2bfbac1
     resource: repo://libs/java/agent-lib-a2a/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/agent/a2a/A2aClient.java
   - id: openwiki-source-00f42dc157aa9288b7154bd7
@@ -33,8 +31,6 @@ sources:
     resource: repo://libs/java/agent-lib-a2a/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/agent/a2a/SkillExecutor.java
   - id: openwiki-source-9d9692db80f04ec9558dccd8
     resource: repo://libs/java/agent-lib-a2a/src/main/resources/META-INF/microprofile-config.properties
-  - id: openwiki-source-afc7aafd12fd57df20de8805
-    resource: repo://libs/java/agent-lib-a2a/src/test/java/edu/kit/kastel/mcse/ardoco/sandman/agent/a2a/A2aServerTest.java
   - id: openwiki-source-01a46b2022c9d56d3c30d7fb
     resource: repo://libs/java/agent-lib/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/agent/ArtifactStore.java
   - id: openwiki-source-e0b48d05845667a424665d09
@@ -55,6 +51,8 @@ sources:
     resource: repo://libs/java/agent-lib/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/agent/KgClient.java
   - id: openwiki-source-ce0ff0898e8102815f6e4ced
     resource: repo://libs/java/agent-lib/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/agent/LlmAccess.java
+  - id: openwiki-source-57b3e092d0db81c02fa4fad1
+    resource: repo://libs/java/agent-lib/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/agent/LlmClient.java
   - id: openwiki-source-90f72d459ec944f85e3d5c9f
     resource: repo://libs/java/agent-lib/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/agent/MdcKeys.java
   - id: openwiki-source-bb4d19447b4fbc86ea266ec7
@@ -71,62 +69,48 @@ sources:
     resource: repo://libs/java/agent-lib/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/agent/testing/ConformanceRunner.java
   - id: openwiki-source-f4c9a7b3fcc3f037a1f5b018
     resource: repo://libs/java/agent-lib/src/test/java/edu/kit/kastel/mcse/ardoco/sandman/agent/ConformanceTest.java
-  - id: openwiki-source-6cd308b69b93eb075f1c98f9
-    resource: repo://libs/python/sandman-agent/src/sandman_agent/__init__.py
   - id: openwiki-source-ccd598c0f76d0b25a830982f
     resource: repo://libs/python/sandman-agent/src/sandman_agent/a2a.py
   - id: openwiki-source-d7af64eccfe06d528b996b02
     resource: repo://libs/python/sandman-agent/src/sandman_agent/artifacts.py
   - id: openwiki-source-48ad97c9b2a7d02f41fb6016
     resource: repo://libs/python/sandman-agent/src/sandman_agent/auth.py
+  - id: openwiki-source-1ce74bc6610f6b3b8320e4ab
+    resource: repo://libs/python/sandman-agent/src/sandman_agent/classify.py
   - id: openwiki-source-adefc360dd226a151870fc84
     resource: repo://libs/python/sandman-agent/src/sandman_agent/config.py
   - id: openwiki-source-1ca0f469ab8f0d56fac42c5f
     resource: repo://libs/python/sandman-agent/src/sandman_agent/contracts.py
   - id: openwiki-source-dde25c8ec7387486996a8bfd
     resource: repo://libs/python/sandman-agent/src/sandman_agent/events.py
+  - id: openwiki-source-13f29b23cc2de34434e9e47c
+    resource: repo://libs/python/sandman-agent/src/sandman_agent/graphview.py
   - id: openwiki-source-3b72897c819a6aa13cdc7e1c
     resource: repo://libs/python/sandman-agent/src/sandman_agent/ids.py
   - id: openwiki-source-a3bb26f7bfcc407951a6ac4a
     resource: repo://libs/python/sandman-agent/src/sandman_agent/kg.py
-  - id: openwiki-source-89f9a90deefed5485cd4ea0c
-    resource: repo://libs/python/sandman-agent/src/sandman_agent/llm.py
   - id: openwiki-source-3d370aea90be067ac6f04d7a
     resource: repo://libs/python/sandman-agent/src/sandman_agent/plugins.py
   - id: openwiki-source-aaa542c4c624865ea38bd208
     resource: repo://libs/python/sandman-agent/src/sandman_agent/status.py
   - id: openwiki-source-da8e37da9ead5bccfc0ba3cf
     resource: repo://libs/python/sandman-agent/src/sandman_agent/telemetry.py
-  - id: openwiki-source-f0e6490dbdb31dc19e22143f
-    resource: repo://libs/python/sandman-agent/src/sandman_agent/testing.py
-  - id: openwiki-source-d0b71d5aeed0532504c9943a
-    resource: repo://libs/python/sandman-agent/tests/test_a2a.py
-  - id: openwiki-source-54e2d87e97b860e430c593bf
-    resource: repo://libs/python/sandman-agent/tests/test_integration.py
-  - id: openwiki-source-7ba1d11ac80bd4536b8828ff
-    resource: repo://libs/python/sandman-agent/tests/test_units.py
-  - id: openwiki-source-012f2c78e3b1446dfc35803f
-    resource: repo://Makefile
-  - id: openwiki-source-2355f81d7cf522f8dbdaabd4
-    resource: repo://pom.xml
-  - id: openwiki-source-05ccef8d4cf1698187f20464
-    resource: repo://pyproject.toml
-  - id: openwiki-source-46056da07ca9053478646d14
-    resource: repo://services/extraction-agent/src/sandman_extraction/app.py
-  - id: openwiki-source-0235ce3c8137ab64a972ef47
-    resource: repo://services/orchestrator/src/sandman_orchestrator/app.py
+  - id: openwiki-source-c2cf8ed1e59e0bf08efd536d
+    resource: repo://libs/rust/sandman-agent/Cargo.toml
+  - id: openwiki-source-a6cfd713abe89e77797639a9
+    resource: repo://libs/typescript/sandman-agent/package.json
   - id: openwiki-source-51064013ce95515bb02832c1
     resource: repo://services/orchestrator/src/sandman_orchestrator/orchestrator.py
   - id: openwiki-source-1259bd2f676e716d8b7c5e08
     resource: repo://spikes/T0.4/java-a2a/RESULT.md
   - id: openwiki-source-de61346b2d3765794efeae2f
     resource: repo://tests/conformance/test_python_conformance.py
-generated: { by: "openwiki/0.5.2", at: "2026-10-07T15:57:21.237Z" }
+generated: { by: "claude-code", at: "2026-11-15T13:04:40.428Z" }
 ---
 
-# Agent Libraries (Python and Java)
+# Agent Libraries (Python, Java, TypeScript, Go, Rust)
 
-Every SANDMAN agent is **plain code** (a skill function plus configuration) on top of one small shared library per language. The libraries exist so that the common building blocks — settings, contract validation, deterministic ids, A2A glue, event publishing, knowledge-graph access, LLM access, provenance, artifact storage, status — are implemented once per language instead of per agent, and so that Python and Java agents behave **identically at the contract level**.
+Every SANDMAN agent is **plain code** (a skill function plus configuration) on top of one small shared library per language. The libraries exist so that the common building blocks — settings, contract validation, deterministic ids, A2A glue, event publishing, knowledge-graph access, LLM access, provenance, artifact storage, status — are implemented once per language instead of per agent, and so that agents behave **identically at the contract level** in every language. Python and Java are the full libraries used by all shipped agents. [TypeScript, Go and Rust kits](#typescript-go-and-rust-kits) implement the agent-facing contract for ADR-0017.
 
 ADR-0010 (*Minimal agent library per language*) chose **S1 + R1 + P1**:
 
@@ -141,7 +125,7 @@ The Python API is **async**; the Java API is **synchronous on virtual threads**.
 ADR-0010 defines the *no control flow* rule — the libraries impose no agent architecture:
 
 * **No agent loop, no planner, no tool dispatch.** The `tools`/`loop` modules were cut in both languages (D-7: no consumer existed). The only orchestration-shaped code is the A2A protocol glue that validates, publishes and completes one task.
-* **No LLM retries/fallbacks** — that is the gateway's job (`make`-level: `Bifrost`). The only translation the client does is gateway HTTP **402 → `BudgetExceededError`**.
+* **No LLM fallbacks** — routing and fallback are the gateway's job (Bifrost). The Python client leaves 429 retries to the OpenAI SDK. The Java `LlmClient` retries 429 and 5xx twice with backoff. Both clients translate gateway HTTP **402 → `BudgetExceededError`/`BudgetExceededException`**.
 * **No record/replay** — `llm-replay` in front of the gateway covers all callers, including LangChain4j inside reused ArDoCo/LiSSA code.
 * **No prompt templating, memory, vector stores, agent graphs, or DI** — the one DI container allowed is Quarkus CDI, and only inside `agent-lib-a2a`.
 * **No agent frameworks (NFR-3).** See [Guards](#guards-nfr-3).
@@ -152,7 +136,7 @@ ADR-0010 defines the *no control flow* rule — the libraries impose no agent ar
 |---|---|---|
 | Path | `libs/python/sandman-agent` | `libs/java/agent-lib` (plain Java 21, no CDI) + `libs/java/agent-lib-a2a` (Quarkus/CDI glue for a2a-java) |
 | Package / artifact | `sandman_agent` (uv workspace member, version 0.1.0) | `io.github.ardoco:sandman-agent-lib` and `sandman-agent-lib-a2a`, package `edu.kit.kastel.mcse.ardoco.sandman.agent[.a2a]` |
-| Consumers | `orchestrator`, `extraction-agent`, `query-service`, `plugin-stubs` (all Python services) | `tlr-agent`, `inconsistency-agent` (both Quarkus apps) |
+| Consumers | `orchestrator`, `extraction-agent`, `query-service`, `dashboard`, `document-converter`, `tools/cli`, `tests/plugin-stubs` | `tlr-agent`, `inconsistency-agent`, `code-extractor-ardoco` (Quarkus apps) |
 
 An agent is written as: read `Settings.from_env()`, build `Contracts`, implement one `Skill` per A2A skill, and let the library serve it (`serve()` in Python; CDI beans + `SkillExecutor` in Java). The Java `A2aServer` provides `@DefaultBean` producers for `Settings`, `Contracts` and `StatusTracker` so an agent only overrides what it needs.
 
@@ -167,7 +151,9 @@ All public names are re-exported from `sandman_agent/__init__.py`.
 | `contracts` | Validation against the JSON Schemas in `contracts/`, no network | `Contracts.validate(ref, instance)` → `ContractError` with **all** messages; `Contracts.is_valid` |
 | `a2a` | A2A glue implementing the SANDMAN skill-invocation convention on `a2a-sdk` (JSON-RPC binding, Starlette) | `serve()`, `Skill` (Protocol), `SkillContext`, `SkillResult`, `SkillError`, `A2aClient`, `TaskSnapshot`, `TaskNotFoundError` |
 | `events` | CloudEvents envelope on NATS JetStream | `Event`, `EventSink` (Protocol), `EventPublisher`, `EventConsumer`, `ensure_stream`, `PublishError`, `handle_message` |
-| `kg` | Neo4j async driver over Bolt to Memgraph + run provenance | `KgClient` (`read`/`write`/`write_tx`/`run_autocommit`/`init_schema`), `RunRecorder` (`start`/`complete`/`fail`/`cleanup_stale`), `MemoryLimitError` |
+| `kg` | Neo4j async driver over Bolt to Traverse + run provenance | `KgClient` (`read`/`write`/`write_tx`/`run_autocommit`/`init_schema`), `RunRecorder` (`start`/`complete`/`fail`/`cleanup_stale`), `MemoryLimitError` |
+| `graphview` | Read-only graph exploration and project-scoped Cypher box shared by the dashboard and the query-service; every statement runs in a read transaction with a timeout and node/row caps | `MAX_NODES`, `MAX_ROWS`, `TIMEOUT` |
+| `classify`, `classify_tree` | Artifact classification shared by server and clients: manifest rules first, then a heuristic (`CLASSIFIER_VERSION` 2, kinds incl. `build`), plus the folder tree, rule generator and managed classification block with atomic write | `guess`, `resolve`, `Verdict`, `build_tree`, `generate_rules`, `apply_block`, `write_atomic` |
 | `llm` | OpenAI-compatible chat/embeddings through `llm-replay` and the gateway | `ChatRequest`, `ChatResponse`, `LlmClient` (Protocol), `OpenAiLlmClient`, `ModelSelector`, `BudgetExceededError`, `PolicyError` |
 | `auth` | Service-token verification and trusted forwarders | `TokenVerifier`, `require_service`, `trusted_actor`, `actor_from_metadata` |
 | `artifacts` | Content-addressed blob store | `ArtifactStore.put/path_for/open` |
@@ -185,14 +171,16 @@ All public names are re-exported from `sandman_agent/__init__.py`.
 | `Settings` | Record of the same `SANDMAN_*` variables; `fromEnv()`, `require(componentNames…)`; `defaultContractsDir()` searches upwards from the working directory; `toString()` never prints secrets |
 | `Ids` | `stableId`, `sectionLocalKey`, `sentenceLocalKey`, `fingerprint`, `newRunId`, `newWorkflowId` — byte-wise UTF-8 sorting, **not** `String.compareTo` (UTF-16 order differs for astral characters) |
 | `Jcs` | RFC 8785 canonicalization via `java-json-canonicalization` (used for `Run.configHash`) |
-| `Contracts` | networknt validator over the same three schema files; `$id` URIs resolve to local files; `Locale.ROOT` forces English validation messages (they end up in `sandman.error`) |
+| `Contracts` | networknt validator over the schema files (`common`, `skills`, `events`, `knowledge`); `$id` URIs resolve to local files; `Locale.ROOT` forces English validation messages (they end up in `sandman.error`) |
 | `ServiceAuth` | Own token (`ownToken()`), caller verification (`callerFromHeader`, `requireService` — 401 unknown, 403 plugin callers), trusted forwarders `trustedActor` / `actorFromMetadata` |
-| `LlmAccess` | `forPolicy(settings, llmPolicy)` → base URL (the `llm-replay` proxy), cloud or `-local` virtual key, routes from `models.yaml`; **configures LangChain4j inside approach/detector adapters** — there is deliberately no Java `LlmClient`/`ModelSelector` (D-7) |
+| `LlmAccess` | `forPolicy(settings, llmPolicy)` → base URL (the `llm-replay` proxy), cloud or `-local` virtual key, routes from `models.yaml`; **configures LangChain4j inside approach/detector adapters**; there is no Java `ModelSelector` |
+| `LlmClient` | Non-streaming chat/embeddings client on the JDK `HttpClient` against the gateway or `llm-replay`; one per run, sums token usage, retries 429/5xx twice; `BudgetExceededException` (402), `LlmUnavailableException`, `LlmCallException` |
+| `Telemetry` | OpenTelemetry helpers (context injection/extraction for `traceparent`); bridged into skills by `TelemetryBridge` in `agent-lib-a2a` |
 | `Event` | CloudEvents 1.0 envelope record + `Event.build()` (validates) / `toJson()` / `fromJson()` |
 | `EventPublisher` | JetStream publish with `Nats-Msg-Id` = event id, ack awaited, 3 retries with backoff, then `PublishException` |
 | `EventConsumer` | Durable pull consumer: ack on success, `nakWithDelay` on handler exceptions |
 | `Streams` | The `SANDMAN` stream config + idempotent `ensure(jsm)` |
-| `KgClient` | `read`/`write`/`writeTx`/`runAutoCommit`/`initSchema`; `MemoryLimitException` |
+| `KgClient` | `read`/`write`/`writeTx`/`runAutoCommit`/`initSchema` over Bolt to Traverse; `MemoryLimitException` |
 | `RunRecorder` | `RunInfo` record + `start`/`complete`/`fail`/`cleanupStale` (identical Cypher to Python) |
 | `ArtifactStore` | `put` returns `Stored(sha256, uri)`; atomic move; `pathFor`/`open` |
 | `HttpPluginClient` | Detector plugins: `POST /v1/detect` (`contracts/openapi/plugin-http.yaml`) with the plugin's inbound token; `PluginException.retryable()` |
@@ -319,11 +307,12 @@ The `Event` record is the CloudEvents 1.0 envelope with `source = "sandman/<serv
 
 ## Knowledge graph and provenance
 
-`KgClient` mirrors Memgraph's rules found in spike T0.4:
+Since the Memgraph replacement, the knowledge graph is **Truespar Traverse**, reached over Bolt with the official Neo4j drivers. `KgClient` keeps the rules first found in spike T0.4:
 
-* `read` runs in a **read transaction** — Memgraph rejects writes there, which is the primary write guard; `write`/`writeTx` run in write transactions where the driver retries transient errors (e.g. concurrent-write conflicts).
-* `run_autocommit` / `runAutoCommit` is required for schema statements and `SHOW STORAGE INFO` — Memgraph rejects constraint manipulation in multi-command transactions.
-* **Memory-limit errors are not retried.** Memgraph reports "Memory limit exceeded" as a `TransientError`, which drivers would otherwise retry for ~30 s; both libraries re-raise it as `MemoryLimitError`/`MemoryLimitException` to stop the retry loop.
+* `read` runs in a **read transaction** — Traverse rejects writes there, which is the primary write guard; `write`/`writeTx` run in write transactions where the driver retries transient errors (e.g. concurrent-write conflicts).
+* `run_autocommit` / `runAutoCommit` is used for schema statements; the Java `initSchema` ignores an "already exists" error.
+* **Memory-limit errors are not retried.** Traverse aborts a query at its `--query-memory-limit` and reports `Neo.TransientError.General.MemoryPoolOutOfMemoryError`, which drivers would otherwise retry; the libraries re-raise it as `MemoryLimitError`/`MemoryLimitException` to stop the retry loop.
+* Rule: a read whose rows enter an LLM prompt or set the order of LLM calls must end in `ORDER BY` on a stable key, because Traverse returns unordered rows in no guaranteed order and that breaks replay determinism.
 * `init_schema` runs `contracts/kg/init.cypher` statement by statement (comments stripped, split on `;`), idempotently, at service startup.
 
 `RunRecorder` writes run provenance per `contracts/kg/schema.yaml`: `start` creates a `Run` node (status `running`, `startedAt`, `inputKey`, `configHash`, `workflowId`, `a2aTaskId`, `triggeredBy`, `replayMode`, …) plus `USED` edges to the consumed `ArtifactVersion` nodes and returns a fresh `run_…` id; `complete` records token usage and status `completed`/`partial`; `fail` records the error; **`cleanup_stale(input_key)` deletes facts produced or detected by non-completed runs with the same input key and marks those runs `failed`** — the idempotency mechanism that lets owners safely re-run a partially written skill. Both implementations use the same Cypher.
@@ -341,14 +330,14 @@ These exact algorithms — with Unicode and whitespace edge cases — are what `
 
 ## Contract validation
 
-`Contracts(contracts_dir)` loads `common.schema.json`, `skills.schema.json` and `events.schema.json` once into a registry keyed by `$id`; a ref is either a file name with fragment (`skills.schema.json#/$defs/RecoverTraceLinksInput`) or a full `$id` URI. **No network access** — `$id` URIs such as `https://sandman.invalid/contracts/…` resolve to the local files. `validate` raises `ContractError`/`ContractException` carrying *every* validation message (they surface as `sandman.error.message`), and the Java side pins `Locale.ROOT` so messages are English regardless of the JVM locale.
+`Contracts(contracts_dir)` loads `common.schema.json`, `skills.schema.json`, `events.schema.json`, `knowledge.schema.json` and the `config/*.schema.json` files once into a registry keyed by `$id`; a ref is either a file name with fragment (`skills.schema.json#/$defs/RecoverTraceLinksInput`) or a full `$id` URI. **No network access** — `$id` URIs such as `https://sandman.invalid/contracts/…` resolve to the local files. `validate` raises `ContractError`/`ContractException` carrying *every* validation message (they surface as `sandman.error.message`), and the Java side pins `Locale.ROOT` so messages are English regardless of the JVM locale.
 
 ## LLM access
 
 All LLM traffic goes through the `llm-replay` proxy in front of the Bifrost gateway (`SANDMAN_LLM_BASE_URL`, e.g. `http://llm-replay:8000/openai`) using **logical routes** mapped to gateway model names in `config/llm/models.yaml` (`chat-default`, `chat-local`, `embed-default`, `embed-local`, …). A project's `llmPolicy` is enforced at the library level:
 
 * Python: `ModelSelector(models_file, base_url, key, local_key)` reads the routes; `client(policy)` returns an `OpenAiLlmClient` with the cloud key or, for `local-only`, the local key and `local_only=True`, which rejects any route not ending in `-local` (`PolicyError`). `chat`/`embed` map `response_schema` to OpenAI `response_format` json_schema (`strict: true`), default `temperature=0.0`, set `user=run_id` for attribution, and forward `telemetry.trace_headers()` (W3C `traceparent`). Gateway **HTTP 402 → `BudgetExceededError`** (budget exhausted; the skill layer turns it into `BUDGET_EXCEEDED` and the orchestrator blocks the workflow); 429 stays with the SDK's own retries.
-* Java: `LlmAccess.forPolicy(settings, llmPolicy)` returns base URL, the cloud or `-local` key, the routes and a `localOnly` flag; `model(route)` applies the same `-local` restriction (`PolicyException`) and `chatModel()`/`embedModel()` pick the default routes. `LlmAccess` is the data an adapter hands to LangChain4j — Java has **no** `LlmClient` by design (D-7), because Java LLM use happens inside reused ArDoCo/LiSSA code. `toString()` never prints the key.
+* Java: `LlmAccess.forPolicy(settings, llmPolicy)` returns base URL, the cloud or `-local` key, the routes and a `localOnly` flag; `model(route)` applies the same `-local` restriction (`PolicyException`) and `chatModel()`/`embedModel()` pick the default routes. `LlmAccess` is the data an adapter hands to LangChain4j. Agents that call the gateway without LangChain4j use the Java `LlmClient`, which was added after ADR-0010 D-7 (that amendment said Java has no LLM client). `toString()` never prints the key.
 
 ## Plugin clients (one transport per owner, D-7)
 
@@ -371,21 +360,36 @@ The A2A/HTTP variants of the *other* direction were cut until needed (D-7): toda
 
 * **Python**: `make guard` fails the build if any `*.py` under `libs/` or `services/` imports `langchain`, `langgraph`, `deepagents`, `llama_index`, `crewai` or `autogen` (`FRAMEWORKS` regex in the `Makefile`; `make lint` runs it first). The CI `python` job runs `make lint` and then `uv run pytest`.
 * **Java**: the Maven aggregator configures `maven-enforcer-plugin` with `bannedDependencies` for `dev.langchain4j`, `org.springframework.ai` and `org.bsc.langgraph4j`. LangChain4j remains acceptable **inside reused LiSSA/ArDoCo code** (ADR-0010 Q-2) and is pinned explicitly in those adapter modules.
-* Further languages (ADR-0017) will add per-language guards (LangChain.js/LangGraph.js/LlamaIndex/Mastra for TS, LangChainGo/Eino for Go, langchain-rust/rig for Rust).
+* The TypeScript (`npm run guard`), Go (`libs/go/sandman-agent/guard.sh`) and Rust (`libs/rust/guard.sh`) kits have their own guard scripts, and CI runs them.
 
 ## Cross-language parity
 
-`contracts/conformance/vectors.json` (contract version 0.3.0) is the single parity oracle. It contains seven groups; the libraries own five of them:
+`contracts/conformance/vectors.json` (contract version 0.9.0) is the single parity oracle. Besides `description`, it has groups `stableId`, `sectionKey`, `sentenceKey`, `conceptName`, `fingerprint`, `cassetteKey`, `skillInvocation`, `eventEnvelope`, `inputKey`, `actionKey`, `ingestionId`, `traceLinkId` and `evidenceHash`. Groups a library does not know yet are validated by `scripts/validate_contracts.py`. The libraries own the core groups:
 
 | Vector group | Checked by | Where |
 |---|---|---|
-| `stableId`, `sectionKey`, `sentenceKey`, `fingerprint` (+ `expectedInconsistencyId`), `eventEnvelope` | Python `run_conformance` via `tests/conformance/test_python_conformance.py`; Java `ConformanceRunner` via `libs/java/agent-lib/src/test/…/ConformanceTest.java` | pure functions + schema validation, no containers |
+| `stableId`, `sectionKey`, `sentenceKey`, `fingerprint` (+ `expectedInconsistencyId`), `eventEnvelope` | Python `run_conformance` via `tests/conformance/test_python_conformance.py`; Java `ConformanceRunner` via `libs/java/agent-lib/src/test/…/ConformanceTest.java`; the TypeScript and Rust kits in `test/conformance.test.ts` and `tests/conformance.rs` | pure functions + schema validation, no containers |
 | `skillInvocation` (4 cases) | Python `libs/python/sandman-agent/tests/test_a2a.py::test_skill_invocation_vectors` (in-process `serve()` skill); Java `A2aServerTest.skillInvocationVectors` (`@QuarkusTest` test agent) | needs a served skill |
 | `cassetteKey` | **not** the libraries — implemented only by the `llm-replay` server (`services/llm-replay`), which asserts them in its own tests | removed from the libraries by ADR-0010 D-3 |
 
-Both runners return a list of failure descriptions and the tests assert it is empty, so a drift in either language breaks that language's CI job (`python` / `java`, both path-filtered on `contracts/**`).
+Both runners return a list of failure descriptions and the tests assert it is empty, so a drift in either language breaks that language's CI job (`python` / `java`, path-filtered on `contracts/**`).
 
-ADR-0017 (*Additional agent languages*) extends the same mechanism: TypeScript, Go and Rust get **minimal agent kits** (`libs/typescript|go|rust/sandman-agent`), built **on demand** when the first agent in that language is planned (tier 1: TS and Go; tier 2: Rust, after the A2A SDK and a Memgraph Bolt-driver check mature). A new language is admitted for an agent only once its kit passes the conformance vectors, a cross-language interop test against the Python orchestrator and a Java agent, and a Memgraph integration test (read transaction rejects writes, `init_schema`, memory-limit not retried). The kits deliberately exclude the cut modules (tool loop, record/replay).
+ADR-0017 (*Additional agent languages*) extends the same mechanism. A new language is admitted for an agent only once its kit passes the conformance vectors, a cross-language interop test against the Python orchestrator and a Java agent, and a Traverse integration test (read transaction rejects writes, `init_schema`, memory-limit not retried). The ADR text still says Memgraph for that last test. The kits deliberately exclude the cut modules (tool loop, record/replay).
+
+## TypeScript, Go and Rust kits
+
+The kits now exist next to the full libraries. Each is a minimal implementation of the agent-facing contract with the same module split.
+
+| Kit | Path | Build and CI job |
+|---|---|---|
+| TypeScript | `libs/typescript/sandman-agent` (`a2a`, `auth`, `config`, `contracts`, `events`, `ids`, `kg`, `llm`, `status`, `telemetry`) | npm workspaces; CI `typescript`: `npm run typecheck`, `npm test`, `npm run guard` (Node 22) |
+| Go | `libs/go/sandman-agent` (packages `a2a`, `auth`, `config`, `contracts`, `events`, `ids`, `kg`, `llm`, `status`, `telemetry`) | Go module; CI `go`: `go vet`, `go test`, `gofmt`, `guard.sh` |
+| Rust | `libs/rust/sandman-agent` (`a2a`, `auth`, `config`, `contracts`, `events`, `ids`, `kg`, `llm`, `status`, `telemetry`) | Cargo workspace; CI `rust`: `cargo fmt`, `clippy -D warnings`, `cargo test`, `guard.sh` |
+
+* The kits mirror the Python behavior, for example the TypeScript `kg` module raises `MemoryLimitError` for the Traverse memory-limit code instead of retrying.
+* Each kit has unit, A2A and conformance tests (TypeScript and Rust show the files `a2a`, `conformance` and `units`).
+* Rust depends on the pre-1.0 `a2a-lf` crate; ADR-0017 records the accepted risk (exact version pin, one isolating module).
+* Mutation testing was added to the Rust and Java libraries (see the testing page).
 
 ### Interop facts both implementations must respect (spike T0.4)
 
@@ -398,12 +402,12 @@ ADR-0017 (*Additional agent languages*) extends the same mechanism: TypeScript, 
 
 ## Tests that pin the behavior
 
-**Python** (`uv run pytest`, root `pyproject.toml` includes `libs/python` and `tests/conformance` in `testpaths`):
+**Python** (`uv run pytest`, root `pyproject.toml` includes `libs/python` and `tests/conformance` in `testpaths`). Further files cover `classify`, `classify_tree`, `graphview` and `telemetry`:
 
 * `libs/python/sandman-agent/tests/test_units.py` — `*_FILE` secrets and the one-message `require` failure; `ModelSelector` local-only enforcement; token verification, plugin rejection, `X-Sandman-Actor` forwarder rules; publisher retry-then-`PublishError` (and rejection of a completion event without `causationid`); consumer ack/nak with backoff; content-addressed artifact store incl. traversal rejection; gateway 402 → `BudgetExceededError`.
 * `tests/test_a2a.py` — full A2A round trip over `httpx.ASGITransport`: exactly one event, `causationid = messageId`, `correlationid = workflowId`, event **before** `COMPLETED`; actor ignored from non-orchestrators; invalid output fails **without** an event; `SkillError` reporting; unknown and plugin tokens rejected (401); card public; the four `skillInvocation` vectors; `/v1/status` idle → working → idle.
 * `tests/test_plugins.py` — plugin mode with the inbound token, validated output, non-retryable invalid plugin output.
-* `tests/test_integration.py` — real Memgraph and NATS Testcontainers (skipped without Docker): read transaction rejects writes, `cleanup_stale` keeps facts of completed runs, publish → consume round trip.
+* `tests/test_integration.py` — real Traverse and NATS Testcontainers (skipped without Docker): read transaction rejects writes, `cleanup_stale` keeps facts of completed runs, publish → consume round trip.
 * `tests/conformance/test_python_conformance.py` — `run_conformance` over the shared vectors.
 
 **Java** (`mvn -B verify`, runs Spotless + enforcer + tests):
@@ -411,10 +415,16 @@ ADR-0017 (*Additional agent languages*) extends the same mechanism: TypeScript, 
 * `LibraryTest` — settings/`require`, `Ids` UTF-8 byte ordering (emoji vs. fullwidth A), `Jcs`, `Contracts` message aggregation and `$id` refs, `LlmAccess` local-only policy, `ServiceAuth` forwarders, artifact store traversal, status tracker.
 * `EventsTest` — flaky-JetStream proxy: retry/backoff, `Nats-Msg-Id` reuse, envelope omits nulls, consumer ack/nak.
 * `HttpPluginClientTest` — local `HttpServer`: inbound token presented, 503 retryable, invalid output not retryable, input rejected before calling.
-* `IntegrationTest` — Memgraph + NATS Testcontainers: read/write split, `cleanupStale`, idempotent `initSchema`, memory-limit error **not retried** (< 5 s), publish/consume with deduplication.
+* `IntegrationTest` — Traverse + NATS Testcontainers: read/write split, `cleanupStale`, idempotent `initSchema`, memory-limit error **not retried** (< 5 s), publish/consume with deduplication.
 * `ConformanceTest` — `ConformanceRunner` over the same vectors file.
 * `A2aServerTest` / `TestAgent` / `UnitTest` (`@QuarkusTest` in `agent-lib-a2a`) — the served-skill vectors, round trip with the task state observed at publish time (`TASK_STATE_WORKING`), failure modes, token rejection, cancel flag, `/v1/status`, plus unit tests for the two auth modes and integral-double normalization.
 
-The e2e walking skeleton (`make e2e`) exercises the real stack including the plugin stubs built on `serve()`.
+Each kit runs its own conformance test in its CI job. The e2e walking skeleton (`make e2e`) exercises the real stack including the plugin stubs built on `serve()`.
 
+<!-- openwiki: broken internal link [/openwiki/architecture/contracts.md] link "/openwiki/architecture/contracts.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/concepts/a2a-skills.md] link "/openwiki/concepts/a2a-skills.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/concepts/event-bus.md] link "/openwiki/concepts/event-bus.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/concepts/auth-and-roles.md] link "/openwiki/concepts/auth-and-roles.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/operations/configuration.md] link "/openwiki/operations/configuration.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/testing/testing-and-ci.md] link "/openwiki/testing/testing-and-ci.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 See [Contract-First Interfaces](/openwiki/architecture/contracts.md) for the schema/card files themselves, [A2A Skills](/openwiki/concepts/a2a-skills.md) for the convention from a skill author's perspective, [Event Bus](/openwiki/concepts/event-bus.md) for the event types and orchestrator rules, [Auth and Roles](/openwiki/concepts/auth-and-roles.md) for the token/actor model, [Configuration](/openwiki/operations/configuration.md) for the `SANDMAN_*` variables and mounted config files, and [Testing and CI](/openwiki/testing/testing-and-ci.md) for the CI jobs that run the conformance suites.

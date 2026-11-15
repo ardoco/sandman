@@ -1,313 +1,225 @@
 ---
 type: service
 title: Orchestrator
-description: The rule-based workflow engine of SANDMAN — SQLite state (inbox, workflows, steps, messages, dead_events), the event-to-step rule table with debounce and actionKey dedup, the executor loop with per-project pipeline lock, retries and completion-event step closing, and the workflows/dead-events REST API.
+description: The rule-based workflow engine of SANDMAN. It covers SQLite state, the event-to-step rules with debounce and actionKey dedup, the executor loop with per-project lock and retries, the approval-gated LLM planner, and the workflows, requests and dead-events REST API.
 tags: [orchestrator, workflows, rules, sqlite, executor, a2a, events, retries, rest-api]
-verified:
-  - by: openwiki/0.5.2
-    at: 2026-10-07T15:57:21.237Z
 sources:
-  - id: openwiki-source-6cc7d4f4705e3f04e8b38c3d
-    resource: repo://adr/0006-rule-based-orchestration.md
   - id: openwiki-source-5db0a1d79c8c05052182b2dd
     resource: repo://config/orchestrator/rules.yaml
-  - id: openwiki-source-c61ed427ce363c1c87f8edf5
-    resource: repo://contracts/openapi/orchestrator.yaml
-  - id: openwiki-source-39b446fb18e7ddf4812ef534
-    resource: repo://deploy/docker-compose.yml
-  - id: openwiki-source-dde25c8ec7387486996a8bfd
-    resource: repo://libs/python/sandman-agent/src/sandman_agent/events.py
   - id: openwiki-source-0235ce3c8137ab64a972ef47
     resource: repo://services/orchestrator/src/sandman_orchestrator/app.py
+  - id: openwiki-source-1eb3fbc3ea558798a36624ea
+    resource: repo://services/orchestrator/src/sandman_orchestrator/metrics.py
   - id: openwiki-source-9d722d8d3427215562864d64
     resource: repo://services/orchestrator/src/sandman_orchestrator/migrations/001_init.sql
+  - id: openwiki-source-0762df6792097a712ded0948
+    resource: repo://services/orchestrator/src/sandman_orchestrator/migrations/005_plans.sql
   - id: openwiki-source-51064013ce95515bb02832c1
     resource: repo://services/orchestrator/src/sandman_orchestrator/orchestrator.py
+  - id: openwiki-source-2f6145cae4a99295af9c441d
+    resource: repo://services/orchestrator/src/sandman_orchestrator/planner.py
   - id: openwiki-source-bd2e113e89d5e36b5427f5b2
     resource: repo://services/orchestrator/src/sandman_orchestrator/rules.py
-  - id: openwiki-source-9d3aefcd2fc65f5a7e49a9d0
-    resource: repo://services/orchestrator/tests/fakes.py
   - id: openwiki-source-7a994906a44d530280d744c5
     resource: repo://services/orchestrator/tests/test_executor.py
-  - id: openwiki-source-7568e61f328f850ec6c6e09b
-    resource: repo://services/orchestrator/tests/test_nats.py
-  - id: openwiki-source-c9604506596c401e2fe6b803
-    resource: repo://services/orchestrator/tests/test_rest.py
-  - id: openwiki-source-6839f4b36ea347c01db70560
-    resource: repo://services/orchestrator/tests/test_rules.py
-  - id: openwiki-source-73e3d9bf65ee9492cb7af7da
-    resource: repo://services/query-service/src/sandman_query/service.py
-  - id: openwiki-source-978bfb5a18e1159117bc728b
-    resource: repo://tests/e2e/test_walking_skeleton.py
-generated: { by: "openwiki/0.5.2", at: "2026-10-07T15:57:21.237Z" }
+generated: { by: "claude-code", at: "2026-11-15T13:04:40.428Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-15T13:04:40.428Z
 ---
 
 # Orchestrator
 
-The **orchestrator** (`sandman-orchestrator` 0.1.0, Python 3.13 / FastAPI, port 8000, `python -m sandman_orchestrator`) is SANDMAN's rule-based workflow engine: it consumes domain events from NATS JetStream, decides which agent skill runs next from a fixed rule table, submits A2A tasks to the three agents, tracks every workflow and step in SQLite, and exposes the status/manual-trigger/dead-events REST API. [ADR-0006](repo://adr/0006-rule-based-orchestration.md) chose the **hybrid** option: deterministic rules for all event-driven reactions (reproducible, cheap, unit-testable), with an optional LLM planner for ad-hoc natural-language requests as a **planned M6 feature** behind a feature flag with an approval gate — the rule path is all there is today, and the planner is not present in the code.
-
-The service is deliberately **a single instance** (ADR-0006: no leader election planned; fine on one server) with **one SQLite file** as its only durable state and **read-only** knowledge-graph access. It writes nothing to the KG; planning resolves version ids to artifacts/kinds through two read queries.
-
-| Responsibility | Where |
-| --- | --- |
-| Rule table (event → steps), manual triggers, debounce/coalescing math | `rules.py` |
-| SQLite schema and migrations, inbox/step transactions, executor loop, retries | `orchestrator.py` |
-| REST API, security, NATS consumer, wiring/lifespan | `app.py` |
-| Configuration consumed by the engine | `config/orchestrator/rules.yaml` |
-| Contract of the HTTP surface | `contracts/openapi/orchestrator.yaml` |
+<!-- openwiki: broken internal link [/openwiki/workflows/analysis-pipeline.md] link "/openwiki/workflows/analysis-pipeline.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+`services/orchestrator` is the rule-based workflow engine (ADR-0006). It reads events from NATS, turns them into steps with fixed Python rules, and runs each step as an A2A task on an agent. It keeps all state in SQLite. It reads the knowledge graph (Traverse) only to look up artifact versions, projects and the project LLM policy. It never writes to the graph. See [Analysis pipeline](/openwiki/workflows/analysis-pipeline.md) for the end-to-end flow.
 
 ## Entry points and wiring
 
-`build(env)` in [app.py](repo://services/orchestrator/src/sandman_orchestrator/app.py#L173-L213) reads `Settings.from_env()`, requires `kg_uri`, `nats_url`, `service_token`, `config_dir` (one startup error naming everything missing), and adds two service-specific variables:
+`app.build()` reads the `SANDMAN_*` settings plus `SANDMAN_STATE_DB` (default `/data/orchestrator.db`) and `SANDMAN_AGENTS` (`name=url,...`). It loads `config/orchestrator/rules.yaml` through the contracts library. The FastAPI lifespan then:
 
-- `SANDMAN_STATE_DB` — SQLite path (default `/data/orchestrator.db`; compose mounts the `orchestrator-data` volume).
-- `SANDMAN_AGENTS` — comma list `name=url`, e.g. compose's `extraction-agent=http://extraction-agent:8000,tlr-agent=http://tlr-agent:8080,inconsistency-agent=http://inconsistency-agent:8080`; this map is the only place agent addresses come from.
+1. connects to NATS and ensures the stream;
+2. calls `Orchestrator.recover()`;
+3. starts two tasks: the executor loop (`run`) and the durable event consumer (`consume`).
 
-The lifespan connects NATS, idempotently ensures the `SANDMAN` stream, runs `recover()`, then starts two asyncio tasks that share one event loop and one SQLite connection: the **executor** (`orch.run()`) and the **consumer** (`consume(js, orch.consume)`). `/readyz` reports `sqlite` plus `executor` and `nats` task liveness (503 if any is down); `/v1/status` publishes the shared `ServiceStatus` shape with the orchestrator-specific `details` `runningWorkflows` and `pendingSteps`, `activeTasks` = running steps, `lastActivityAt` = newest workflow `updated_at`.
+<!-- openwiki: broken internal link [/openwiki/services/dashboard.md] link "/openwiki/services/dashboard.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/operations/deployment.md] link "/openwiki/operations/deployment.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+`/readyz` reports `sqlite`, `executor` and `nats`. It answers 503 if one is down. `/v1/status` returns running steps, running workflows and pending steps for the [dashboard](/openwiki/services/dashboard.md). Compose gives the service the agent URLs, a service token, an LLM key file, read-only `config` and `experiments` mounts, and the state volume. See [Deployment](/openwiki/operations/deployment.md).
+
+If `llm_models_file`, `llm_base_url` and `llm_key` are set, `build()` creates a `ModelSelector`. The planner uses it to pick a client for the project policy. Without them the planner has no model.
 
 ## Persistence model
 
-State is a single `sqlite3` connection opened with `autocommit=False` ([orchestrator.py](repo://services/orchestrator/src/sandman_orchestrator/orchestrator.py#L62-L64)); every mutation runs inside a `with self.db:` block, which commits on success and rolls back on exception. Migrations are numbered `*.sql` files in `migrations/`, applied in filename order with the script **and** `PRAGMA user_version = n` executed and committed together — `PRAGMA user_version` is the schema version, so re-opening a database applies nothing twice (pinned by `test_migrations_apply_once`).
+SQLite (`sqlite3`, migrations in `migrations/`) holds:
 
-```mermaid
-erDiagram
-    workflows ||--o{ steps : "has"
-    steps ||--o{ messages : "one row per A2A attempt"
-    workflows {
-        string id PK
-        string project_id
-        string trigger_json
-        string status
-        string created_at
-        string updated_at
-    }
-    steps {
-        string id PK
-        string workflow_id FK
-        string agent
-        string skill
-        string input_json
-        string action_key
-        int mergeable
-        string status
-        int attempts
-        string a2a_task_id
-        string result_json
-        string error_json
-        float next_attempt_at
-        float attempt_at
-        float next_poll_at
-    }
-    messages {
-        string message_id PK
-        string step_id FK
-    }
-    inbox {
-        string event_id PK
-        string type
-        string project_id
-        string payload
-        string received_at
-        string processed_at
-    }
-    dead_events {
-        string event_id PK
-        string type
-        string payload
-        string error
-        string received_at
-    }
-```
+| Table | Content |
+|---|---|
+| `workflows` | id, project, trigger JSON, derived status, timestamps |
+| `steps` | agent, skill, input, `action_key`, `mergeable`, status, attempts, A2A task id, result and error JSON, timing |
+| `messages` | `message_id` to `step_id`, one row per submitted attempt |
+| `inbox` | processed events by id (exactly-once intake) |
+| `dead_events` | events that could not be processed |
+| `plans` | one row per LLM plan (migration 005) |
 
-The persistence model: `workflows` (trigger + derived status), `steps` (one planned A2A task with its attempts, result and scheduling times), `messages` (the `messageId` of every A2A attempt, for completion-event matching), `inbox` (exactly-once event intake keyed by event id) and `dead_events` (events parked for operator replay). Schema: [001_init.sql](repo://services/orchestrator/src/sandman_orchestrator/migrations/001_init.sql).
-
-Three scheduling columns on `steps` carry the executor's clock: `next_attempt_at` (earliest start of a `PENDING` step — debounce window or retry backoff, epoch seconds), `attempt_at` (start of the current attempt, the base for the skill timeout) and `next_poll_at` (next `GetTask` poll of a `RUNNING` step).
+The migrations add columns to `steps` over time: `traceparent` (002, so a step continues the trace of its trigger), `merged_into` (003), and `activity_text` and `activity_at` (004, live progress text of a running step).
 
 ## Event intake: exactly once, with a dead-event outlet
 
-The consumer loop ([app.py `consume`](repo://services/orchestrator/src/sandman_orchestrator/app.py#L159-L170)) is the library's durable pull consumer (durable name `orchestrator`, subject `sandman.>`, explicit ack, `max_deliver` 5, backoff 5/30/120/300 s); each delivery passes its `num_delivered` into the handler. `consume` then:
+The consumer has the durable name `orchestrator` and subscribes to `sandman.>`. `EventConsumer.config()` sets `max_deliver` 5 with backoff 5, 30, 120 and 300 s. `Orchestrator.consume()` validates each event against `events.schema.json`, then calls `handle()`.
 
-1. validates the envelope against `events.schema.json` — a **contract-invalid event goes to `dead_events` immediately and is acked** (retrying cannot fix a bad payload);
-2. calls `handle`; if that raises and the delivery count is still below `MAX_DELIVER` (5, matching the consumer's `max_deliver`), the exception is **re-raised** so JetStream naks and redelivers; on the **last delivery** the event is stored in `dead_events` with `"<ExceptionType>: <message>"` and acked ([orchestrator.py `consume`](repo://services/orchestrator/src/sandman_orchestrator/orchestrator.py#L82-L95)).
-
-`handle` ([orchestrator.py](repo://services/orchestrator/src/sandman_orchestrator/orchestrator.py#L97-L120)) is the exactly-once core: if an `inbox` row for the event id already has `processed_at` set, it returns immediately. Otherwise `plan()` computes the follow-up `StepSpec`s, and then **one transaction** writes the inbox row (insert-or-update with `processed_at = now`), closes the step the event completes (if any), and inserts the new steps. A crash therefore either commits both — the `processed_at` check then deduplicates the JetStream redelivery — or neither, in which case the redelivery starts from scratch; `process_inbox` additionally covers rows whose `processed_at` is still NULL (the replay path). `test_recovery_processes_unprocessed_inbox_exactly_once` and `test_duplicate_event_processed_once` pin both sides.
-
-## Control flow: from event to next steps
-
-```mermaid
-sequenceDiagram
-    participant BUS as JetStream stream SANDMAN
-    participant CON as consume handler
-    participant HND as handle and complete
-    participant PLN as rules plan
-    participant DB as SQLite
-    participant EXE as executor tick
-    participant AG as A2A agent
-
-    BUS->>CON: deliver event with delivery count
-    CON->>CON: validate against events.schema.json
-    CON->>HND: handle(event)
-    HND->>PLN: plan(event, graph, rules)
-    PLN-->>HND: list of StepSpec
-    HND->>DB: one transaction: inbox row, close matching step, insert steps
-    HND->>EXE: wake the executor
-    EXE->>DB: tick picks the due PENDING step
-    EXE->>DB: store messageId and set RUNNING before sending
-    EXE->>AG: SendMessage with returnImmediately and sandman.skill
-    AG-->>EXE: Task SUBMITTED
-    EXE->>AG: GetTask poll on schedule, failures only
-    AG->>BUS: publish completion event with causationid = messageId
-    BUS->>CON: deliver the completion event
-    CON->>HND: handle(event)
-    HND->>DB: step SUCCEEDED with event payload as result
-    HND->>PLN: plan follow-up steps into the same workflow
-```
-
-The consume → plan → insert-steps → tick → submit → completion-event → next-steps loop: a completed step's own completion event re-enters the same `handle` path, where `_complete` marks the step done and the planned follow-ups are appended to the same workflow.
+- `handle()` skips an event whose inbox row has `processed_at`. Otherwise it plans the follow-up steps and, in one SQLite transaction, writes the inbox row, completes the matching step and inserts new steps.
+- A contract-invalid event goes to `dead_events` at once. Any other failure is redelivered until the last delivery (5), then it goes to `dead_events` and the message is acknowledged.
+- An `inconsistency.status.changed` event writes an audit log line and creates no step.
 
 ## The rule table
 
-The rules are **fixed in code** ([rules.py](repo://services/orchestrator/src/sandman_orchestrator/rules.py#L135-L155)); `rules.yaml` only tunes timings, limits and the TLR kind pairs. Each step targets one skill, and the skill→agent routing is the constant `SKILL_AGENT` map:
+`SKILL_AGENT` maps each skill to its agent:
 
 | Skill | Agent |
-| --- | --- |
-| `extract-artifact-versions` | `extraction-agent` |
-| `recover-trace-links` | `tlr-agent` |
+|---|---|
+| `extract-artifact-versions`, `prune-artifact-data`, `derive-architecture-model` | `extraction-agent` |
+| `recover-trace-links`, `prune-trace-links` | `tlr-agent` |
 | `detect-inconsistencies` | `inconsistency-agent` |
 
-`plan(event)` — the rule table:
+`rules.plan(event)` returns the follow-up steps of one event:
 
-| Event | Planned steps |
-| --- | --- |
-| `sandman.ingestion.completed` | `extract-artifact-versions` on `createdVersionIds ∪ reactivatedVersionIds` (reactivated versions are handled like created ones); plus, if `deletedArtifactIds` is non-empty (deletion-only or mixed ingestion), a mergeable `detect-inconsistencies` scoped to the deleted artifacts so their findings resolve |
-| `sandman.extraction.completed` | resolve the changed version ids via the KG; `recover-trace-links` for each configured kind pair (changed × counterpart **current** versions, both directions, with the pair's `approaches`); any changed version that no pair links triggers a mergeable `detect-inconsistencies` on its artifact — so a project whose kinds have no pair still gets detection |
-| `sandman.tracelinks.updated` | resolve source and target version ids to artifacts via the KG; one mergeable `detect-inconsistencies` on that artifact set |
-| `sandman.inconsistencies.updated` | nothing — detection's completion closes the workflow |
-| `sandman.inconsistency.status.changed` | nothing (audit only; logged as `inconsistency status changed` with the event data as audit fields) |
+| Event | Steps |
+|---|---|
+| `ingestion.completed` | `extract` for created and reactivated versions. For deleted artifacts: `detect` (the findings of deleted artifacts resolve) and, if derivation is enabled and the actor is not `system:model-derivation`, `derive`. |
+| `extraction.completed` | One `tlr` step per configured kind pair and changed side, with the counterpart current versions. Changed versions not covered by a link step get a `detect` step. A changed user-owned `architecture-doc` or `architecture-model` also starts `derive`. |
+| `tracelinks.updated`, `tracelink.reviewed` | `detect` for the artifacts of the source and target versions |
+| `retention.pruned` (scope `trace-links`) | `prune-artifact-data`, with the keep count, dry-run flag and protected hashes of the event |
+| `inconsistencies.updated` | none; it closes the workflow |
+| `inconsistency.status.changed` | none; audit only |
 
-Two properties come straight from ADR-0006's amendments: **detection scope is always a set of artifact ids** — the orchestrator resolves version ids to artifacts with a KG read because the rule fires on what *changed*, but detection re-checks whole artifacts; and the orchestrator's only KG access is the `Graph` protocol (`versions(project_id, ids)`, `current(project_id)`), implemented by `KgGraph` over `KgClient.read` read transactions.
+A change of the knowledge file `sandman-knowledge.yaml` detects the whole project, because declared links join elements of any artifact. The derived models (origin `derived`) do not start another derivation, so the loop ends.
 
-The TLR kind pairs live in `rules.yaml` (`tlr.kindPairs`): `requirements ↔ code` and `architecture-doc ↔ architecture-model`, each with `approaches: [stub-name-match]`. Without any configured pair, `extraction.completed` plans only detection.
+<!-- openwiki: broken internal link [/openwiki/workflows/analysis-pipeline.md] link "/openwiki/workflows/analysis-pipeline.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+The [Analysis pipeline](/openwiki/workflows/analysis-pipeline.md) page shows how these steps chain. The kind pairs come from `rules.yaml`. No `approaches` list is set, so every enabled approach that supports a pair runs.
 
 ## Debounce, coalescing and actionKey dedup
 
-Steps that are **mergeable** (`detect-inconsistencies` from events, `recover-trace-links` from events) are debounced and coalesced; steps that are not (`extract-artifact-versions`, every manual step) start as soon as they are due.
-
-- **Debounce** — a mergeable step is inserted with `next_attempt_at = now + debounceSeconds` (10 s), so triggers arriving in the window coalesce instead of queueing a detection per event.
-- **Coalescing** — before inserting, `_add_steps` looks for a `PENDING`, never-started (`attempts = 0`), mergeable step of the same skill and project whose **non-id-list members match** (`merge` returns non-`None` only if everything except the id lists is equal, e.g. the same projectId and approaches). If found, the two inputs merge: an id list present on both sides (`artifactVersionIds`, `sourceVersionIds`, `targetVersionIds`, `scopeArtifactIds`) is unioned and sorted, while an id list present on only one side is dropped — an absent `scopeArtifactIds` means whole-project detection, so merging a scoped request with an unscoped one widens the scope rather than losing it. The step's input is updated, its `actionKey` recomputed for the merged input, and the debounce window restarts. `test_debounce_merges_three_extractions_into_one_tlr_step` shows three extractions collapsing into one TLR step that does not start inside the window.
-- **actionKey dedup** — `action_key = sha256_hex(canonical_json([agent, skill, input, trigger_id]))` (RFC 8785 JCS). A step whose `actionKey` already exists with status not in (`FAILED`, `CANCELED`) is skipped, unless `force` (which skips dedup but not coalescing). Because the **trigger id** (the causing event id or manual request id) is part of the key, only duplicates of the *same* trigger are suppressed — a later trigger with identical input (e.g. a revert) runs again, which is why the e2e asserts unchanged re-ingestions produce no workflow while reverts do. `test_identical_trigger_once_force_twice` pins all three behaviors.
-
-A workflow row is created lazily by `_add_steps` — only when a step is actually inserted. Event-triggered steps create a workflow with trigger `{kind: "event", eventType, eventId}`; steps that follow a completed step are added to that step's existing workflow, so one ingest produces one workflow with `extract → tlr → detect` steps.
+- `actionKey` is `sha256(JCS {agent, skill, input, triggerId})`. A step is skipped if a step with the same key exists and is not `FAILED` or `CANCELED`. `force` disables the check.
+- Mergeable steps (`tlr`, `detect`, `derive`) start after `debounceSeconds`. A new step of the same project and skill joins a pending, never attempted, mergeable step if `merge()` finds equal inputs apart from the id lists. The id lists are united. An absent scope means the whole project.
+- If the merged step belongs to an older workflow, it moves to the newest workflow. The old workflow keeps a `SUCCEEDED` marker step with `merged_into` (R-023).
 
 ## The executor loop and its invariants
 
-`run()` loops `tick()` and then waits on an asyncio wake event with a 1 s timeout, so a planned step starts immediately (`handle`/`trigger` set the wake) or at the latest within a second. One `tick`:
+`tick()` runs after each wake-up or after the tick interval:
 
-1. reads all `RUNNING` steps to compute the set of **locked projects** and the per-agent running counts;
-2. builds `retrying` — `PENDING` steps with `attempts > 0`, keyed by project;
-3. selects `PENDING` steps whose `next_attempt_at` is due (insertion order) and starts each unless (a) its project is locked, (b) its project has a retrying step that is not this one, or (c) its agent is at `maxConcurrentPerAgent`;
-4. polls every `RUNNING` step whose `next_poll_at` is due.
+1. `schedule_retention()` and `expire_plans()`.
+2. Start due `PENDING` steps. One running step per project holds the pipeline lock. A step waiting for a retry keeps the lock. At most `maxConcurrentPerAgent` steps run on one agent.
+3. Poll due `RUNNING` steps.
 
-Submits and polls run sequentially inside a tick — a hanging agent delays the others by the HTTP timeout (30 s), an accepted simplicity.
+`_start()` stores the `messageId` in `messages` before `SendMessage`, so a fast completion event always matches. A retry reuses the last message id if the previous attempt never got a task id. The step carries the `traceparent` and passes the actor to the agent (the manual actor, or `approvedBy` for an approved plan).
 
-The invariants the executor maintains:
+A step completes only on its completion event. `_complete()` finds the step by `causationId` equal to the message id. It ignores events for steps that are no longer active or whose message is not the newest. Polling only detects failures:
 
-- **Per-project pipeline lock.** At most one step of a project is `RUNNING` at any time, so extract → tlr → detect never overlap and no detection runs on half-written links; **a step waiting for its retry keeps the lock** (it is `PENDING` with attempts > 0 and blocks its project). Projects run in parallel against each other.
-- **Global per-agent concurrency.** `maxConcurrentPerAgent` (default 2) caps in-flight tasks per agent across all projects.
-- **`messageId` before `SendMessage`.** `_start` chooses a fresh `messageId`, and inside one transaction inserts the `messages` row and flips the step to `RUNNING` (`attempts + 1`, `next_poll_at = now + poll.initial`) *before* the A2A call. A completion event that arrives before the HTTP response is therefore always matched to a stored message ([orchestrator.py `_start`](repo://services/orchestrator/src/sandman_orchestrator/orchestrator.py#L336-L348)).
-- **Steps complete on their completion event, not on polling.** `_complete` joins `messages.message_id = event.causationid` to find the step, marks it `SUCCEEDED` with **the event payload as `result_json`**, and recomputes the workflow status. A completion event for an already-finished step is ignored **and its follow-ups suppressed** (a late duplicate event must not re-plan); polling never marks success — `TASK_STATE_COMPLETED` in `_on_snapshot` simply schedules the next poll, and the timeout branch excludes it, so a completed-but-eventless task waits for its event rather than being killed. If the step's workflow was triggered manually with a type other than `full`, follow-ups are suppressed (a manual `detect`/`extract`/`tlr` is intentionally single-step); `full` chains through the normal event rules and stays one workflow.
-- **Polling only detects failures.** `GetTask` snapshots drive failures, rejections, cancellation and timeout only: `TASK_STATE_FAILED` with `BUDGET_EXCEEDED` ends the step `BLOCKED` (a user must act — no retry); other `FAILED` goes through the retry decision; `TASK_STATE_REJECTED` is non-retryable; `TASK_STATE_CANCELED` ends the step `CANCELED`; an unknown task (`TaskNotFoundError`, e.g. the agent restarted with its in-memory task store empty, or the orchestrator crashed between storing the attempt and sending) is retryable `TASK_NOT_FOUND`; any other poll error keeps the step polling with an `UNKNOWN` snapshot until the timeout. A poll finds no `a2a_task_id` when the process died between the attempt transaction and `SendMessage` — that attempt is failed retryably too. The poll interval grows with elapsed attempt time, clamped to `[poll.initial, poll.max]` (30 s → 2 min).
-- **Timeouts.** A step not completed within `timeouts[skill]` (extraction 15 m, TLR 60 m, detection 30 m in `rules.yaml`) gets a best-effort A2A `CancelTask` and fails with retryable `TIMEOUT`.
-- **Backoff and maxAttempts.** `_failed` retries only if the error is retryable and `attempt < maxAttempts` (3): the step returns to `PENDING` with `next_attempt_at = now + backoff[min(attempt, len(backoff)) - 1]` — the schedule `30s, 2m, 10m` from `rules.yaml`. A non-retryable error or an exhausted retry budget ends the step `FAILED`.
+| Agent state | Result |
+|---|---|
+| `FAILED` with `BUDGET_EXCEEDED` | step `BLOCKED` |
+| `FAILED` | retry if retryable, else `FAILED` |
+| `REJECTED` | `FAILED`, not retryable |
+| `CANCELED` | step `CANCELED` |
+| `COMPLETED` or running, past the timeout | cancel the task (not if completed), then retry with `TIMEOUT` |
+| agent unreachable | keep polling until the timeout |
 
-```mermaid
-stateDiagram-v2
-    [*] --> PENDING: step inserted with next_attempt_at
-    PENDING --> RUNNING: tick starts an attempt
-    RUNNING --> SUCCEEDED: completion event payload as result
-    RUNNING --> PENDING: retryable failure plus backoff
-    RUNNING --> BLOCKED: BUDGET_EXCEEDED
-    RUNNING --> CANCELED: cancel or agent CANCELED
-    RUNNING --> FAILED: non-retryable or retries exhausted
-    PENDING --> CANCELED: workflow cancel
-    SUCCEEDED --> [*]
-    FAILED --> [*]
-    BLOCKED --> [*]
-    CANCELED --> [*]
-```
+Retries use `retry.maxAttempts` (3) and `backoff` (30 s, 2 m, 10 m). The poll interval grows from `poll.initial` to `poll.max`. The poll also stores the agent's activity text, cut to 200 characters. `recover()` at start schedules an immediate poll for running steps and processes unprocessed inbox rows.
 
-Step lifecycle as driven by the executor: PENDING (debounce or backoff) → RUNNING per attempt, terminal on the completion event or a poll-detected failure.
+### Workflow status
 
-### Workflow and step status
+`workflow_status()` derives the status from the steps: `PENDING` if all steps are pending, `RUNNING` while any step is pending or running, else `BLOCKED`, `FAILED`, `CANCELED` or `SUCCEEDED`, in that order.
 
-Workflow status is **never set directly**; `_touch` recomputes it from the steps after every change: all `PENDING` → `PENDING`; any `PENDING`/`RUNNING` → `RUNNING`; otherwise the first of `BLOCKED`, `FAILED`, `CANCELED` present, else `SUCCEEDED`. A new workflow is inserted with placeholder `SUCCEEDED` and immediately recomputed, so an empty-then-filled workflow is consistent. `POST /v1/workflows/{id}/cancel` cancels every `PENDING` and `RUNNING` step (and sends A2A `CancelTask` for the running ones); an unknown workflow is 404, and a workflow with nothing active raises `Conflict` → 409.
+A completed step suppresses follow-up steps for single-step manual workflows (types other than `full` and `prune`) and for planner workflows. Event-triggered workflows, and manual `full` and `prune` workflows, chain through the event rules.
 
 ## Manual triggers
 
-`POST /v1/workflows` with `type` ∈ `full | extract | tlr | detect`, `projectId`, free-form `params` and `force` calls `Orchestrator.trigger`, which plans with `manual()` ([rules.py](repo://services/orchestrator/src/sandman_orchestrator/rules.py#L171-L189)):
+`POST /v1/workflows` accepts the types `full`, `extract`, `tlr`, `detect`, `prune` and `derive`.
 
-- **`detect`** — one `detect-inconsistencies` step with `{projectId, **params}` (params can carry `detectors`, `scopeArtifactIds`).
-- **`extract`** / **`full`** — one `extract-artifact-versions` step over all *current* version ids of the project; `full` then chains TLR and detection through the ordinary event rules.
-- **`tlr`** — one `recover-trace-links` step per configured kind pair over all current versions of that pair, with the pair's approaches.
+| Type | Steps |
+|---|---|
+| `full`, `extract` | `extract` for all current versions; `full` then chains through the events |
+| `tlr` | one step per kind pair, with all current versions |
+| `detect` | one `detect` step with the given params |
+| `derive` | one `derive` step |
+| `prune` | `prune-trace-links`, with the keep count, dry-run flag and protected hashes of experiment manifests |
 
-Every spec's input is validated against its `$defs` entry in `contracts/skills.schema.json` (`ExtractArtifactVersionsInput`, `RecoverTraceLinksInput`, `DetectInconsistenciesInput` — the schema name is derived from the skill id); a `ContractError` answers 400 "invalid skill input" with the validation messages. If nothing matches (no current versions), `ValueError` → 400 "nothing to run". Manual triggers always create the workflow (with trigger `{kind: "manual", type, actor}`) and their steps are **not** mergeable, so they start immediately. The trigger id is an optional caller-supplied `request_id` or a fresh UUID — the REST handler supplies none, so repeated REST triggers get different trigger ids and run again; `force: true` additionally bypasses actionKey dedup entirely. The actor recorded in the trigger is forwarded to the agent as A2A `sandman.actor` metadata (accepted by agents only from the orchestrator).
+`trigger()` validates every step input against its `skills.schema.json` input definition. It raises `ValueError` if nothing can run. A scheduler also starts a `prune` workflow for each project every `retention.interval` (actor `system:retention-scheduler`). Retention is on by default with `dryRun: true`.
+
+## LLM planner
+
+The planner (ADR-0006, `planner.py`, `rules.yaml` section `planner`) is off by default. `POST /v1/requests` returns 501 if it is disabled.
+
+1. `create_plan()` reads the project `llmPolicy` from the graph (404 for an unknown project) and selects a client.
+2. `planner.propose()` asks the model for JSON that matches a strict schema. The step types are `extract`, `tlr`, `detect` and `derive`. Each step has `params` and a `rationale`. The model call uses temperature 0. The goal text is fenced as untrusted JSON with `<` and `>` escaped.
+3. `planner.expand()` checks that the plan has at least one and at most `maxSteps` steps. It allows only fixed parameters per type and builds the concrete steps through `manual()`. The version ids come from the graph. The model cannot set them. Every input is validated against its skill schema. All broken rules are returned together (400).
+4. The workflow is stored with `BLOCKED` steps and a `plans` row (`AWAITING`, with goal, model, resolved model, prompt hash, requester and expiry). Nothing runs.
+
+`POST /v1/workflows/{id}/approval` decides the plan. Only an actor `user:...` may decide (403 for a service). Approval turns the `BLOCKED` steps into `PENDING` exactly once. Rejection cancels them. A plan whose `approvalTtl` (default 24 h) has passed is marked `EXPIRED`, and approval returns 409. `retry` does not start a plan that still awaits approval.
+
+<!-- openwiki: broken internal link [/openwiki/operations/observability.md] link "/openwiki/operations/observability.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+`metrics.py` exports the gauges `sandman.orchestrator.plans.awaiting_approval` and `sandman.orchestrator.plans.oldest_waiting_age`. It also exports the counter `sandman.orchestrator.plans.outcomes`. See [Observability](/openwiki/operations/observability.md).
 
 ## REST API and security
 
-`contracts/openapi/orchestrator.yaml` is the contract; all errors are RFC 9457 `application/problem+json`.
+The contract is `contracts/openapi/orchestrator.yaml`. Errors use `application/problem+json`. Every route except health needs a service token (`require_service`).
 
-| Endpoint | Caller gate | Effect |
-| --- | --- | --- |
-| `GET /v1/workflows` (projectId, status, limit ≤ 500, cursor) | any verified service token | page of workflows **without** steps; offset cursor, `nextCursor` only on a full page |
-| `POST /v1/workflows` (202) | admin callers | manual trigger; returns the workflow with steps |
-| `GET /v1/workflows/{workflowId}` | any verified service token | workflow **with** steps (404 unknown) |
-| `POST /v1/workflows/{workflowId}/cancel` (202) | admin callers | cancel pending and running steps; 409 `Conflict` if nothing active |
-| `GET /v1/dead-events` | any verified service token | captured events ordered by received time |
-| `POST /v1/dead-events/{eventId}/replay` (202) | admin callers | re-queue a dead event (404 unknown) |
-| `GET /v1/status`, `GET /healthz`, `GET /readyz` | status needs a token | shared status contract |
+| Endpoint | Callers | Behavior |
+|---|---|---|
+| `GET /v1/workflows`, `GET /v1/workflows/{id}` | any service | List with `projectId`, `status`, `limit` and an offset `cursor`, or one workflow with its steps and plan |
+| `POST /v1/workflows` | `query-service` | Create a manual workflow (202) |
+| `POST /v1/workflows/{id}/cancel` | `query-service`, `dashboard` | Cancel pending and running steps; 409 if none is active |
+| `POST /v1/workflows/{id}/retry` | `query-service`, `dashboard` | Make the `BLOCKED` steps pending; 409 if not `BLOCKED` |
+| `POST /v1/requests` | `query-service` | Create a plan from text |
+| `POST /v1/workflows/{id}/approval` | `query-service`, `dashboard` | Approve or reject a plan |
+| `GET /v1/dead-events`, `POST /v1/dead-events/{id}/replay` | read: any; replay: `query-service`, `dashboard` | List or replay dead events |
 
-Security has three layers ([app.py](repo://services/orchestrator/src/sandman_orchestrator/app.py#L37-L156)):
+Only `query-service` creates workflows and requests. Cancel, retry, approval and replay also allow `dashboard`. Other callers get 403.
 
-1. **Service tokens.** Every `/v1` route requires a verified service token (`require_service`): 401 for an unknown token, 403 for plugin callers.
-2. **`ADMIN_CALLERS = {"query-service", "dashboard"}`** — trigger, cancel and replay are additionally restricted to those two callers; any other service (e.g. an agent) gets 403 (`test_auth` asserts this for a `tlr-agent` token).
-3. **Actor forwarding.** `X-Sandman-Actor` is accepted only when the caller is the query-service (403 otherwise, via `trusted_actor`), must match `^user:[A-Za-z0-9._@-]+$` (400 otherwise), and defaults to `service:<caller>`. The query-service is the only user entry point: it authenticates users, checks per-project roles, and forwards list/create/get workflow calls with its own token plus the actor/roles headers ([query-service `service.py`](repo://services/query-service/src/sandman_query/service.py#L249-L259)) — users never call the orchestrator directly. The dashboard (M1) is the second intended admin caller for cancel/replay.
+<!-- openwiki: broken internal link [/openwiki/concepts/auth-and-roles.md] link "/openwiki/concepts/auth-and-roles.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+The actor comes from `trusted_actor`. Only a trusted caller may forward `X-Sandman-Actor`, and it must match `user:[A-Za-z0-9._@-]+`. Without it the actor is `service:<caller>`. See [Auth and roles](/openwiki/concepts/auth-and-roles.md).
 
-## Dead events, replay and recovery
+## Dead events and replay
 
-- **`replay(eventId)`** moves a dead event back into the inbox (subject recovered from the payload, `processed_at = NULL`) and deletes it from `dead_events`, then processes the inbox; **`process_inbox`** handles every unprocessed inbox row through `handle`, and a replay that fails again is returned to `dead_events` (inbox row deleted) so it can be replayed later after the cause is fixed. Tests patch a dead event's payload to show a replay fully reprocesses.
-- **`recover()`** runs at startup: every `RUNNING` step's `next_poll_at` is set to now, so restart-affected steps are polled immediately (a step that finished while the orchestrator was down is closed by its completion event — the stream redelivers it, or the event is already in the unprocessed inbox — while a step that merely looks stuck on a dead agent is detected by the poll), and unprocessed inbox rows are processed. A restart therefore resumes without losing steps or duplicating work; `test_restart_resumes_running_step` closes the loop by finishing the agent's task after the restart and asserting the step succeeds on its **first** attempt.
+`GET /v1/dead-events` lists them. A replay moves the event back into the inbox, deletes the dead row and processes it again. If handling fails again, the event returns to `dead_events`.
 
 ## Configuration
 
-`Rules.load(Path(config_dir) / "orchestrator" / "rules.yaml")` parses [rules.yaml](repo://config/orchestrator/rules.yaml); durations accept `30s`, `2m`, `1h` or plain seconds.
+`config/orchestrator/rules.yaml`:
 
-| Key | Default in code | Meaning |
-| --- | --- | --- |
-| `debounceSeconds` | 10 | mergeable step debounce window (restarts on each coalesced trigger) |
-| `maxConcurrentPerAgent` | 2 | global per-agent cap on running steps |
-| `timeouts` | extract 15 m, tlr 60 m, detect 30 m | per-skill attempt timeout → CancelTask + retryable `TIMEOUT` |
-| `poll.initial` / `poll.max` | 30 s / 2 m | failure-poll interval bounds (grows with elapsed attempt time) |
-| `retry.maxAttempts` | 3 | attempts per step, including the first |
-| `retry.backoff` | `[30s, 2m, 10m]` | delay before attempt *n*+1 |
-| `tlr.kindPairs` | empty | kind pairs to link after changes, each with its `approaches` |
+| Key | Default | Meaning |
+|---|---|---|
+| `debounceSeconds` | 10 | Delay of mergeable steps |
+| `maxConcurrentPerAgent` | 2 | Running steps per agent |
+| `timeouts` | 15 m extract, 60 m tlr, 30 m detect, prune and derive | Per skill |
+| `poll` | 30 s to 2 m | Failure polling |
+| `retry` | 3 attempts, 30 s, 2 m, 10 m | Retryable failures |
+| `tlr.kindPairs` | requirements to code, architecture-doc to model and to code, model to code | Pairs to link after changes |
+| `modelDerivation` | enabled, per-project override | Derived architecture models |
+| `retention` | enabled, 24 h, keep 20 versions, `dryRun: true`, `/experiments` | Scheduled prune |
+| `planner` | disabled, 5 steps, 24 h | LLM planner |
 
-The engine also takes an injectable `clock` (used by tests to shrink every timing) — a hanging debounce, backoff or timeout is therefore testable without sleeping.
+<!-- openwiki: broken internal link [/openwiki/operations/configuration.md] link "/openwiki/operations/configuration.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+The rules themselves are fixed in code. See [Configuration](/openwiki/operations/configuration.md).
 
 ## Focused tests
 
-`services/orchestrator/tests/` runs against fake A2A agents built from the real library (`sandman_agent.a2a.serve`) whose completion events flow through an in-memory bus straight into `Orchestrator.consume` — the executor is exercised end-to-end without containers:
+| Test | Covers |
+|---|---|
+| `test_rules.py`, `test_rules_unit.py` | event to step rules, merge, config loading |
+| `test_derive.py` | model derivation rules |
+| `test_executor.py` | locks, retries, timeouts, completion events, coalescing |
+| `test_planner.py` | plan schema, validation, approval, expiry |
+| `test_rest.py`, `test_actor_forwarding.py` | API, caller checks, actor handling |
+| `test_nats.py` | consumer, redelivery, dead events |
 
-- **`test_rules.py`** — the rule table: ingestion extracts created ∪ reactivated; deletion-only ingestion detects the deleted artifacts; extraction links changed × counterparts with the configured approaches; changed versions outside every kind pair trigger detection; `tracelinks.updated` detects the artifacts of source and target versions; `inconsistencies.updated` creates no steps; duplicate events process once; no step starts while another of the project runs.
-- **`test_executor.py`** — the invariants: success closes the step **on the event** and forwards the actor/workflow/message id; a manual `full` run chains three steps in one workflow; `REJECTED` never retries; retryable failures retry then fail at `maxAttempts`; `BUDGET_EXCEEDED` blocks; `TaskNotFoundError` after an agent restart retries and succeeds on attempt 2; a timeout cancels the task and retries; the same trigger id runs once, `force` twice, a later trigger again; cancel sends `CancelTask`; restart resumes a running step; recovery processes an unprocessed inbox row exactly once; invalid events dead-letter and replay reprocesses; migrations apply once (`PRAGMA user_version` = 1).
-- **`test_rest.py`** — REST responses validated against the OpenAPI schemas: 401/403 gates, workflow lifecycle (create 202 → get → list → cancel 202/409), problem+json errors, dead events, `/v1/status` details, `/readyz`.
-- **`test_nats.py`** — Testcontainers NATS: publishing the same event id twice through JetStream yields exactly one step.
-- **`tests/e2e/test_walking_skeleton.py`** — against the full stack: the pipeline workflow shows the three steps `SUCCEEDED` in order, and an unchanged re-ingestion triggers no workflow at all.
+`tests/fakes.py` holds the fake agent and graph. `tests/e2e/test_walking_skeleton.py` runs the whole chain.
 
-## Relationships
-
-- Calls the three agents over A2A with pre-stored message ids: [A2A Skills](/openwiki/concepts/a2a-skills.md).
-- Consumes `sandman.*` events and dead-letters them per the consumer contract: [Event Bus](/openwiki/concepts/event-bus.md).
-- Read-only KG lookups for planning: [Knowledge Graph Schema](/openwiki/architecture/knowledge-graph.md).
-- Reached by users through the query-service forwarder, plus the dashboard: [Query Service](/openwiki/services/query-service.md).
-- Every `rules.yaml` knob and the `SANDMAN_STATE_DB`/`SANDMAN_AGENTS` wiring: [Configuration](/openwiki/operations/configuration.md).
-- The extract → tlr → detect chain these rules implement, end to end: [Analysis Pipeline](/openwiki/workflows/analysis-pipeline.md).
+<!-- openwiki: broken internal link [/openwiki/workflows/analysis-pipeline.md] link "/openwiki/workflows/analysis-pipeline.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/concepts/event-bus.md] link "/openwiki/concepts/event-bus.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/concepts/inconsistency-lifecycle.md] link "/openwiki/concepts/inconsistency-lifecycle.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/query-service.md] link "/openwiki/services/query-service.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/dashboard.md] link "/openwiki/services/dashboard.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/extraction-agent.md] link "/openwiki/services/extraction-agent.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/tlr-agent.md] link "/openwiki/services/tlr-agent.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/inconsistency-agent.md] link "/openwiki/services/inconsistency-agent.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+Related pages: [Analysis pipeline](/openwiki/workflows/analysis-pipeline.md), [Event bus](/openwiki/concepts/event-bus.md), [Inconsistency lifecycle](/openwiki/concepts/inconsistency-lifecycle.md), [Query service](/openwiki/services/query-service.md), [Dashboard](/openwiki/services/dashboard.md), [Extraction agent](/openwiki/services/extraction-agent.md), [TLR agent](/openwiki/services/tlr-agent.md), [Inconsistency agent](/openwiki/services/inconsistency-agent.md).

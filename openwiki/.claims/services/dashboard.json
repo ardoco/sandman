@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:8c14df46cc77e00a24ae6f61540ee482abfc0cb7fa854d0ebd1db85aecbe20db",
+  "claims": [
+    {
+      "id": "claim_f7b59a6d83434336a1bb8f6680b86ca2",
+      "statement": "The dashboard is a separate admin-only FastAPI service with its own login, server-side sessions, SameSite=Strict cookies, CSRF checks on state-changing requests and a strict CSP with X-Frame-Options DENY; it needs only the knowledge graph and NATS to start, so it survives failures of agents and the query service.",
+      "evidence": [
+        {
+          "resource": "repo://adr/0016-system-overview-dashboard.md",
+          "version": "repo-file-v1:sha256:90bd071cb1e144db12132966a62ea120505b0fd48716cddd7fc38407837338f1"
+        },
+        {
+          "resource": "repo://services/dashboard/src/sandman_dashboard/app.py",
+          "version": "repo-file-v1:sha256:a172a4ff79a5c71e3ecfae560c05bd3b779fa465cdbff2417e91e2e1ffc22b37"
+        }
+      ]
+    },
+    {
+      "id": "claim_62d2413b3f2543e5ad7df141f5c4937c",
+      "statement": "The dashboard is read-only except two orchestrator calls, cancel workflow and replay dead event, which check CSRF and write an admin action audit log line; its graph view and Cypher box use read transactions behind the Cypher guard.",
+      "evidence": [
+        {
+          "resource": "repo://services/dashboard/src/sandman_dashboard/app.py",
+          "version": "repo-file-v1:sha256:a172a4ff79a5c71e3ecfae560c05bd3b779fa465cdbff2417e91e2e1ffc22b37"
+        },
+        {
+          "resource": "repo://services/dashboard/src/sandman_dashboard/graph.py",
+          "version": "repo-file-v1:sha256:54a026624b8f92c53b63a15d42fb9c96c86a749497e3c9947612e0a0ad9556d9"
+        },
+        {
+          "resource": "repo://services/dashboard/src/sandman_dashboard/ops.py",
+          "version": "repo-file-v1:sha256:3760e064d26cd556aea86562ccbb05e3af57053c852efb76e18ffa8d46b974ae"
+        }
+      ]
+    },
+    {
+      "id": "claim_f79bfb397c4e47ec80213cf558034f86",
+      "statement": "Alerts are evaluated after each poll from cached data with in-memory state and are emitted only as one log line per transition; rules cover a service down for 30 s, gateway budget, dead events, Traverse memory above 80% and workflows failed in the last 24 hours.",
+      "evidence": [
+        {
+          "resource": "repo://services/dashboard/src/sandman_dashboard/alerts.py",
+          "version": "repo-file-v1:sha256:38280de8134fbdd1a964385b3377ab773003c4c720b12fc5cb4bcfd65844695f"
+        }
+      ]
+    },
+    {
+      "id": "claim_47a95b7160f2464f905ce61f27790d1d",
+      "statement": "The Sampler stores health, activity and LLM usage samples in SQLite every 30 s with 14-day retention, served in the ranges 1h, 24h and 14d.",
+      "evidence": [
+        {
+          "resource": "repo://services/dashboard/src/sandman_dashboard/insights.py",
+          "version": "repo-file-v1:sha256:81b02bfcf2764762d5c31c5ddb49a639c2adfc00e9e2f627fc00f0de5776922d"
+        },
+        {
+          "resource": "repo://services/dashboard/src/sandman_dashboard/sampler.py",
+          "version": "repo-file-v1:sha256:0eeea7d5d0aad35728f99260853b168f1b670e76312eaae9a85dacff4a964479"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-15T13:04:40.428Z"
+  }
+}

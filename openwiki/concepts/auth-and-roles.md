@@ -3,9 +3,6 @@ type: security model
 title: Authentication, Roles and Trusted Forwarding
 description: SANDMAN's trust model — bearer tokens verified against sha256 hashes, the query-service user store (Argon2id, sessions, personal tokens), per-project roles with min(membership, token maxRole), plugin principals, and the trusted-forwarder actor headers.
 tags: [security, authentication, authorization, roles, tokens, sessions, argon2id, trusted-forwarding, query-service]
-verified:
-  - by: openwiki/0.5.2
-    at: 2026-10-07T15:57:21.237Z
 sources:
   - id: openwiki-source-347cd1bc79ebcafdfaf73fed
     resource: repo://contracts/openapi/query-service.yaml
@@ -21,14 +18,19 @@ sources:
     resource: repo://services/query-service/src/sandman_query/service.py
   - id: openwiki-source-68bcf44102c7c839fd093ae5
     resource: repo://services/query-service/src/sandman_query/store.py
+  - id: openwiki-source-ca2eca3a61dab79ac5fed349
+    resource: repo://services/query-service/tests/test_api.py
   - id: openwiki-source-7969a331644c6b43423ce961
     resource: repo://services/query-service/tests/test_authz.py
-generated: { by: "openwiki/0.5.2", at: "2026-10-07T15:57:21.237Z" }
+generated: { by: "claude-code", at: "2026-11-15T13:04:40.428Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-15T13:04:40.428Z
 ---
 
 # Authentication, Roles and Trusted Forwarding
 
-SANDMAN deliberately has **no external identity provider** (ADR-0013, option A): the query-service owns a built-in user store, is the only user entry point and the single **policy decision point**, and owner services (extraction-agent, inconsistency-agent, orchestrator) trust exactly two forwarders — the query-service for the `X-Sandman-Actor`/`X-Sandman-Roles` headers and the orchestrator for the `sandman.actor` A2A metadata key. Everything else is a bare bearer-token question: *which caller is this, and what may that caller do?*
+SANDMAN deliberately has **no external identity provider** (ADR-0013, option A): the query-service owns a built-in user store, is the only user entry point and the single **policy decision point**, and owner services (extraction-agent, inconsistency-agent, orchestrator) trust exactly two forwarders — the query-service for the `X-Sandman-Actor` header and the orchestrator for the `sandman.actor` A2A metadata key. Everything else is a bare bearer-token question: *which caller is this, and what may that caller do?*
 
 There are three credential planes plus one console cookie:
 
@@ -39,7 +41,7 @@ There are three credential planes plus one console cookie:
 | Plugin inbound token (`plugin_in_<plugin>`) | `Authorization: Bearer …` | fixed-token compare on the plugin | the owner calling the plugin (caller `"owner"`) |
 | Console session | `sandman_session` cookie | server-side session row (HttpOnly, SameSite=Strict) | a logged-in user for `/console/*` only |
 
-`/v1/*` accepts **bearer tokens only** — the session cookie is never consulted on the API (the login route sets it, the logout route consumes it), so a stolen console cookie cannot drive the REST API.
+`/v1/*` accepts **bearer tokens only** — the session cookie is never consulted on the API (the `login` route sets it, the `logout` route consumes it), so a stolen console cookie cannot drive the REST API. Programmatic clients (the desktop app, the CLI) obtain a personal token without a cookie through `POST /v1/auth/login-token` (`loginToken`): it takes username and password, applies the same login rate limit, refuses users that must change their password (403), and returns the secret once. The default expiry is 90 days and the maximum is 365 days; the request may restrict the token with `projectId` and `maxRole`.
 
 ## Service tokens: sha256 verification
 
@@ -49,7 +51,7 @@ Every receiver verifies service tokens the same way, implemented in both agent l
 - `require_service(verifier, allow_plugins=False)` (Python) / `ServiceAuth.requireService` (Java) is the standard guard for REST routes: **401** for a missing/unknown token, **403** for a `plugin:`-prefixed caller unless plugins are explicitly allowed.
 - The A2A JSON-RPC middleware (`_RequireToken` in `sandman_agent.a2a.serve`) rejects any unauthenticated call with 401, the Agent Card stays public, and in agent mode plugin callers fail authentication outright (no 403 distinction there); in plugin mode the fixed inbound token maps every caller to `"owner"`.
 
-Each service holds **only its own outbound token** (Compose secret `svc_token_<name>`); receivers mount the shared hash file `svc_tokens_verify` (`SANDMAN_SERVICE_VERIFY_FILE`, a JSON map caller→sha256). `deploy/gen-secrets.sh` generates one `openssl rand -hex 24` token per service and plugin (never overwriting existing files), then **regenerates `secrets/svc_tokens_verify.json` on every run**, mapping each name to the sha256 of its token file — plugin entries appear under the key `plugin:<id>` (`plugin-stubs` → `"plugin:plugin-stubs"`), which is what limits plugin callers to read-only paths. The query-service additionally mounts `admin_bootstrap_password` and a `session_secret` — the latter is provisioned (`SANDMAN_SESSION_SECRET_FILE`) but the current code does not read it, since sessions are opaque server-side rows rather than signed cookies.
+Each service holds **only its own outbound token** (Compose secret `svc_token_<name>`); receivers mount the shared hash file `svc_tokens_verify` (`SANDMAN_SERVICE_VERIFY_FILE`, a JSON map caller→sha256). `deploy/gen-secrets.sh` generates one `openssl rand -hex 24` token per service and plugin (never overwriting existing files), then **regenerates `secrets/svc_tokens_verify.json` on every run**, mapping each name to the sha256 of its token file — plugin entries appear under the key `plugin:<id>` (`plugin-stubs` → `"plugin:plugin-stubs"`), which is what limits plugin callers to read-only paths. The script also writes `session_secret` and `dashboard_session_secret`; the query-service code does not read a session secret, since sessions are opaque server-side rows rather than signed cookies. The query-service additionally mounts `admin_bootstrap_password`.
 
 ## The query-service user store
 
@@ -84,14 +86,16 @@ The per-operation minimum role is **declared in the contract** (`x-sandman-min-r
 
 | Min role | Operations (`operationId`) |
 |---|---|
-| *(no token)* | `login` (sets the console cookie), `logout` (session) |
-| `authenticated` | `me`, `listTokens`, `createToken`, `revokeToken` (the `USER_ONLY` set), `listProjects`, `getSchema` |
-| `viewer` | `listInconsistencies`, `getInconsistency`, `listWorkflows`, `getWorkflow`, `queryCypher`, `queryNl`, `exportTraceLinks`, `exportInconsistencies` |
-| `triager` | `transitionInconsistency` |
-| `maintainer` | `checkIngestion`, `createIngestion`, `createWorkflow` |
+| *(no token)* | `login` (sets the console cookie), `loginToken` (returns a personal token), `logout` (session) |
+| `authenticated` | `me`, `listTokens`, `createToken`, `revokeToken` (the `USER_ONLY` set), `listProjects` |
+| `viewer` | `listInconsistencies`, `getInconsistency`, `listSuggestions`, `listWorkflows`, `getWorkflow`, `getSchema`, `queryCypher`, `queryNl`, `getIngestionImpact`, `getTraceView`, `getTraceViewElement`, `exportTraceLinks`, `exportInconsistencies` |
+| `triager` | `transitionInconsistency`, `createSuggestion`, `reviewTraceLink` |
+| `maintainer` | `checkIngestion`, `createIngestion`, `createWorkflow`, `createRequest`, `decideWorkflowApproval` |
 | `admin` (unrestricted) | `listUsers`, `createUser`, `updateUser`, `putProject`, `putMember`, `deleteMember` |
 
-`authorize()` (`sandman_query.auth`) implements the kind checks first, then the project check:
+`authorize()` (`sandman_query.auth`) implements the kind checks first, then the project check. When an operation has no project in its path (`project is None`) and the caller is a user, the operation needs viewer or higher: the user must be a member of at least one project (or the token's own project), or be a global admin; otherwise the response is 403.
+
+The flowchart shows the project-scoped path:
 
 ```mermaid
 flowchart TD
@@ -102,7 +106,7 @@ flowchart TD
     s -->|no| adm{"need is admin"}
     adm -->|"yes and not unrestricted admin"| a403["403 admin role required"]
     adm -->|no| pr{"project is None"}
-    pr -->|yes| ok["allowed without a project check"]
+    pr -->|yes| ok["allowed after the membership check for users"]
     pr -->|no| lv{"level is Principal.level of project"}
     lv -->|"level is 0"| nf["404 not found, hides existence"]
     lv -->|"level below need"| rf["403 role needed"]
@@ -118,7 +122,7 @@ Two subtleties:
 
 ## Trusted forwarding
 
-When the query-service relays an owner operation (ingestion check/upload, project put, inconsistency list/detail/transition, workflow list/get/create), `Owners.call` (`forward.py`) sends **only headers built here**: the query-service's **own service token** plus, for user principals, `X-Sandman-Actor: user:<name>` and `X-Sandman-Roles` (the effective role for the addressed project, e.g. `triager`, plus `admin` for global admins). **Nothing from the user's request is copied** — a client-sent `X-Sandman-Actor`/`X-Sandman-Roles` never reaches an owner (asserted by test with forged `user:root`/`admin` headers). Service and plugin principals have no actor (`Principal.actor` is `user:`-prefixed only for users), so their calls are forwarded with the service token alone.
+When the query-service relays an owner operation (ingestion check/upload, project put, inconsistency list/detail/transition, workflow list/get/create), `Owners.call` (`forward.py`) sends **only headers built here**: the query-service's **own service token** plus, for user principals, `X-Sandman-Actor: user:<name>`. No roles header is sent. **Nothing from the user's request is copied** — a client-sent `X-Sandman-Actor` or `X-Sandman-Roles` never reaches an owner (asserted by test with forged `user:root`/`admin` headers). Service and plugin principals have no actor (`Principal.actor` is `user:`-prefixed only for users), so their calls are forwarded with the service token alone.
 
 ```mermaid
 sequenceDiagram
@@ -130,13 +134,13 @@ sequenceDiagram
     Q->>I: GET detail with Bearer svc_token_query-service
     I-->>Q: 200 detail with projectId
     Q->>Q: authorize triager on that projectId, 404 when unreadable
-    Q->>I: POST transition with X-Sandman-Actor and X-Sandman-Roles
+    Q->>I: POST transition with X-Sandman-Actor
     I->>I: trustedActor accepts the header only from query-service
     I-->>Q: 200 updated detail
     Q-->>U: 200 relayed detail
 ```
 
-A user-triggered triage transition, forwarded with the query-service's own token and freshly built actor headers.
+A user-triggered triage transition, forwarded with the query-service's own token and a freshly built actor header.
 
 `relay()` passes the owner's status and body through unchanged (owner 409 conflicts surface as 409, etc.), with one translation: an owner **401** — i.e. the owner rejected *our* token — becomes **503 "owner rejected the query-service token"** (a deployment problem, not the user's); an unreachable owner is likewise 503.
 
@@ -147,10 +151,10 @@ Every owner independently re-checks who may claim an actor:
 - **`trusted_actor(caller, headers)`** (both libraries) returns the `X-Sandman-Actor` value **only when the caller is `query-service`**; any other authenticated caller sending the header gets **403** ("X-Sandman-Actor is accepted only from the query-service").
 - **inconsistency-agent**: transitions (`POST /v1/inconsistencies/{id}/transitions`) **require** an actor matching `user:<name>` (400 if missing/malformed, 403 if sent by a non-forwarder); it is stored on the `StatusChange` and published in `sandman.inconsistency.status.changed`. All triage routes first require a service token (`401`) and reject plugin callers (`403`).
 - **extraction-agent**: ingestion records the actor (validated against `user:` or `service:`), falling back to `service:<caller>` when the query-service forwards a service caller; `PUT /v1/projects/{projectId}` calls `trusted_actor` to guard against forged headers.
-- **orchestrator**: `trigger`/`cancel`/`replay` are limited to `ADMIN_CALLERS = {query-service, dashboard}` (403 otherwise); the actor defaults to `service:<caller>` and an invalid `X-Sandman-Actor` is rejected with 400. A manual trigger stores the actor in the workflow's `trigger`, and the executor passes it into A2A **message metadata as `sandman.actor`** — for manual triggers only.
-- **`actor_from_metadata(caller, metadata)`** accepts `sandman.actor` **only from the `orchestrator`** and silently ignores it from any other caller; the skill executors put it on `SkillContext.actor` (and into the telemetry/log context). This is the second trusted forwarder.
+- **orchestrator**: `trigger` is limited to `TRIGGER_CALLERS = {query-service}`, while `cancel` and `replay` are limited to `ADMIN_CALLERS = {query-service, dashboard}` (403 otherwise); the actor defaults to `service:<caller>` and an invalid `X-Sandman-Actor` is rejected with 400. A manual trigger stores the actor in the workflow's `trigger`, and the executor passes it into A2A **message metadata as `sandman.actor`** — for manual triggers only.
+- **`actor_from_metadata(caller, metadata)`** accepts `sandman.actor` **only from the `orchestrator`**; any other caller that sets it raises `PermissionError`, which the executor reports as `SkillError("FORBIDDEN")`; the skill executors put it on `SkillContext.actor` (and into the telemetry/log context). This is the second trusted forwarder.
 - **query-service as a receiver**: it verifies inbound tokens with the same `TokenVerifier` and distinguishes plugin callers by the `plugin:` prefix; `GET /v1/status` additionally rejects plugins and non-admin users (operators/services only). Plugin callers reaching `POST /v1/query/cypher` present their own service token (`svc_token_<plugin>`, mounted for plugin containers) and are confined to granted projects — the read path plugin detectors use, since plugins never touch the KG directly.
-- **`X-Sandman-Roles`** is currently informational: owners record the actor but do not parse the roles header; authorization stays with the query-service.
+- **`X-Sandman-Roles`** is not sent any more: owners trust only the actor, and authorization stays with the query-service.
 
 ## Console sessions and CSRF
 
@@ -175,10 +179,15 @@ The CLI (`tools/cli`, `sandman`) uses a **personal token** from `SANDMAN_TOKEN` 
 ## Focused tests
 
 - **Authorization matrix** (`services/query-service/tests/test_authz.py`): every operation × caller kind (anonymous, stranger, viewer, triager, maintainer, admin, service, two plugins with different grants, `maxRole`-capped token, project-scoped token, project-scoped admin token), asserting ok/401/403/404 plus contract-validated responses; `test_every_operation_is_covered` pins the matrix to `x-sandman-min-role`.
-- **Forwarding** (`test_api.py`): owners receive actor/roles built from the principal, never the client's forged headers; service callers are forwarded without actor; unreadable projects are 404 like missing ones; owner 401 → 503; token lifecycle, restricted tokens cannot mint tokens; login rate limit 429; bootstrap admin `must_change_password`.
+- **Forwarding** (`test_api.py`): owners receive the actor built from the principal and no roles header, never the client's forged headers; service callers are forwarded without actor; unreadable projects are 404 like missing ones; owner 401 → 503; token lifecycle, restricted tokens cannot mint tokens; login rate limit 429; bootstrap admin `must_change_password`.
 - **Queries** (`test_query.py`): unscoped Cypher is admin-only (service, plugin, project-scoped admin tokens → 403); plugin grants (`stub` granted one project → 404 elsewhere, `other` with `"*"` → 200).
 - **Console** (`test_console.py`): cookie flags, CSRF 403, session revocation, expired/idle sessions rejected, forced password change.
 - **Libraries**: `test_units.py` (TokenVerifier, `require_service` 401/403, `trusted_actor` 403, `actor_from_metadata`) and `LibraryTest.serviceAuthVerifiesTokensAndForwarders` (Java equivalent).
 - **Owners**: extraction-agent `test_intake_rejections_and_actor` (actor forwarded by query-service, rejected from others), inconsistency-agent `AgentTest` (401/403/404 matrix, actor required on transitions, 403 when another service sends the header).
 
+<!-- openwiki: broken internal link [/openwiki/services/query-service.md] link "/openwiki/services/query-service.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/architecture/agent-libraries.md] link "/openwiki/architecture/agent-libraries.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/concepts/plugins.md] link "/openwiki/concepts/plugins.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/integrations/cli.md] link "/openwiki/integrations/cli.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/operations/deployment.md] link "/openwiki/operations/deployment.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 Related pages: [Query Service](/openwiki/services/query-service.md), [Agent Libraries](/openwiki/architecture/agent-libraries.md) (A2A auth modes and the library surface), [Plugins](/openwiki/concepts/plugins.md) (inbound tokens and plugin obligations), [CLI](/openwiki/integrations/cli.md), [Deployment](/openwiki/operations/deployment.md) (secret distribution).

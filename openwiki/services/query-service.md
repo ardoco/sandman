@@ -3,28 +3,37 @@ type: service
 title: Query Service
 description: SANDMAN's only user entry point — the bearer-token REST API with per-operation minimum roles from the OpenAPI contract, the server-rendered console on session cookie sandman_session with CSRF and forced password change, the SQLite user store (Argon2id, tokens, sessions), trusted forwarding of owner operations with X-Sandman-Actor/X-Sandman-Roles, and the CSV exports.
 tags: [query-service, rest-api, console, security, authorization, sqlite, argon2id, sessions, csrf, trusted-forwarding, exports, fastapi]
-verified:
-  - by: openwiki/0.5.2
-    at: 2026-10-07T15:57:21.237Z
 sources:
   - id: openwiki-source-35182ee8f64d31aff02523fa
     resource: repo://adr/0011-inconsistency-console.md
   - id: openwiki-source-4da1ab3f4798b618c249e97e
     resource: repo://config/query/intents.yaml
+  - id: openwiki-source-2f1f2b2f4828c37359014701
+    resource: repo://config/query/strategies.yaml
   - id: openwiki-source-347cd1bc79ebcafdfaf73fed
     resource: repo://contracts/openapi/query-service.yaml
   - id: openwiki-source-39b446fb18e7ddf4812ef534
     resource: repo://deploy/docker-compose.yml
   - id: openwiki-source-bfaf1c3841bd3549fa1c83bb
     resource: repo://services/query-service/src/sandman_query/app.py
+  - id: openwiki-source-4668cf21e6f05c0f5bdf50f4
+    resource: repo://services/query-service/src/sandman_query/asof.py
   - id: openwiki-source-7e0629d0109d19bda8129731
     resource: repo://services/query-service/src/sandman_query/auth.py
   - id: openwiki-source-f14c1493649db043ba70fcc0
     resource: repo://services/query-service/src/sandman_query/console.py
   - id: openwiki-source-5fabac280b99cd9ce90ebe19
     resource: repo://services/query-service/src/sandman_query/forward.py
+  - id: openwiki-source-381f3e29aea34d01121b1ba6
+    resource: repo://services/query-service/src/sandman_query/guard.py
+  - id: openwiki-source-36a212761673ad293c38155f
+    resource: repo://services/query-service/src/sandman_query/impact.py
   - id: openwiki-source-83ec56ee1ec8adf43162399d
     resource: repo://services/query-service/src/sandman_query/migrations/001_init.sql
+  - id: openwiki-source-efe2e4cff10362606ea383c9
+    resource: repo://services/query-service/src/sandman_query/migrations/002_suggestions.sql
+  - id: openwiki-source-b507d63a7ae28ffb3e65531c
+    resource: repo://services/query-service/src/sandman_query/nl.py
   - id: openwiki-source-315a45623f5b5671a76979fd
     resource: repo://services/query-service/src/sandman_query/query.py
   - id: openwiki-source-a4f0afe9a5f104f52641f682
@@ -33,8 +42,14 @@ sources:
     resource: repo://services/query-service/src/sandman_query/service.py
   - id: openwiki-source-68bcf44102c7c839fd093ae5
     resource: repo://services/query-service/src/sandman_query/store.py
+  - id: openwiki-source-2be999dd51ac7074837d757f
+    resource: repo://services/query-service/src/sandman_query/suggest.py
+  - id: openwiki-source-9a015d94e54302af2a06d1bf
+    resource: repo://services/query-service/src/sandman_query/synthesis.py
   - id: openwiki-source-45503082591f50847eded8cc
     resource: repo://services/query-service/src/sandman_query/templates/base.html
+  - id: openwiki-source-24a8a9b35d3d57799aa012f5
+    resource: repo://services/query-service/src/sandman_query/traceview.py
   - id: openwiki-source-ca2eca3a61dab79ac5fed349
     resource: repo://services/query-service/tests/test_api.py
   - id: openwiki-source-7969a331644c6b43423ce961
@@ -43,260 +58,243 @@ sources:
     resource: repo://services/query-service/tests/test_console.py
   - id: openwiki-source-d6b665c505982b890c938d0b
     resource: repo://services/query-service/tests/test_query.py
-generated: { by: "openwiki/0.5.2", at: "2026-10-07T15:57:21.237Z" }
+generated: { by: "claude-code", at: "2026-11-15T13:04:40.428Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-15T13:04:40.428Z
 ---
 
 # Query Service
 
-The **query-service** (`sandman-query-service` 0.1.0, Python 3.13 / FastAPI, port 8000, `python -m sandman_query`) is the single front door for humans and machines: everything a user can do — manage their account and tokens, administer users and project memberships, upload snapshots, triage inconsistencies, trigger workflows, query the knowledge graph, export results — happens through it, either on the REST API (`/v1/*`, **bearer tokens only**) or in the server-rendered console (`/console/*`, session cookie). Owner services ([extraction-agent](/openwiki/services/extraction-agent.md), [inconsistency-agent](/openwiki/services/inconsistency-agent.md), [orchestrator](/openwiki/services/orchestrator.md)) are never user-facing; the query-service is the *policy decision point* that authenticates the caller, checks the operation's minimum role, and then forwards the operation with its **own** service token plus the actor identity (ADR-0013, option A: "built-in user store, one exposed port, role checks in one place").
+<!-- openwiki: broken internal link [/openwiki/services/extraction-agent.md] link "/openwiki/services/extraction-agent.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/inconsistency-agent.md] link "/openwiki/services/inconsistency-agent.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/orchestrator.md] link "/openwiki/services/orchestrator.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/tlr-agent.md] link "/openwiki/services/tlr-agent.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+The **query-service** (`services/query-service`, Python 3.13, FastAPI, port 8000) is the single front door for humans and machines. A user manages the account and tokens, administers users and project memberships, uploads snapshots, triages inconsistencies, reviews trace links, triggers workflows, queries the knowledge graph and exports results through it. The two surfaces are the REST API (`/v1/*`, bearer tokens only) and the server-rendered console (`/console/*`, session cookie). The [extraction agent](/openwiki/services/extraction-agent.md), the [inconsistency agent](/openwiki/services/inconsistency-agent.md), the [orchestrator](/openwiki/services/orchestrator.md) and the [TLR agent](/openwiki/services/tlr-agent.md) are never user-facing. The query-service is the policy decision point (ADR-0013, option A): it authenticates the caller, checks the minimum role of the operation, and forwards the operation with its own service token plus the actor identity.
 
-It publishes exactly one port in the deployment: the Caddy edge-proxy publishes `127.0.0.1:8080 → query-service:8000`; the service itself stays on the internal Docker network. The OpenAPI contract [contracts/openapi/query-service.yaml](repo://contracts/openapi/query-service.yaml) is authoritative — the FastAPI app is created with `docs_url=None, redoc_url=None, openapi_url=None`, so there is no generated spec; every operation's minimum role is declared there as `x-sandman-min-role` and loaded at startup.
+<!-- openwiki: broken internal link [/openwiki/integrations/mcp-server-and-skill.md] link "/openwiki/integrations/mcp-server-and-skill.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/integrations/cli.md] link "/openwiki/integrations/cli.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+The edge proxy publishes `127.0.0.1:8080` and forwards to `query-service:8000`. The service itself stays on the internal Docker network. The OpenAPI contract `contracts/openapi/query-service.yaml` is authoritative. The app disables `docs_url`, `redoc_url` and `openapi_url`, so no generated spec exists. Every operation declares its minimum role as `x-sandman-min-role`, and the service loads these roles at start. The [MCP server and skill](/openwiki/integrations/mcp-server-and-skill.md) and the [CLI](/openwiki/integrations/cli.md) are machine clients of this API.
 
-| Responsibility | Where |
-| --- | --- |
-| REST routes, health/ready/status, error mapping, ASGI wiring | `services/query-service/src/sandman_query/app.py` |
-| Console routes, Jinja2 rendering, CSRF, upload/ask pages | `services/query-service/src/sandman_query/console.py` |
-| Shared state: authentication, principals, login, owner forwarding, documents | `services/query-service/src/sandman_query/service.py` |
-| Trusted forwarding: owner HTTP clients, actor headers, `relay` | `services/query-service/src/sandman_query/forward.py` |
-| SQLite user store: users, memberships, tokens, sessions, last visits | `services/query-service/src/sandman_query/store.py` |
-| Roles/levels, `authorize`, `Principal`, login rate limiter, plugin grants | `services/query-service/src/sandman_query/auth.py` |
-| Guarded reads, NL intent stub, export assembly | `services/query-service/src/sandman_query/query.py` |
-| Read-only KG access, JSON conversion, result scope post-check | `services/query-service/src/sandman_query/reader.py` |
-| Cypher scope guard (ADR-0009 D-2) | `services/query-service/src/sandman_query/guard.py` |
+| Responsibility | Module in `src/sandman_query/` |
+|---|---|
+| REST routes, health, status, error mapping, ASGI middleware | `app.py` |
+| Console routes, CSRF, upload and ask pages | `console.py` |
+| Console graph explorer routes (session and project role required) | `graph_console.py` |
+| Shared state: authentication, login, owner forwarding, evidence, suggestions, workflows | `service.py` |
+| Principals, roles, `authorize`, login rate limiter, plugin grants | `auth.py` |
+| Owner HTTP clients, actor header, `relay`, problem responses | `forward.py` |
+| SQLite user store | `store.py` |
+| Guarded queries, intents, exports | `query.py` |
+| Read-only graph access | `reader.py` |
+| Cypher scope guard | `guard.py` |
+| Natural-language strategies: dispatch, `cypher`, `auto`, `graphrag`, `explore` | `nl.py`, `strategies/` |
+| Answer synthesis with citations | `synthesis.py` |
+| Time-aware queries (`asOf`) | `asof.py` |
+| Ingestion impact, trace viewer data | `impact.py`, `traceview.py` |
+| Resolution suggestions | `suggest.py` |
 
-The console decision is ADR-0011, option C: a server-rendered console in the query-service (FastAPI + Jinja2, autoescape on, vendored `htmx.min.js`, no own JavaScript) calling the owner REST APIs server-side with the authenticated actor. Consequences: no third language or build chain, role checks in one place, but limited interactivity and console releases coupled to the query-service.
+ADR-0011 (option C) puts the console in this service: FastAPI and Jinja2 with autoescape, vendored htmx, no own JavaScript. The consequence is no build chain and role checks in one place, but console releases follow the service releases.
 
 ## Entry points and configuration
 
-`build(env)` ([app.py](repo://services/query-service/src/sandman_query/app.py#L402-L418)) reads `Settings.from_env()` (shared `SANDMAN_*` settings: `service_token` always required, `kg_uri` required when no test reader is injected) plus service-specific variables read directly from the environment:
+`build(env)` reads the shared `SANDMAN_*` settings (`service_token` is always required, `kg_uri` unless a test reader is injected) and these service variables:
 
 | Variable | Meaning |
-| --- | --- |
-| `SANDMAN_USER_DB` | SQLite path of the user store (default `/data/users.db`; compose mounts the `query-data` volume) |
-| `SANDMAN_ADMIN_PASSWORD_FILE` | Bootstrap admin password; user `admin` is created **only when the store is empty**, with global role `admin` and `must_change_password = 1` |
-| `SANDMAN_COOKIE_SECURE` | `"true"` → `Secure` on session and login-CSRF cookies (behind TLS) |
-| `SANDMAN_EXTRACTION_URL` / `SANDMAN_INCONSISTENCY_URL` / `SANDMAN_ORCHESTRATOR_URL` | Owner base URLs; the map keys are fixed to the three owner names. An unset owner gets `http://unconfigured.invalid`, so calls fail into 503 rather than silently succeeding |
+|---|---|
+| `SANDMAN_USER_DB` | SQLite path of the user store. Default `/data/users.db`. |
+| `SANDMAN_ADMIN_PASSWORD_FILE` | Bootstrap password. The user `admin` is created only if the store has no user. It has the global role `admin` and must change the password. |
+| `SANDMAN_COOKIE_SECURE` | `true` sets `Secure` on the session and login cookies. |
+| `SANDMAN_EXTRACTION_URL`, `SANDMAN_INCONSISTENCY_URL`, `SANDMAN_ORCHESTRATOR_URL`, `SANDMAN_TLR_URL` | Owner base URLs. An unset owner gets `http://unconfigured.invalid`, so calls fail with 503. |
 
-`SANDMAN_SESSION_SECRET_FILE` is provisioned in compose but not read: sessions are opaque server-side rows, not signed cookies. Two config files are loaded once at startup from the config dir (compose: `/config`): `query/plugins.yaml` (plugin read grants) and `query/intents.yaml` (NL stub templates, each of which must pass the Cypher guard or startup fails). The minimum-role table comes from `contracts/openapi/query-service.yaml` via `load_min_roles`. Run directly with `uvicorn --factory sandman_query.app:build` or `python -m sandman_query` (port 8000); the Dockerfile copies `contracts/` into the image and sets `SANDMAN_CONTRACTS_DIR=/contracts`.
+Compose also sets `SANDMAN_SESSION_SECRET_FILE`. The query-service does not read it: sessions are opaque rows in SQLite. The service loads these files from the config directory at start:
 
-Lifespan wires `setup_logging`, and on shutdown closes the owner clients, the KG reader and the SQLite connection.
+| File | Content |
+|---|---|
+| `config/query/plugins.yaml` | Projects each plugin may read |
+| `config/query/intents.yaml` | Regex intents of the `cypher` strategy (five). Each template must pass the guard, or the start fails. |
+| `config/query/strategies.yaml` | Strategy switches and limits, `classifierThreshold`, `suggestions.enabled` |
+| `config/query/examples.yaml` | Few-shot examples of the `cypher` strategy (only entries not marked `split: test`) |
 
-## Authentication: bearer tokens only on the API
+<!-- openwiki: broken internal link [/openwiki/concepts/query-strategies.md] link "/openwiki/concepts/query-strategies.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/integrations/llm-gateway.md] link "/openwiki/integrations/llm-gateway.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/architecture/knowledge-graph.md] link "/openwiki/architecture/knowledge-graph.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+See [Query strategies](/openwiki/concepts/query-strategies.md). The LLM route table comes from `SANDMAN_LLM_MODELS_FILE` and the gateway settings (see [LLM gateway](/openwiki/integrations/llm-gateway.md)). Without them, only intents answer natural-language questions. Run with `uvicorn --factory sandman_query.app:build` or `python -m sandman_query`. The lifespan sets up logging and closes the owner clients, the graph reader and the SQLite connection at shutdown. The knowledge graph is Traverse. See [Knowledge graph](/openwiki/architecture/knowledge-graph.md).
 
-`Service.authenticate` ([service.py](repo://services/query-service/src/sandman_query/service.py#L141-L157)) resolves an `Authorization: Bearer …` header to a `Principal`:
+## Authentication
 
-1. Missing or non-bearer header → **401** with `WWW-Authenticate: Bearer`.
-2. The token is first checked against the shared `svc_tokens_verify` hash map (`TokenVerifier`): a hit is a **service** principal, or a **plugin** principal (`plugin:<id>`) when the caller name carries the `plugin:` prefix — plugin grants come from `config/query/plugins.yaml`.
-3. Otherwise the token is looked up as a **personal API token** in the user store (sha256 of the secret, unexpired, enabled user). A user whose `must_change_password` flag is set gets **403 "password change required"** even with a valid token; the principal carries the token's optional `projectId` scope and `maxRole` cap.
+`Service.authenticate` resolves the `Authorization: Bearer` header to a `Principal`:
 
-The session cookie is never consulted by `/v1/*`: `POST /v1/auth/login` *sets* the cookie and `POST /v1/auth/logout` *consumes* (revokes) it, and every other API route authenticates from the bearer header only — a stolen console cookie cannot drive the REST API (pinned by `test_login_sets_strict_httponly_cookie_and_v1_ignores_it`).
+1. A missing or non-bearer header gives 401 with `WWW-Authenticate: Bearer`.
+2. The shared service-token verifier runs first. A hit is a `service` principal, or a `plugin` principal (`plugin:<id>`) if the caller name has the prefix `plugin:`. Plugin grants come from `config/query/plugins.yaml`.
+3. Otherwise the token is a personal API token from the user store (sha256 of the secret, not expired, user enabled). If the user must change the password, the answer is 403 "password change required". The principal carries the optional `projectId` scope and `maxRole` cap of the token.
 
-Login (`POST /v1/auth/login`, shared with the console form) is rate-limited in memory: **5 failures per username or per client address within 15 minutes → 429** with `Retry-After: 900`. Password verification runs in a thread against the SQLite store; unknown usernames are hashed against a pre-computed dummy hash so timing does not reveal whether a user exists.
+<!-- openwiki: broken internal link [/openwiki/integrations/desktop-app.md] link "/openwiki/integrations/desktop-app.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+The session cookie is never read by `/v1/*`. `POST /v1/auth/login` sets it, and `POST /v1/auth/logout` revokes it. All other routes use the bearer header only. `POST /v1/auth/login-token` checks the password and returns a new personal token (`name` default `desktop`, optional project scope, role cap and expiry of at most 365 days). The [desktop app](/openwiki/integrations/desktop-app.md) uses it.
+
+<!-- openwiki: broken internal link [/openwiki/concepts/auth-and-roles.md] link "/openwiki/concepts/auth-and-roles.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+Login is rate-limited in memory: five failures per username or per client address within 15 minutes give 429 with `Retry-After: 900`. Password checks run in a thread. See [Auth and roles](/openwiki/concepts/auth-and-roles.md).
 
 ## Authorization
 
-The decision itself lives in [auth.py](repo://services/query-service/src/sandman_query/auth.py#L73-L88) and is documented with its trust model on [Auth and Roles](/openwiki/concepts/auth-and-roles.md): per-operation minimum role from the contract, caller-kind restrictions (plugins only `queryCypher`/`getSchema`, services read-only and excluded from the `USER_ONLY` account operations, admin operations require an *unrestricted* admin), and per-project levels where an unreadable project yields **404** (no existence leak) and an insufficient role **403**. The query-service's contribution is *where* the check runs: every API route calls `svc.check(who, op, projectId)` with the path's `projectId` when present; for object-addressed operations without a project in the path (`getInconsistency`, `transitionInconsistency`, `getWorkflow`) the object is fetched from the owner first and then authorized against the owner-reported `projectId` — so a hidden inconsistency is a 404 and the mutation is never forwarded. Two query-specific rules sit in the routes: `POST /v1/query/cypher` without a `projectId` requires an unrestricted global admin, and `POST /v1/auth/tokens` / `DELETE /v1/auth/tokens/{tokenId}` reject restricted tokens (project-scoped or role-capped) with 403 — restricted tokens cannot mint or revoke tokens.
+`auth.authorize` takes the minimum role from the contract and the caller kind:
+
+- A plugin may run only `queryCypher` and `getSchema`.
+- A service may only read. It cannot run the account operations or any operation above `viewer`.
+- An admin operation needs an unrestricted admin (global admin, token with no project and no role cap).
+- For a project operation, the effective level is the lower of the membership and the token cap. A project the caller cannot read gives 404. A too low role gives 403.
+
+Every route calls `svc.check(who, op, projectId)`. For operations addressed by object id (`getInconsistency`, `transitionInconsistency`, `getWorkflow`, `decideWorkflowApproval`) the service first reads the object from the owner. It then checks the role against the `projectId` of the owner. A hidden object gives 404, and the mutation is not forwarded. `POST /v1/query/cypher` without `projectId` needs an unrestricted admin. Restricted tokens get 403 on `POST /v1/auth/tokens` and `DELETE /v1/auth/tokens/{tokenId}`.
 
 ## Route inventory
 
-Minimum roles are `x-sandman-min-role` from [contracts/openapi/query-service.yaml](repo://contracts/openapi/query-service.yaml). Console routes (`/console/...`) are deliberately **not** part of the contract.
+Roles are `x-sandman-min-role` of the contract. Console routes are not part of the contract.
 
-| Area | Operation | Method and path | `x-sandman-min-role` |
-| --- | --- | --- | --- |
-| health | — | `GET /healthz`, `GET /readyz` | none (no auth) |
-| health | — | `GET /v1/status` | unrestricted admin or service caller (custom check, not the shared Status route) |
-| auth | `login` | `POST /v1/auth/login` | none (sets `sandman_session` cookie) |
-| auth | `logout` | `POST /v1/auth/logout` | session cookie |
-| auth | `me` | `GET /v1/auth/me` | `authenticated` |
-| auth | `listTokens` | `GET /v1/auth/tokens` | `authenticated` |
-| auth | `createToken` | `POST /v1/auth/tokens` | `authenticated` |
-| auth | `revokeToken` | `DELETE /v1/auth/tokens/{tokenId}` | `authenticated` |
-| admin users | `listUsers` | `GET /v1/admin/users` | `admin` |
-| admin users | `createUser` | `POST /v1/admin/users` | `admin` |
-| admin users | `updateUser` | `PATCH /v1/admin/users/{username}` | `admin` |
-| admin members | `putProject` | `PUT /v1/admin/projects/{projectId}` | `admin` (forwarded to extraction-agent) |
-| admin members | `putMember` | `PUT /v1/admin/projects/{projectId}/members/{username}` | `admin` |
-| admin members | `deleteMember` | `DELETE /v1/admin/projects/{projectId}/members/{username}` | `admin` |
-| projects | `listProjects` | `GET /v1/projects` | `authenticated` |
-| ingestions | `checkIngestion` | `POST /v1/projects/{projectId}/ingestions/check` | `maintainer` |
-| ingestions | `createIngestion` | `POST /v1/projects/{projectId}/ingestions` | `maintainer` |
-| workflows | `listWorkflows` | `GET /v1/projects/{projectId}/workflows` | `viewer` |
-| workflows | `createWorkflow` | `POST /v1/projects/{projectId}/workflows` | `maintainer` |
-| workflows | `getWorkflow` | `GET /v1/workflows/{workflowId}` | `viewer` |
-| inconsistencies | `listInconsistencies` | `GET /v1/projects/{projectId}/inconsistencies` | `viewer` |
-| inconsistencies | `getInconsistency` | `GET /v1/inconsistencies/{inconsistencyId}` | `viewer` |
-| inconsistencies | `transitionInconsistency` | `POST /v1/inconsistencies/{inconsistencyId}/transitions` | `triager` |
-| schema / query | `getSchema` | `GET /v1/schema` | `authenticated` |
-| schema / query | `queryCypher` | `POST /v1/query/cypher` | `viewer` (unscoped queries: unrestricted admin only) |
-| schema / query | `queryNl` | `POST /v1/query/nl` | `viewer` |
-| exports | `exportTraceLinks` | `GET /v1/projects/{projectId}/export/tracelinks` | `viewer` |
-| exports | `exportInconsistencies` | `GET /v1/projects/{projectId}/export/inconsistencies` | `viewer` |
+| Area | Operations | Minimum role |
+|---|---|---|
+| Health | `GET /healthz`, `GET /readyz` | none |
+| Status | `GET /v1/status` | unrestricted admin or service |
+| Auth | `login`, `loginToken`, `logout` | none (password or cookie) |
+| Account | `me`, `listTokens`, `createToken`, `revokeToken` | authenticated, user principals only |
+| Admin | `listUsers`, `createUser`, `updateUser`, `putProject`, `putMember`, `deleteMember` | admin |
+| Projects | `listProjects` | authenticated |
+| Ingestions | `checkIngestion`, `createIngestion` | maintainer |
+| Ingestion impact | `getIngestionImpact` | viewer |
+| Inconsistencies | `listInconsistencies`, `getInconsistency` | viewer |
+| | `transitionInconsistency`, `createSuggestion` | triager |
+| | `listSuggestions` | viewer |
+| Trace links | `reviewTraceLink` | triager |
+| Workflows | `listWorkflows`, `getWorkflow` | viewer |
+| | `createWorkflow`, `createRequest`, `decideWorkflowApproval` | maintainer |
+| Query | `getSchema`, `queryCypher`, `queryNl` | viewer |
+| Trace viewer | `GET /v1/projects/{projectId}/trace-view`, `.../trace-view/elements/{elementId}` | project role |
+| Exports | `exportTraceLinks`, `exportInconsistencies` | viewer |
 
-`GET /v1/projects` is the one place where the two databases meet: projects are read from the KG (`MATCH (p:Project)`), and each is kept only if `Principal.level(project)` is non-zero — so the KG owns the project list and the SQLite store owns the membership that decides which entries and which `role` the caller sees.
+`GET /v1/projects` joins the two databases. The project list comes from the knowledge graph. A project stays in the list only if `Principal.level(project)` is not zero, and the answer shows the effective role. `readyz` runs `RETURN 1` on the graph and a ping on the SQLite store, and answers 503 if one fails.
 
-## Trusted forwarding to owners
+## Forwarding to owners
 
-`Owners` ([forward.py](repo://services/query-service/src/sandman_query/forward.py#L21-L59)) holds one lazy `httpx.AsyncClient` per owner name (600 s timeout). `Owners.call` builds **every** header it sends: the query-service's own bearer token from `settings.service_token`, plus — only for user principals — `X-Sandman-Actor: user:<name>` and `X-Sandman-Roles` derived from the `Principal` (the effective role for the addressed project, plus `admin` for global admins). Nothing from the caller's request is copied, so a client-sent `X-Sandman-Actor`/`X-Sandman-Roles` never reaches an owner; the API test posts forged `user:root`/`admin` headers and asserts the owner saw `user:tina`/`triager` and the service token instead. Service and plugin principals have no actor (`Principal.actor` is only non-null for users), so their forwarded calls carry the service token alone. Owners accept the actor header only from the `query-service` caller (`ServiceAuth.trustedActor` in the Java lib, `trusted_actor` in the Python lib).
+`Owners.call` builds every header it sends: the query-service token and, for user principals only, `x-sandman-actor: user:<name>`. Nothing from the user request is copied. Roles are no longer sent. Each owner checks the actor header only from the caller `query-service`. A service or plugin principal has no actor, so its calls carry the token alone. One lazy `httpx.AsyncClient` exists per owner (timeout 600 s).
 
 ```mermaid
 sequenceDiagram
     participant U as User with personal token
     participant Q as query-service
     participant I as inconsistency-agent
-    U->>Q: POST transitions for one inconsistency, Bearer personal token
-    Q->>Q: authenticate and build the user Principal
-    Q->>I: GET the detail with Bearer service token
-    I-->>Q: 200 detail with projectId
-    Q->>Q: authorize triager on that projectId, 404 when unreadable
-    Q->>I: POST transition with X-Sandman-Actor user name and X-Sandman-Roles triager
-    I->>I: trustedActor accepts the header only from the query-service caller
-    I-->>Q: 200 updated detail
-    Q-->>U: 200 relayed detail
+    U->>Q: POST transition, Bearer personal token
+    Q->>Q: authenticate, build the user Principal
+    Q->>I: GET detail with the service token
+    I-->>Q: detail with projectId
+    Q->>Q: authorize triager on that project, 404 if unreadable
+    Q->>I: POST transition with x-sandman-actor
+    I-->>Q: updated detail
+    Q-->>U: relayed detail
 ```
 
-Figure: the two-step transition — fetch to learn the project, authorize against it, then forward the mutation with the actor.
+Figure: the two-step transition. Fetch to learn the project, authorize, then forward with the actor.
 
-Two failure mappings make the forwarding semantics precise:
+- `relay` passes the owner status and body through. A 401 of the owner becomes 503 "owner rejected the query-service token".
+- `Service.forward` turns an unreachable owner into 503 `<owner> unavailable: <ExceptionType>`.
 
-- **`relay`** ([forward.py](repo://services/query-service/src/sandman_query/forward.py#L62-L66)) passes an owner's status and body through unchanged — except **401**, which becomes **503 `application/problem+json` "owner rejected the query-service token"**: a broken trust relationship between the services is *our* problem, not the user's. Other owner problems (403, 409, 422 …) reach the caller unchanged, including their `application/problem+json` content type.
-- **`Service.forward`** wraps `Owners.call` and converts any `httpx.HTTPError` (unreachable/unconfigured owner) into **503** `"<owner> unavailable: <ExceptionType>"`.
+| Operation | Owner call | Note |
+|---|---|---|
+| `putProject` | extraction-agent `PUT /v1/projects/{id}` | JSON relayed |
+| `checkIngestion` | extraction-agent `POST .../ingestions/check` | manifest relayed |
+| `createIngestion` | extraction-agent `POST .../ingestions` | needs `multipart/form-data` (else 400). The body is streamed and never buffered. |
+| Inconsistency operations | inconsistency-agent | list forwards only the known filter parameters |
+| `createWorkflow` | orchestrator `POST /v1/workflows` | the service sets `projectId` in the body. The types are `full`, `extract`, `tlr`, `detect`. |
+| `createRequest` | orchestrator `POST /v1/requests` | free text for the LLM planner. The planner is off by default, so this gives 501 then. |
+| `decideWorkflowApproval` | orchestrator `POST /v1/workflows/{id}/approval` | The orchestrator accepts the decision only from a user actor. |
+| `listWorkflows`, `getWorkflow` | orchestrator | list forwards `status`, `limit`, `cursor` |
 
-Per-operation forwarding details that matter:
+## Inconsistency evidence, review and suggestions
 
-| Operation | Owner call | Notes |
-| --- | --- | --- |
-| `putProject` | extraction-agent `PUT /v1/projects/{projectId}` | body relayed as JSON |
-| `checkIngestion` | extraction-agent `POST /v1/projects/{projectId}/ingestions/check` | manifest JSON relayed |
-| `createIngestion` | extraction-agent `POST /v1/projects/{projectId}/ingestions` | requires `multipart/form-data` (400 otherwise) and **streams** the body (`request.stream()`), forwarding `content-type`/`content-length`; the archive is never buffered in the query-service |
-| `listInconsistencies` | inconsistency-agent `GET /v1/projects/{projectId}/inconsistencies` | only the query params `status, type, severity, artifactId, changedSince, limit, cursor` are forwarded — anything else is dropped |
-| `getInconsistency` | inconsistency-agent `GET /v1/inconsistencies/{id}` | owner 404 relayed; 200 → authorize against its `projectId` |
-| `transitionInconsistency` | inconsistency-agent `POST /v1/inconsistencies/{id}/transitions` | detail fetch first (see the diagram); non-200 detail is relayed as-is, the POST then carries the body and the project-derived roles header |
-| `listWorkflows` | orchestrator `GET /v1/workflows` | the query-service adds `projectId` and forwards only `status, limit, cursor` |
-| `createWorkflow` | orchestrator `POST /v1/workflows` | the query-service **injects** `projectId` into the body (the caller cannot choose a different project), then relays the 202 |
-| `getWorkflow` | orchestrator `GET /v1/workflows/{id}` | fetched with no project; owner 404 relayed; a 200 is re-authorized against the workflow's `projectId` |
+- The detail of an inconsistency carries evidence that the service reads from the graph: the detected and current state of the involved elements, up to 30 trace links, the runs and the revisions. Every statement is anchored to the project. If the graph read fails, the detail is returned without evidence.
+- `reviewTraceLink` confirms or rejects a trace link. The service forwards the review to the TLR agent.
+- `createSuggestion` is off by default (`suggestions.enabled` in `strategies.yaml`, else 501). It accepts only open inconsistencies of severity warning or error (409 or 422 otherwise). The LLM returns at most five suggestions and five questions, each citing evidence ids. The result is advice only. The service records it in the `suggestions` table with the actor, the route, the model and a prompt hash. It writes nothing to the graph and changes no status.
 
-## The console
+## Queries
 
-`build_router(svc)` ([console.py](repo://services/query-service/src/sandman_query/console.py#L131-L490)) mounts everything under `/console`, renders Jinja2 templates with autoescape (XSS attempts from owner data come back escaped — asserted by `test_data_is_escaped`), and serves `/static` (a stylesheet and the vendored htmx 2.0.4) as the only script, configured in `base.html` with `allowEval: false` and `hx-boost` for page navigation. The ADR-0011 end-to-end confirmation is the triage loop: list → detail → transition → event published → history visible.
+<!-- openwiki: broken internal link [/openwiki/concepts/cypher-guard.md] link "/openwiki/concepts/cypher-guard.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+All graph reads use one path: `Runner`, then the [Cypher guard](/openwiki/concepts/cypher-guard.md), then `Reader`, then a scope check of the result. `Reader` runs every statement in a driver read transaction with a timeout, so a write fails even if the guard is bypassed.
 
-**Sessions and CSRF.** Every console request resolves a session through `ctx_dep` ([console.py](repo://services/query-service/src/sandman_query/console.py#L140-L165)): the `sandman_session` cookie is looked up in the store (live session of an enabled user, absolute + idle expiry, `last_seen` touched); no session → **303 to `/console/login`**. Every form POST goes through `form()`, which 403s unless the posted `csrf` token matches the session's token with `hmac.compare_digest` — this covers the login form too, which uses a separate pre-login cookie (`sandman_login_csrf`, HttpOnly + SameSite=Strict, set by `GET /console/login`). Session and login cookies are `HttpOnly`, `SameSite=Strict`, path `/`, `Secure` when `SANDMAN_COOKIE_SECURE=true`. Session revocation is server-side: logout deletes the row, so replaying the old cookie value does not work.
+- `POST /v1/query/cypher` binds `$projectId` itself and rejects the caller parameters `projectId`, `cypher` and `timeout`. It adds `LIMIT {limit+1}` if the statement has none, and sets `truncated` if more rows exist. Defaults: limit 200 (at most 1000), timeout 10 s (at most 30 s). Users and plugins get a lower timeout cap than services. A memory-limit error of the graph database gives 422.
+<!-- openwiki: broken internal link [/openwiki/concepts/query-strategies.md] link "/openwiki/concepts/query-strategies.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+- `POST /v1/query/nl` takes `question`, `strategy` (`auto`, `cypher`, `graphrag`, `explore`), `mode` (`answer`, `cypher-only`), `execute`, `asOf` and `asOfRevision`. A strategy that is disabled gives 501. The strategies and their limits are on [Query strategies](/openwiki/concepts/query-strategies.md).
+- If rows exist and an LLM is available, `synthesis.py` adds a short answer. Only ids of the returned rows may be cited. If the synthesis fails, the rows are returned with a warning.
+- `asOf` and `asOfRevision` read the artifact versions that were current after one ingestion. The result carries a warning that the answer is historical. The `cypher` strategy rejects statements that cannot read versions.
+- `GET /v1/schema` returns `contracts/kg/schema.yaml`. The prompt of the `cypher` strategy is generated from the same file.
+- `getIngestionImpact` returns the changed elements of one ingestion and the elements of other artifacts that they affect (depth 1 to 4, limit up to 1000). `trace-view` returns current elements, active links and findings of one project (at most 5000 elements and 5000 links).
 
-**Forced password change.** A user with `must_change_password` set is redirected to `/console/password` from every console page except the password and logout pages ([console.py](repo://services/query-service/src/sandman_query/console.py#L154-L155)); the password page requires the current password, at least 12 characters and a change of value, and completing it revokes the session and forces re-login. The bootstrap admin therefore cannot reach any project data before changing the password. The same flag blocks personal API tokens with 403, so a fresh admin or a user whose password another admin reset is effectively read-only until they change it.
+## Exports
 
-**Middleware.** The ASGI `Middleware` ([app.py](repo://services/query-service/src/sandman_query/app.py#L52-L71)) adds `content-security-policy: default-src 'self'` to every response whose path starts with `/console` or `/static`, and counts in-flight requests for `/v1/status` — except the `QUIET` paths `/healthz`, `/readyz` and `/v1/status` themselves, which are not counted (a status request must not make the service look busy).
+Exports read the graph directly with fixed statements.
 
-**Pages.**
+- `GET /v1/projects/{projectId}/export/tracelinks` returns active trace links between current artifact versions. Filters: `approach`, `minConfidence`, `includeRejected`. The default format is CSV. `format=json` drops empty fields.
+- `GET /v1/projects/{projectId}/export/inconsistencies` returns the inconsistency details. The default format is JSON. CSV has one row per inconsistency.
 
-| Route | Page |
-| --- | --- |
-| `GET /console` → `/console/projects` | project overview |
-| `GET/POST /console/login`, `POST /console/logout`, `GET/POST /console/password` | session lifecycle |
-| `GET /console/projects` | per project: status counts, "new since last visit" badge, last workflow status, links to Ask/Workflows/Upload (Upload only for maintainers) |
-| `GET /console/projects/{p}/inconsistencies` | filterable list (status, severity, type, artifactId; sort by severity or `updatedAt`), paginated with the owner cursor; recording the visit |
-| `GET /console/inconsistencies/{id}`, `POST /console/inconsistencies/{id}/transition` | detail with evidence, involved elements, history; transition form for triagers+ |
-| `GET/POST /console/projects/{p}/upload` | archive upload (see below) |
-| `GET/POST /console/projects/{p}/ask` | NL question |
-| `GET/POST /console/projects/{p}/workflows` | workflow list and trigger (maintainers+) |
-| `GET/POST /console/tokens`, `POST /console/tokens/{id}/revoke` | own personal API tokens |
-| `GET /console/admin`, `POST /console/admin/users`, `.../users/{u}/disabled`, `.../users/{u}/password`, `POST /console/admin/members`, `POST /console/admin/members/remove` | admin-only user and membership management |
+<!-- openwiki: broken internal link [/openwiki/concepts/inconsistency-lifecycle.md] link "/openwiki/concepts/inconsistency-lifecycle.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+The mirrored `allowedTransitions` come from the lifecycle table in `query.py` (see [Inconsistency lifecycle](/openwiki/concepts/inconsistency-lifecycle.md)). Errors are `application/problem+json` for API paths. The console has its own error page. A validation error gives 400 with an `errors` list.
 
-Three console behaviors are worth knowing:
+## Console
 
-- **Degraded project overview.** The projects page calls *both* owners per project (counts, changed-since, latest workflow); if an owner is down the exception is caught and the page still renders, with the workflow column showing `unavailable` ([console.py](repo://services/query-service/src/sandman_query/console.py#L245-L257)).
-- **Last-visit badges.** `last_visits` (SQLite) stores per-user, per-project visit timestamps. The list page reads the previous visit, then records the new one, and marks items `is_new` when `updatedAt` is newer and the status is `OPEN`/`REOPENED`; the projects page asks the owner for `changedSince=<visit>` to count the badge. This is the "users are informed" channel of ADR-0011, alongside the structured `notification` log events the inconsistency-agent writes.
-- **Upload builds the manifest server-side.** The upload page is the only place where the query-service inspects user content: `archive_manifest` streams a zip or tar(.gz), rejecting symlinks, non-regular files, absolute paths, `..` segments, duplicates and more than `MAX_FILES = 20000` entries, and computes a sha256 per file; `kind_rules` parses the `glob = kind[:format]` lines against the fixed kind set. It then assembles the manifest (`mode`, `files`, `kindRules`, optional `sourceRevision`) and forwards it as a multipart `manifest` + `archive` pair to the extraction-agent — the same two-call contract the [CLI](/openwiki/integrations/cli.md) uses, minus the deduplication pre-check.
+`build_router` mounts the console under `/console` with Jinja2 autoescape. The ASGI middleware adds `content-security-policy: default-src 'self'` to `/console` and `/static`. It counts in-flight requests for `/v1/status`, except on `/healthz`, `/readyz` and `/v1/status`.
 
-## The user store (SQLite)
+- **Sessions and CSRF.** Every page resolves a session from the `sandman_session` cookie. No session gives a redirect to `/console/login`. Every form POST needs a CSRF token that matches the session. The login form uses the cookie `sandman_login_csrf`. Cookies are `HttpOnly` and `SameSite=Strict`, and `Secure` if configured. Logout deletes the session row.
+- **Forced password change.** A user who must change the password sees only `/console/password` and logout. The new password has at least 12 characters. The change revokes the sessions.
+- **Projects page.** It shows counts, the new-since-last-visit badge and the last workflow state. If an owner is down, the page still renders and the workflow column shows "unavailable".
+- **Pages.** Projects, inconsistency list (filter, sort, owner cursor), inconsistency detail with evidence and transition form, suggestions, trace link list and review, upload, ask, workflows, impact of an ingestion, graph explorer, own tokens and admin.
+- **Last visits.** The `last_visits` table stores per user and project the time of the last visit. It drives the new-since badge.
+- **Upload.** The only place where the service reads user content. It streams a zip or tar archive and rejects links, non-regular files, absolute paths, `..` segments, duplicates and more than 20 000 entries. It computes sha256 per file, builds the manifest and sends manifest and archive to the extraction-agent.
+- **Graph explorer.** `graph_console.py` offers JSON routes (start, expand, path, query) over the shared graph service. User statements pass the scoped guard. `Run` and `Ingestion` nodes stay hidden for non-admin users.
 
-`UserStore` ([store.py](repo://services/query-service/src/sandman_query/store.py#L33-L210)) is a single SQLite connection (`autocommit=True`, `check_same_thread=False`, `PRAGMA foreign_keys = ON`). Migrations are the sorted `*.sql` files in `migrations/`, applied in filename order with `PRAGMA user_version` as the schema version — re-opening a database applies nothing twice. All methods are synchronous and fast; callers run password hashing (`asyncio.to_thread`) off the event loop.
+## User store
 
-```mermaid
-erDiagram
-    users ||--o{ memberships : "role per project"
-    users ||--o{ tokens : "personal API tokens"
-    users ||--o{ sessions : "console sessions"
-    users ||--o{ last_visits : "project visits"
-    users {
-        string username PK
-        string password_hash
-        string global_roles
-        int disabled
-        int must_change_password
-        string created_at
-    }
-    memberships {
-        string project PK
-        string username PK
-        string role
-    }
-    tokens {
-        string id PK
-        string username
-        string secret_sha256
-        string project_id
-        string max_role
-        string expires_at
-        string last_used_at
-    }
-    sessions {
-        string id_sha256 PK
-        string csrf
-        string expires_at
-        string last_seen
-    }
-    last_visits {
-        string username PK
-        string project PK
-        string visited_at
-    }
-```
+`UserStore` is one SQLite connection. Migrations are the sorted `migrations/*.sql` files, and `PRAGMA user_version` tracks the state.
 
-Figure: the five tables of `SANDMAN_USER_DB` (migration [001_init.sql](repo://services/query-service/src/sandman_query/migrations/001_init.sql)); memberships and tokens cascade on user deletion.
+| Table | Content |
+|---|---|
+| `users` | username, Argon2id hash, global roles, disabled, must-change flag |
+| `memberships` | role (`viewer`, `triager`, `maintainer`) per project and user |
+| `tokens` | sha256 of the secret, optional project scope, optional role cap, expiry, last use |
+| `sessions` | sha256 of the session id, CSRF token, expiry, last seen |
+| `last_visits` | last visit per user and project |
+| `suggestions` | recorded advice (migration `002_suggestions.sql`) |
 
-Invariants and lifecycle:
-
-- **Passwords** are Argon2id (`argon2-cffi PasswordHasher`); only the hash is stored and unknown users are hashed against a dummy hash for constant work.
-- **Personal tokens** are `"sdm_" + token_urlsafe(32)`; only the sha256 of the secret is stored (unique), with a name, optional `project_id` scope, optional `max_role` cap (`viewer|triager|maintainer`), optional `expires_at`, and `last_used_at` recorded by `find_token` on every use. `find_token` matches only unexpired tokens of enabled users.
-- **Sessions** store the sha256 of the session id plus its CSRF token; valid for **12 h absolute** (`SESSION_TTL`) and **2 h idle** (`SESSION_IDLE`), each lookup touching `last_seen`.
-- **Revocation coupling**: disabling a user or changing their password (`update_user`) deletes all their sessions; a password reset by another admin sets `must_change_password` (self-service resets do not); disabling also fails `find_token`/`verify_password`.
-- **Users created by an admin always start with `must_change_password = 1`.**
-- `/readyz` pings Memgraph (`RETURN 1`) and the SQLite store, reporting both as `checks` and 503 when either is down.
-
-## Queries and exports
-
-All KG reads go through one path: `Runner` ([query.py](repo://services/query-service/src/sandman_query/query.py#L92-L142)) → the Cypher guard → `Reader` (driver **read** transaction) → post-hoc scope check. The full pipeline, error mapping, limits and the NL stub are documented on [Cypher Guard and NL Querying](/openwiki/concepts/cypher-guard.md); the query-service-specific facts:
-
-- `POST /v1/query/cypher` binds `$projectId` itself, rejects caller params named `projectId`, `cypher` or `timeout`, caps the timeout at 10 s for users and 30 s for services/plugins, appends `LIMIT {limit+1}` when the statement has no LIMIT and always `QUERY MEMORY LIMIT` (default `100 MB`), and reports `truncated` when `limit+1` rows came back.
-- `POST /v1/query/nl` is the M0 regex-intent stub: `config/query/intents.yaml` maps whole-question regexes to fixed anchored Cypher templates (five intents: untraced-requirements, links-of, open-inconsistencies, components-without-documentation, changes-since); an unmatched question is 422 with the supported intents listed. `mode: cypher-only` or `execute: false` returns the generated Cypher without running it.
-- `GET /v1/schema` returns `contracts/kg/schema.yaml` as JSON, loaded once at startup — the KG contract the guard and NL templates are grounded in.
-- **Exports read the KG directly** (not through the owners) with the service's own fixed templates at the service timeout:
-  - `GET /v1/projects/{projectId}/export/tracelinks` — active TraceLinks whose source and target resolve to *current* artifact versions, with `approach`, `minConfidence` and `includeRejected` filters; default `format=csv`, `format=json` returns the raw row objects. The CSV has the **fixed column set** `source_key,target_key,link_type,approach,approach_version,confidence,status,run_id`.
-  - `GET /v1/projects/{projectId}/export/inconsistencies` — InconsistencyDetail documents assembled like the inconsistency-agent's detail view (properties, `involved` elements/links with artifact paths, `evidence`, `history`, mirrored `allowedTransitions` from the ADR-0007 lifecycle table in [query.py](repo://services/query-service/src/sandman_query/query.py#L25-L32)); default `format=json`, `format=csv` produces one row per inconsistency with the fixed columns `id,type,severity,title,status,verification,detector,detectorVersion,confidence,createdAt,updatedAt` plus `involved` and `history` as JSON cells.
-- `GET /v1/status` is the query-service's own variant of the shared status endpoint: it allows only unrestricted admins and service callers (plugins and ordinary users get 403) and reports the `StatusTracker` snapshot; `activeTasks` is the in-flight request count from the middleware.
-
-Errors are uniformly `application/problem+json`: the app's `HTTPException` handler renders problems for API paths and the console error template for `/console` paths (a 303 exception becomes the redirect), and `RequestValidationError` becomes a 400 problem with a `loc`-joined `errors` list.
+- Personal tokens start with `sdm_`. Only the sha256 is stored. `find_token` accepts only unexpired tokens of enabled users.
+- A session lives 12 hours at most and ends after 2 idle hours.
+- Disabling a user or changing the password deletes the sessions of the user. A reset by another admin sets the must-change flag.
+- A user created by an admin must change the password at the first login.
 
 ## Extension points
 
-- **Adding an API operation**: declare it in `contracts/openapi/query-service.yaml` with an `x-sandman-min-role` (a route whose operationId is missing from the contract fails with a `KeyError` in `authorize`, and `test_authz.py::test_every_operation_is_covered` asserts the matrix covers exactly the declared operations), add the route in `app.py`, and extend the caller-kind matrix in the authorization test.
-- **Granting a plugin read access**: `config/query/plugins.yaml` (`{plugin-id: [project, ...] | "*"}`) — the only place plugin visibility is configured, loaded once at startup.
-- **New NL intents**: append to `config/query/intents.yaml`; templates must pass the guard at load time or the service refuses to start.
-- **New user-store schema**: add `NNN_*.sql` to `migrations/` (applied by `PRAGMA user_version` order); the compose `query-data` volume persists it across restarts.
-- **Replacing the console**: the triage REST contract is the boundary; the console can be swapped without changing owners (ADR-0011).
+- **New API operation.** Declare it in `contracts/openapi/query-service.yaml` with `x-sandman-min-role`. Add the route in `app.py`. `test_authz.py` checks that the matrix covers exactly the declared operations.
+- **Plugin read access.** Edit `config/query/plugins.yaml`.
+- **New intent or example.** Edit `config/query/intents.yaml` or `examples.yaml`.
+<!-- openwiki: broken internal link [/openwiki/concepts/query-strategies.md] link "/openwiki/concepts/query-strategies.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+- **New strategy.** Register a function in `NlService.strategies` and add its switch to `strategies.yaml` (see [Query strategies](/openwiki/concepts/query-strategies.md)).
+- **New user-store schema.** Add `NNN_*.sql` to `migrations/`.
 
-## Tests that pin this behavior
+## Tests
 
-- [test_api.py](repo://services/query-service/tests/test_api.py) — login cookie flags and `/v1` ignoring it, rate limiting, token lifecycle (secret shown once, hash-only storage, restricted tokens cannot mint/revoke, expiry), disabled/must-change users, admin user and membership management, project listing confinement, and the forwarding contract: forged actor headers never reach the owner, service callers forward without actor, hidden inconsistencies are 404 with nothing forwarded, owner 409/401 → 409/503, unreachable owner → 503, multipart upload streamed verbatim, workflow bodies get `projectId` injected, `build(env)` from environment.
-- [test_authz.py](repo://services/query-service/tests/test_authz.py) — the full operation × caller matrix (anonymous, stranger, viewer, triager, maintainer, admin, service, two plugins, and capped/project-scoped tokens), asserting expected status codes and problem+json on denials, plus coverage of every contract operation.
-- [test_console.py](repo://services/query-service/tests/test_console.py) — CSP and cookie flags, CSRF on every form, forced bootstrap password change, expired/idle sessions, XSS escaping, transition form and 409 rendering, viewer restrictions, 404 for unreadable projects, last-visit badge, upload manifest and archive rules, ask page, workflow trigger, token management, administration.
-- [test_query.py](repo://services/query-service/tests/test_query.py) — cypher binding/limits/reserved params/guard rejection/truncation/scope-violation logging, unscoped queries admin-only, plugin grants, per-kind timeout caps, NL intents and modes, schema, exports, `/v1/status` in-flight counting.
-- [test_memgraph.py](repo://services/query-service/tests/test_memgraph.py) — the same read path, guard corpus, NL intents and exports against a real Memgraph 3.13.1 Testcontainer (skipped without Docker): project isolation, the read transaction blocking writes even with the guard bypassed, memory-limit and timeout behavior, export contents.
-- The walking skeleton ([tests/e2e/test_walking_skeleton.py](repo://tests/e2e/test_walking_skeleton.py)) drives the whole stack through the edge proxy: console login of the bootstrap admin, console-created tokens, `PUT /v1/admin/projects/...`, `sandman ingest`, role-separated triage (carol 403, bob 409 on stale, then 200), read isolation and the exports.
+`services/query-service/tests` covers these areas:
 
-## Related pages
+- `test_api.py`: cookie flags, rate limit, token lifecycle, admin operations, forwarding contract (forged headers never reach an owner, hidden objects give 404, owner errors map to 409 or 503).
+- `test_authz.py`: the full operation and caller matrix.
+- `test_auth_unit.py`: principal levels and the rate limiter.
+- `test_console.py`, `test_console_graph.py`, `test_console_graph_traverse.py`: CSP, cookies, CSRF, forced password change, upload rules, graph explorer.
+- `test_query.py`: binding, limits, reserved parameters, plugin grants, intents, exports, status.
+- `test_auto.py`, `test_graphrag.py`, `test_synthesis.py`, `test_asof.py`: the strategies and answer synthesis.
+- `test_guard.py`, `test_traverse.py`, `test_impact*.py`, `test_traceview*.py`, `test_evidence.py`, `test_suggest.py`, `test_import.py`: guard, real graph reads, impact, trace view, evidence, suggestions.
+- `security/`: the guard corpus, project isolation on the real graph, the `explore` strategy and the query path.
 
-- [Auth and Roles](/openwiki/concepts/auth-and-roles.md) — the credential planes, `Principal.level`, the `authorize` decision and the trusted-forwarder model this service implements.
-- [Cypher Guard and NL Querying](/openwiki/concepts/cypher-guard.md) — the guarded read pipeline behind `/v1/query/*` and the exports.
-- [Inconsistency Agent](/openwiki/services/inconsistency-agent.md) — the triage API whose lifecycle and actor contract the console drives.
-- [Orchestrator](/openwiki/services/orchestrator.md) — the workflow API forwarded by `listWorkflows`/`createWorkflow`/`getWorkflow`.
-- [SANDMAN CLI](/openwiki/integrations/cli.md) — the machine client of this API (ingest, workflows, export) behind the edge proxy.
+The e2e walking skeleton in `tests/e2e/test_walking_skeleton.py` drives the stack through the edge proxy.
+
+<!-- openwiki: broken internal link [/openwiki/concepts/auth-and-roles.md] link "/openwiki/concepts/auth-and-roles.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/concepts/cypher-guard.md] link "/openwiki/concepts/cypher-guard.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/concepts/query-strategies.md] link "/openwiki/concepts/query-strategies.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/inconsistency-agent.md] link "/openwiki/services/inconsistency-agent.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/orchestrator.md] link "/openwiki/services/orchestrator.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/integrations/cli.md] link "/openwiki/integrations/cli.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/integrations/mcp-server-and-skill.md] link "/openwiki/integrations/mcp-server-and-skill.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+Related pages: [Auth and roles](/openwiki/concepts/auth-and-roles.md), [Cypher guard](/openwiki/concepts/cypher-guard.md), [Query strategies](/openwiki/concepts/query-strategies.md), [Inconsistency agent](/openwiki/services/inconsistency-agent.md), [Orchestrator](/openwiki/services/orchestrator.md), [CLI](/openwiki/integrations/cli.md), [MCP server and skill](/openwiki/integrations/mcp-server-and-skill.md).

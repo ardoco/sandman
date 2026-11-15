@@ -3,12 +3,11 @@ type: service
 title: "llm-replay — LLM Record/Replay Proxy"
 description: The standalone Starlette proxy in front of the Bifrost LLM gateway that every SANDMAN LLM caller targets — live pass-through, strict record/replay keyed by RFC 8785 canonicalization of the request body, per-experiment JSONL cassettes, and a service-token-protected /v1/status.
 tags: [llm-replay, record-replay, cassettes, llm-gateway, reproducibility, adr-0010]
-verified:
-  - by: openwiki/0.5.2
-    at: 2026-10-07T15:57:21.237Z
 sources:
   - id: openwiki-source-2587ad9e2e04a4429721cac2
     resource: repo://adr/0010-minimal-agent-library.md
+  - id: openwiki-source-4d9d531b4c0126ed8ed03fc6
+    resource: repo://config/llm/models.yaml
   - id: openwiki-source-8ad278c7aa0a052486cb5d34
     resource: repo://contracts/common.schema.json
   - id: openwiki-source-4691baca8f0d9f568fc1abd7
@@ -27,11 +26,15 @@ sources:
     resource: repo://services/llm-replay/src/sandman_llm_replay/app.py
   - id: openwiki-source-41b4818cc1f039c2472862bd
     resource: repo://services/llm-replay/tests/test_app.py
-generated: { by: "openwiki/0.5.2", at: "2026-10-07T15:57:21.237Z" }
+generated: { by: "claude-code", at: "2026-11-15T13:04:40.428Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-15T13:04:40.428Z
 ---
 
 # llm-replay — LLM Record/Replay Proxy
 
+<!-- openwiki: broken internal link [/openwiki/integrations/llm-gateway.md] link "/openwiki/integrations/llm-gateway.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 **`llm-replay`** is the OpenAI-compatible proxy that sits in front of the [LLM gateway](/openwiki/integrations/llm-gateway.md). Every LLM call in the system — chat completions and embeddings from the Python services, the Java agents, LangChain4j running inside reused ArDoCo/LiSSA code, and plugged-in services — is addressed to `http://llm-replay:8000/openai` (`SANDMAN_LLM_BASE_URL` in the shared agent environment), never to the gateway directly. Depending on `SANDMAN_LLM_MODE` the proxy passes requests through unchanged (`live`), records gateway responses into per-experiment cassettes (`record`), or answers strictly from those cassettes (`replay`).
 
 ## Why it exists (ADR-0010, D-3)
@@ -44,7 +47,7 @@ Design ceilings accepted with D-3: **replay is strict** (a miss is an error, nev
 
 ## Runtime shape and entrypoints
 
-`llm-replay` is deliberately **standalone**: the uv workspace package `sandman-llm-replay` does not import the shared `sandman_agent` library — its only dependencies are `httpx`, `rfc8785`, `starlette` and `uvicorn` ([services/llm-replay/pyproject.toml](../../services/llm-replay/pyproject.toml)).
+`llm-replay` is deliberately **standalone**: the uv workspace package `sandman-llm-replay` does not import the shared `sandman_agent` library — its only dependencies are `httpx`, `pyyaml`, `rfc8785`, `starlette` and `uvicorn` ([services/llm-replay/pyproject.toml](../../services/llm-replay/pyproject.toml)).
 
 - `python -m sandman_llm_replay` builds the app from `Settings.from_env()` and starts uvicorn on `0.0.0.0:$PORT` (default `8000`); a configuration `ValueError` becomes a clean `SystemExit` with a message ([services/llm-replay/src/sandman_llm_replay/__main__.py](../../services/llm-replay/src/sandman_llm_replay/__main__.py)).
 - `sandman_llm_replay.app` exposes `app` lazily via a module `__getattr__`, so importing the module — as the tests do — requires no environment; uvicorn resolves `app` on demand.
@@ -58,6 +61,7 @@ The whole behavior lives in one file, [services/llm-replay/src/sandman_llm_repla
 | --- | --- | --- |
 | `SANDMAN_LLM_MODE` | `live` \| `record` \| `replay`; default `live` | any other value aborts startup (`invalid SANDMAN_LLM_MODE …`) |
 | `SANDMAN_LLM_UPSTREAM` | gateway OpenAI base URL, trailing `/` stripped; compose: `http://llm-gateway:8080/openai` | **required in `live` and `record`**; optional in `replay`, where it is never used |
+| `SANDMAN_LLM_MODELS_FILE` | path of `config/llm/models.yaml`; its `openrouterProviders` map pins providers (see below) | unset → no pins, but OpenRouter fallbacks stay disabled |
 | `SANDMAN_LLM_RECORDS_DIR` | cassette directory, default `/llm-records`; compose sets `/llm-records/${SANDMAN_EXPERIMENT:-default}` | created on startup in `record` mode |
 | `SANDMAN_SERVICE_VERIFY_FILE` | JSON mapping caller name → sha256(token); the values authorize `GET /v1/status` | unset → `/v1/status` always answers 401 |
 | `PORT` | uvicorn port, default `8000` | – |
@@ -104,6 +108,12 @@ flowchart TD
 Only **POST requests to `chat/completions` and `embeddings`** participate in record/replay. Anything else — `GET /openai/models`, other methods, unknown paths — is still forwarded upstream in `live` and `record` mode, but in `replay` mode it gets `404 replay_miss` without any upstream call: **in replay mode the proxy is strictly offline** and the gateway is never reached (which is also why `SANDMAN_LLM_UPSTREAM` is not required there).
 
 **Forwarding mechanics** are the same in every mode that reaches the upstream (`send`/`passthrough`): the method, query string and headers are preserved except the hop-by-hop set plus `host` and `content-length` (recomputed); the caller's `Authorization` header — the **gateway virtual key**, e.g. `sk-bf-…` — is forwarded unchanged. The proxy holds no keys of its own and does not authenticate the proxy path; only `/v1/status` needs a token. Responses stream back with `content-encoding` stripped (httpx already decoded the body), and the upstream client uses a 600 s total / 10 s connect timeout so long completions pass through.
+
+## OpenRouter provider pinning
+
+For a request whose `model` starts with `openrouter/`, `pin_provider` rewrites the body that goes upstream. It adds `extra_params.provider` with `allow_fallbacks: false` and, if `openrouterProviders` has an entry for the model (without the prefix), `order: [<provider>]`. It also sets the header `x-bf-passthrough-extra-params: true` so that the gateway forwards the extra parameters. A model without a pin gets a one-time `WARNING` log line and no fallback. Other models are not changed.
+
+The rewrite happens after the cassette key is computed, so pins never change a key and old cassettes stay valid. The rewrite applies to pass-through and record requests, never to replay, which does not reach the upstream.
 
 ## Cassette keying
 
@@ -190,9 +200,16 @@ These tests run in the Python CI job (root `pytest` via `testpaths = ["services"
 
 ## Relationships
 
+<!-- openwiki: broken internal link [/openwiki/integrations/llm-gateway.md] link "/openwiki/integrations/llm-gateway.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 - [LLM Gateway](/openwiki/integrations/llm-gateway.md) — the upstream; the proxy forwards the caller's virtual key unchanged and is invalidated by route re-pointing.
+<!-- openwiki: broken internal link [/openwiki/architecture/contracts.md] link "/openwiki/architecture/contracts.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 - [Contracts](/openwiki/architecture/contracts.md) — `CassetteEntry` in `common.schema.json` and the `cassetteKey` conformance vectors this service implements.
+<!-- openwiki: broken internal link [/openwiki/architecture/agent-libraries.md] link "/openwiki/architecture/agent-libraries.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 - [Agent Libraries](/openwiki/architecture/agent-libraries.md) — `OpenAiLlmClient`/`ModelSelector` (Python) and `LlmAccess` (Java, configuring LangChain4j) all point at `SANDMAN_LLM_BASE_URL` = this proxy.
+<!-- openwiki: broken internal link [/openwiki/operations/deployment.md] link "/openwiki/operations/deployment.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/operations/configuration.md] link "/openwiki/operations/configuration.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 - [Deployment](/openwiki/operations/deployment.md) and [Configuration](/openwiki/operations/configuration.md) — compose wiring, `.env` knobs, `data/llm-records` host volume.
+<!-- openwiki: broken internal link [/openwiki/operations/observability.md] link "/openwiki/operations/observability.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 - [Observability](/openwiki/operations/observability.md) — the shared `ServiceStatus`/`Health` contract this service implements with the `internal`-only network.
+<!-- openwiki: broken internal link [/openwiki/testing/testing-and-ci.md] link "/openwiki/testing/testing-and-ci.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 - [Testing and CI](/openwiki/testing/testing-and-ci.md) — strict-replay cassettes as the offline test strategy for LLM-dependent behavior.

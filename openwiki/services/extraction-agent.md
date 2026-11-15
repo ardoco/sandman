@@ -1,55 +1,80 @@
 ---
 type: "Reference"
 title: "Extraction Agent"
+description: The extraction-agent service. It registers projects, ingests artifact snapshots, extracts elements and explicit-reference links, enriches and embeds elements, derives architecture models, and prunes old versions. It covers the REST API, the A2A skills, safety limits, events and tests.
+tags: [extraction-agent, ingestion, extraction, enrichment, embedding, a2a, python]
 openwiki_generated: true
-verified:
-  - by: openwiki/0.5.2
-    at: 2026-10-07T15:57:21.237Z
 sources:
+  - id: openwiki-source-03fee8bf0f98594bb808898e
+    resource: repo://config/extraction/embedding.yaml
+  - id: openwiki-source-e0fc710763c94242112efced
+    resource: repo://config/extraction/enrichment.yaml
   - id: openwiki-source-b94b42f21da46b11f148864a
     resource: repo://config/extraction/plugins.yaml
-  - id: openwiki-source-6da5fb1d6152148a0f60d710
-    resource: repo://contracts/openapi/extraction-agent.yaml
   - id: openwiki-source-46056da07ca9053478646d14
     resource: repo://services/extraction-agent/src/sandman_extraction/app.py
+  - id: openwiki-source-44afed0c38c4ed78ddb11e98
+    resource: repo://services/extraction-agent/src/sandman_extraction/derive.py
+  - id: openwiki-source-9d194514fb722f5787d0f96a
+    resource: repo://services/extraction-agent/src/sandman_extraction/embed.py
+  - id: openwiki-source-0f3d99fa3fc5b7b3852b86ff
+    resource: repo://services/extraction-agent/src/sandman_extraction/enrich.py
   - id: openwiki-source-96b25ef1d96737a3f8cf032b
     resource: repo://services/extraction-agent/src/sandman_extraction/extract.py
   - id: openwiki-source-e6983534cddb7cfcb27d6076
     resource: repo://services/extraction-agent/src/sandman_extraction/ingest.py
+  - id: openwiki-source-024cc6ea2e6730ada93809bd
+    resource: repo://services/extraction-agent/src/sandman_extraction/prune.py
   - id: openwiki-source-bdc43f3f8fc5d6cd9bd23c16
     resource: repo://services/extraction-agent/tests/test_extraction.py
-generated: { by: "openwiki/0.5.2", at: "2026-10-07T15:57:21.237Z" }
+  - id: openwiki-source-ee280b4c1b8bb80abff3a769
+    resource: repo://services/extraction-agent/tests/test_golden.py
+generated: { by: "claude-code", at: "2026-11-15T13:04:40.428Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-15T13:04:40.428Z
 ---
-
 
 # Extraction Agent
 
-The **extraction-agent** (`sandman-extraction`) is the intake boundary of the SANDMAN stack: it registers projects, ingests artifact snapshots (full or partial) into the artifact store and knowledge graph, and extracts structural facts — Elements, explicit-reference TraceLinks and inter-element relations — for artifact versions. Per its OpenAPI contract it is the owner of `Project`, `Artifact`, `ArtifactVersion` and `Element` nodes (repo://contracts/openapi/extraction-agent.yaml#L5-L8). It is also the *sole writer of the structural facts*: every other agent reads the graph; only extraction-agent (and the plugins it routes to) create the structural layer.
+The extraction-agent (`sandman-extraction`) is the intake boundary of SANDMAN. It registers projects. It ingests artifact snapshots (full or partial) into the artifact store and the knowledge graph. It extracts structural facts for artifact versions: elements, explicit-reference trace links and relations between elements. It owns the `Project`, `Artifact`, `ArtifactVersion` and `Element` nodes. Other agents read the structural layer. Only this service and its plugins write it.
 
-<!-- openwiki: broken internal link [#L1-L3] heading anchor "L1-L3" does not exist in /openwiki/services/extraction-agent.md. Fix the href or restore the target, then delete this comment. -->
-The service is a single ASGI app — `uvicorn --factory sandman_extraction.app:create_app` — that serves both the REST intake API (`/v1/...`) and the A2A skill endpoint (`serve(card, [skill], ...)` mounted at `/`), so other services call it as an agent rather than only over REST ([services/extraction-agent/src/sandman_extraction/app.py](#L1-L3), [services/extraction-agent/src/sandman_extraction/app.py#L221-L223)).
+<!-- openwiki: broken internal link [/openwiki/services/query-service.md] link "/openwiki/services/query-service.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+One ASGI app serves the REST intake API (`/v1/...`) and the A2A skills (mounted at `/`). Start it with `uvicorn --factory sandman_extraction.app:create_app`. Other services call the skills as an agent. The CLI and the [query service](/openwiki/services/query-service.md) use REST.
 
-## Responsibilities at a glance
+## Responsibilities
 
 | Responsibility | Where |
-| --- | --- |
-| Project registration (name + fixed `llmPolicy`) | `PUT /v1/projects/{projectId}` |
-| Deduplicating snapshot upload (`ingestions/check` + `ingestions`) | `ingest.py` |
-| KG schema initialization (`contracts/kg/init.cypher`) and stream setup | `Service.start` |
-| `extract-artifact-versions` skill (stub extraction, plugin routing, TraceLinks) | `extract.py` |
-| `sandman.ingestion.completed` event publication and at-least-once retry | `ingest.publish` / `republish_pending` |
+|---|---|
+| Project registration (name and fixed `llmPolicy`) | `PUT /v1/projects/{projectId}` |
+| Deduplicating snapshot upload | `ingestions/check` and `ingestions` in `ingest.py` |
+| Graph schema init and stream setup | `Service.start` |
+| Skill `extract-artifact-versions` | `extract.py` with `builtin.py`, `enrich.py`, `embed.py` |
+| Skill `derive-architecture-model` | `derive.py` |
+| Skill `prune-artifact-data` | `prune.py` |
+| Event `sandman.ingestion.completed` with retry | `ingest.publish`, `republish_pending` |
 
-## Service state and startup duties
+## Service state and startup
 
-`Service.__init__` requires `kg_uri`, `nats_url` and `artifact_store` settings; it loads `config/extraction/plugins.yaml` (hashed with `config_hash = sha256_hex(raw)` so every extracted artifact records the plugin config it was produced under), creates the `ArtifactStore`, a `StatusTracker`, and a `KgClient`. `max_archive_bytes` defaults to `1 << 30` (1 GiB) and can be overridden via `SANDMAN_MAX_ARCHIVE_BYTES` ([services/extraction-agent/src/sandman_extraction/app.py#L60-L75)).
+`Service` needs the settings `kg_uri`, `nats_url` and `artifact_store`. It loads four config files from `config/extraction/` and keeps the sha256 of each as a config hash:
 
-`Service.start` performs, in order ([services/extraction-agent/src/sandman_extraction/app.py#L77-L87)):
+| File | Use | Default if missing |
+|---|---|---|
+| `plugins.yaml` | Plugins, explicit-reference patterns, built-in extractor and converter timeout | required |
+| `enrichment.yaml` | LLM summaries and concepts | enrichment off |
+| `embedding.yaml` | Element embeddings | embedding off (also off in the committed file) |
+| `model-derivation.yaml` | Limits of the derivation skill | built-in defaults |
 
-1. **`kg.init_schema(contracts_dir / "kg" / "init.cypher")`** — the extraction-agent is the KG schema initializer for the whole stack (constraints/indexes run before any writer touches the graph).
-2. **NATS connect + `ensure_stream(js)`** — creates the JetStream stream if absent.
-3. **`EventPublisher` creation** and **`ingest.republish_pending`** — any `ingestion.completed` event whose publish ack was never received is re-published at startup. Failures here are logged and swallowed: they are retried before the next intake.
+<!-- openwiki: broken internal link [/openwiki/services/document-converter.md] link "/openwiki/services/document-converter.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+The service builds a model selector only if the LLM settings (models file, base URL, key) are present. The environment variables `SANDMAN_MAX_ARCHIVE_BYTES` (default 1 GiB) and `SANDMAN_MAX_ENTRY_BYTES` (default 256 MiB) set the upload limits. `SANDMAN_CONVERTER_URL` enables PDF and DOCX conversion through the [document converter](/openwiki/services/document-converter.md).
 
-Startup is complemented by `/readyz`, which reports `memgraph` and `nats` checks (503 unless both are `ok`), and `/healthz`. All error responses are `application/problem+json`.
+`Service.start` runs in this order:
+
+1. `kg.init_schema` with `contracts/kg/init.cypher`. This service creates the constraints and indexes for the whole stack.
+2. NATS connect and `ensure_stream`.
+3. `EventPublisher` creation and `ingest.republish_pending`. If this fails, the service logs the error and retries before the next intake.
+
+`/healthz` is a plain liveness check. `/readyz` runs a read query on Traverse and checks the NATS connection. It answers 503 unless both checks are `ok`. All errors use `application/problem+json`.
 
 ## Ingestion flow
 
@@ -58,70 +83,142 @@ sequenceDiagram
     participant C as Caller (CLI or service)
     participant E as extraction-agent
     participant S as ArtifactStore
-    participant K as KG (Memgraph)
+    participant K as KG (Traverse)
     participant N as NATS JetStream
     C->>E: POST ingestions/check (manifest)
     E->>S: exists? artifact://project/hash
     E-->>C: {missing: [hashes]}
-    C->>E: POST ingestions (manifest JSON + archive)
+    C->>E: POST ingestions (manifest and/or archive)
     E->>E: republish_pending (before every intake)
     E->>S: store blobs
-    E->>K: versioning transaction (ingestionSeq, versions, CURRENT_VERSION)
+    E->>K: versioning transaction
     E->>N: publish sandman.ingestion.completed
     E->>K: SET eventPublished = true
-    E-->>C: 201 Ingestion (created/reactivated/deleted ids)
+    E-->>C: 201 Ingestion
 ```
 
-The ingestion flow: clients POST the manifest to `/v1/projects/{projectId}/ingestions/check`, which returns the subset of content hashes the store does not already hold (`missing_hashes`), so re-ingesting an unchanged project uploads nothing. Then `POST .../ingestions` submits a multipart form: a `manifest` JSON string plus an optional `archive` file ([services/extraction-agent/src/sandman_extraction/app.py#L176-L210]).
+`POST .../ingestions/check` returns the hashes that the store does not hold. A repeated upload of an unchanged project sends no data. `POST .../ingestions` is a multipart form with an optional `manifest` JSON string and an optional `archive`. At least one is required. If only an archive is sent, the service hashes every file and builds a partial manifest with no kind rules and no deletions.
 
 ### Manifest rules
 
-`Manifest` (`extra="forbid"`) carries `mode` (`full` | `partial`), optional `sourceRevision`, `kindRules` (glob → `kind` ∈ requirements/architecture-doc/architecture-model/code/test/other, optional `format`), and `files` — each `{path, sha256}` with a strict 64-hex sha256 pattern, at most `MAX_FILES = 20_000` entries, no duplicate paths ([services/extraction-agent/src/sandman_extraction/ingest.py#L18-L62)). `kind_of` resolves a path to `(kind, format)` via the first matching rule using `PurePosixPath.full_match`, defaulting to `("other", None)`.
+`Manifest` forbids unknown fields. It has `mode` (`full` or `partial`), `sourceRevision`, `classifierVersion`, `kindRules` (glob, kind, optional format) and `files` (`path` and a 64-hex `sha256`). A manifest has at most 20 000 files and no duplicate path. Kinds are `requirements`, `architecture-doc`, `architecture-model`, `documentation`, `code`, `test`, `build` and `other`.
+
+The server classifies every file with `sandman_agent.classify.resolve`: the kind rules first, then the file head and the path. If the client sends a `classifierVersion` that differs from the server version, the ingestion keeps going and adds a warning. A file that already exists keeps its kind, unless the new verdict comes from a rule, or the new kind is not `other`. Each verdict is stored on the artifact (`kindSource`, `kindReason`, `kindWeak`, `classifierVersion`). Paths under `.sandman/` are reserved for derived artifacts and give `INVALID_INPUT`.
 
 ### Safe paths and archive limits
 
-Every file path — manifest and archive alike — must pass `safe_path`: relative, forward slashes only, no absolute paths, backslashes, NULs, or empty/`.`/`..` segments ([services/extraction-agent/src/sandman_extraction/ingest.py#L23-L29)). `read_archive` accepts zip or tar(.gz), rejects symlinks/special files/duplicate entries, caps entries at `2 * MAX_FILES` and total content at `max_bytes` (HTTP 400 beyond). Tar members additionally pass the stdlib `tarfile.data_filter`. The HTTP handler reads at most `max_archive_bytes + 1` up front so an oversized archive is rejected without buffering it whole.
+Every path, in the manifest and in an archive, must pass `safe_path`. It must be relative, with forward slashes, and without NUL, drive letters or empty, `.` or `..` segments. `read_archive` accepts zip and tar(.gz). It rejects links, special files, duplicate entries and unsafe paths. It allows at most `2 * 20 000` entries. Tar members also pass `tarfile.data_filter`. The reader takes each entry in bounded steps, so a false zip header or a compression bomb never allocates more than the limits. An oversize archive or entry gives HTTP 400. An archive entry that is not in the manifest, or whose hash differs, gives 422.
 
 ### The versioning transaction
 
-`ingest()` first validates the archive against the manifest (every entry must be a manifest path with matching sha256 — 422 otherwise) and checks that no *manifest* hash is missing from the store without archive content. Blobs are stored **before** the transaction; the graph is then updated in one `kg.write_tx` ([services/extraction-agent/src/sandman_extraction/ingest.py#L132-L217)):
+`ingest()` stores the blobs first and then updates the graph in one `kg.write_tx`:
 
-1. `Project.ingestionSeq` is incremented (404 if the project does not exist) and the `Ingestion` id is `stable_id("ing", project, seq)` — deterministic per sequence.
-2. Current `CURRENT_VERSION` pointers are loaded; each manifest file whose current version id (`stable_id("ver", artifact, sha256)`) differs becomes an item. Versions are keyed by **content hash**, so re-ingesting identical content is a no-op (`unchangedCount`).
-3. `MERGE` Artifact + `MERGE` ArtifactVersion` + `CREATE (Ingestion)-[:ACTIVATED]->(v)`, clear `deletedAt`, then delete and recreate `CURRENT_VERSION` — reactivating a previously-seen version (a revert) instead of duplicating it.
-4. In `full` mode only, artifacts whose path is absent from the manifest lose their `CURRENT_VERSION` edge, get `deletedAt` set, and gain `(Ingestion)-[:DELETED]->(Artifact)`. Partial mode never deletes.
+1. It increments `Project.ingestionSeq` (404 if the project is missing). The ingestion id is `stable_id("ing", project, seq)`.
+2. For every manifest file, it computes the artifact id and the version id `stable_id("ver", artifact, sha256)`. A file whose current version already matches is only counted in `unchangedCount`.
+3. It merges the `Artifact` and the `ArtifactVersion`, creates `(Ingestion)-[:ACTIVATED]->(v)` and moves `CURRENT_VERSION`. A revert to known content reactivates the old version.
+4. In `full` mode, artifacts that are not in the manifest lose `CURRENT_VERSION`, get `deletedAt` and a `DELETED` edge. A partial ingestion never deletes. A full snapshot never deletes an artifact with origin `derived`.
+5. If the knowledge file was deleted, the active `user-declared` links of the project become inactive.
 
-### Event publication and the `eventPublished` flag
+The ingestion also validates a `sandman-knowledge.yaml` in the archive against its schema (`INVALID_INPUT` on error). Only the derivation skill passes `derived` and `retire`, to add and remove derived artifacts through the same transaction.
 
-`sandman.ingestion.completed` is published **only when something changed**: `eventPublished` is initialized to `not (items or deleted)`, so a no-op ingestion stores no event at all. `publish()` sends the event with `event_id = uuid5(NAMESPACE_URL, ingestion id)` — a deterministic id, so JetStream dedupes replays — and only then sets `eventPublished = true` ([services/extraction-agent/src/sandman_extraction/ingest.py#L245-L262)). If the publish ack is lost, a `PublishError` handler answers 503 with "ingestion stored, event not published (re-published later)", and the pending event is re-published both at startup and before every subsequent intake. This is the at-least-once delivery invariant: the graph transaction never blocks on NATS, and the `eventPublished` flag is the durable outbox marker.
+### Event publication
 
-Responses follow the OpenAPI `Ingestion` schema: `ingestionId`, `seq`, `mode`, `sourceRevision`, `createdVersionIds`, `reactivatedVersionIds`, `deletedArtifactIds`, `unchangedCount`, `createdAt`. `GET .../ingestions/{ingestionId}` (id pattern `^[a-z]+_[0-9a-f]{32}$`) reloads the same view.
+`eventPublished` starts as `not (items or deleted)`. A no-op ingestion publishes nothing. `publish()` sends `sandman.ingestion.completed` with the event id `uuid5(ingestion id)`, so JetStream removes duplicates. Then it sets `eventPublished = true`. If the publish fails, the route answers 503 "ingestion stored, event not published (re-published later)". The service re-publishes pending events at start and before every intake. The graph transaction never waits for NATS. The flag is the durable outbox marker.
+
+The response follows the OpenAPI `Ingestion` schema and adds `kinds`, the count of files per kind, and `warnings` when they exist. `GET .../ingestions/{ingestionId}` returns the same view.
 
 ### Project registration
 
-`PUT /v1/projects/{projectId}` (`projectId` pattern `^[a-z0-9][a-z0-9-]{1,62}$`) MERGEs a `Project` node, setting `name` and `llmPolicy`. The `llmPolicy` (`cloud-allowed` | `local-only`) is **fixed at project registration** and later read by the skill to constrain what plugins may do; it is deliberately not an ingestion-time parameter.
+`PUT /v1/projects/{projectId}` merges a `Project` with `name` and `llmPolicy` (`cloud-allowed` or `local-only`). The id pattern is `^[a-z0-9][a-z0-9-]{1,62}$`. The policy belongs to the project and selects the LLM route of every later LLM call. It is not an ingestion parameter.
 
-## The `extract-artifact-versions` skill
+## Skill `extract-artifact-versions`
 
-The A2A skill (`SKILL = "extract-artifact-versions"`) takes `{projectId, artifactVersionIds}` and rewrites the structural facts for those versions ([services/extraction-agent/src/sandman_extraction/extract.py#L100-L143)):
+The skill takes `{projectId, artifactVersionIds}` and rewrites the structural facts of these versions. It runs these steps:
 
-- **Stub extraction** (`stub_elements`): every version gets exactly one *file* element whose label depends on kind (`TextUnit` for requirements/architecture-doc/other, `ModelElement`, `CodeUnit`, `TestCase`); requirements Markdown additionally gets one `Requirement` element per `## <ID> <title>` heading (`REQ_HEADING = ^##\s+([A-Za-z][\w.-]*\d)\s+(.+?)\s*$`), spanning until the next heading, with `parent = file`. Tool is `stub-extractor` version `0`.
-- **Explicit references** (`match_references`): regex matches from `config/extraction/plugins.yaml` `explicitReferences.patterns` (e.g. `['REQ-\d+', 'FR-\d+']`) are attributed to the *innermost* element containing the match line, then resolved against all current-version and run-version elements into `TraceLink` nodes with `approach = "explicit-reference"`, `confidence = 1.0`, `status = 'candidate'`. Links run from the referenced element to the referring one.
-- **Plugin routing** (`plugin_for`): the first plugin whose `match.kinds` contains the kind, `match.formats` the format, or `match.globs` matches the path handles those versions; all others go to the stub. Each plugin call goes through `A2aPluginClient` (Agent Card at `/.well-known/agent-card.json`, token from `tokenFile`, parsed `timeout` like `10m`) with a plugin run recorded via `RunRecorder`. A plugin failure is non-fatal: the run is marked failed, a warning added, overall status becomes `partial`, and those versions fall back to file-level stub extraction.
+<!-- openwiki: broken internal link [/openwiki/services/code-extractor-ardoco.md] link "/openwiki/services/code-extractor-ardoco.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+1. Choose an extractor for each version. A plugin from `plugins.yaml` is used if its `match` lists the kind, the format or a glob of the path. The committed config has one plugin, `code-extractor` for kinds `code`, `test` and `build`. This is [code-extractor-ardoco](/openwiki/services/code-extractor-ardoco.md). Every other version goes to the built-in extractors.
+2. Extract with the built-in extractors (`builtin.py`, tool version 2).
+3. Match the explicit references.
+4. Write elements, links and relations.
+5. Enrich and embed the elements.
 
-All KG writes happen in **one transaction per artifact version**: `_write_elements` replaces the version's complete element set (MERGE by `localKey`-derived stable id, delete stale `HAS_ELEMENT` edges, parent `CONTAINS`) and `_write_links` deactivates the version's old explicit-reference TraceLinks before (re)activating the found ones. Links and relations are written after all element sets so references into other versions of the same run resolve. Every Element and TraceLink gets `(Run)-[:PRODUCED]->(n)` provenance, and run cleanup (`cleanup_stale` keyed on `sha256(canonical_json({input, tool, configHash}))`) makes re-extraction idempotent. The skill returns `{runId, status, elementCount, explicitLinkCount, pluginRuns}` and publishes `sandman.extraction.completed` — with `re-extraction dropping previous elements` covered by e.g. `test_reextraction_drops_elements_and_is_idempotent` ([services/extraction-agent/tests/test_extraction.py#L181-L243)).
+### Built-in extractors
+
+| Input | Result |
+|---|---|
+| `requirements` (Markdown, CSV) | file element and one `Requirement` per id heading or row |
+| Markdown and text | file, section and sentence `TextUnit` elements with content-based keys |
+| PDF and DOCX | the document converter makes Markdown, then the text extractor runs. Line numbers are removed, because they refer to the Markdown. |
+| ADR (`adr` format) | the file element becomes a `Decision` with status and date (Nygard and MADR) |
+| `sandman-knowledge` file | elements for user-declared names and aliases |
+| PCM repository, UML XMI | components and interfaces with `PROVIDES` and `REQUIRES` relations, parsed with `defusedxml` |
+| component listing (`Name::Id` lines) | one `ModelElement` per line |
+| anything else | one file-level element (`stub_elements`) |
+
+If a built-in extractor raises, the version gets the file-level element, a warning is added and the status is `partial`. With `builtin.enabled: false`, every version gets only the file-level element. A version that a derivation produced marks its `ModelElement` nodes as `inferred`. Warnings per file are capped at 100 entries of 300 characters.
+
+### Explicit references
+
+The patterns in `explicitReferences.patterns` (`REQ-\d+`, `FR-\d+`) run over the content in a worker thread, with a timeout of `timeoutSeconds` (default 30 s). A match belongs to the innermost element that contains its line. A match that only the file element contains belongs to the next element with line numbers. After all element sets are written, each reference to a known `Requirement` key becomes a `TraceLink` with approach `explicit-reference`, confidence 1.0 and status `candidate`. The link runs from the referenced requirement to the referring element. For code and test files, the link type is `implements` or `verifies`. If a plugin returns no references for a file, the service matches the patterns itself. If a requirements artifact changed, `_re_resolve` checks the explicit links of the whole project and writes only the difference. The same step resolves the user-declared links of the knowledge file (approach `user-declared`, status `confirmed`).
+
+### Plugin routing
+
+For each plugin the skill sends the artifacts of the run and `context.currentArtifacts`, the whole current set that the plugin handles. It calls the plugin skill with `A2aPluginClient`, the token of `tokenFile` and the configured timeout. A plugin failure is not fatal. The plugin run is marked failed, a warning is added, the status is `partial`, and the versions get file-level elements. The skill records one `Run` for the built-in extraction and one for each plugin.
+
+### Writes, runs and result
+
+Each version gets one transaction for its elements (`_write_elements`). It replaces the complete element set, removes stale `HAS_ELEMENT` edges and writes `CONTAINS` relations. A second transaction per version (`_write_links`) deactivates the explicit links that are no longer found, activates the found ones and writes the other relations. Every element and link has `(Run)-[:PRODUCED]->` provenance. `cleanup_stale` on the input key (input, tool and config hash) makes a repeated run idempotent. The skill returns `{runId, status, elementCount, explicitLinkCount, pluginRuns, warnings}` and publishes `sandman.extraction.completed`.
+
+### Enrichment and embedding
+
+After extraction, each version goes through two optional steps. Each step has its own `Run` and never changes the extraction result. Only budget exhaustion stops the skill.
+
+| Step | Tool | Behavior |
+|---|---|---|
+| Enrichment (`enrich.py`) | `llm-enrichment` | A summary and concepts for `Requirement` and section `TextUnit` elements. Each answer must match a JSON schema, with one retry. The limits are 200 elements per call, 8 concepts and 400 summary characters. The prompt holds only the name and text, so replay cassettes keep stable keys. It is on in the committed config. |
+| Embedding (`embed.py`) | `element-embedding` | One vector for requirements, sections, model elements and code types. The model comes from the project policy (`embed-default` or `embed-local`). The service cuts vectors to the index dimension (2560) and normalizes them. It copies vectors of unchanged elements. The limits are 500 elements per call and batches of 32. It is off in the committed config. |
+
+Both steps check the project policy. A `local-only` project never gets a cloud client. If no route exists, the step adds a warning. A request can switch both steps off (`options.llmEnrichment`, `options.embedding`).
+
+## Skill `derive-architecture-model`
+
+The skill derives component names from each current `architecture-doc` with a port of ExArch (ArDoCo 2.1.0). It sends two prompts as two user turns to the chat route of the project policy, at temperature 0 with a seed. It sorts the names and writes a component listing, one `Name::Name` line per component. The listing is a derived artifact at `.sandman/derived/exarch/<path>.components` with kind `architecture-model`, and it goes through the normal ingestion transaction. The skill is idempotent: a Run with the same input key, model and parameters is reused. It skips a document that has no text or more than `maxInputChars` characters. It drops names with `::`, a line break, control characters or more than `maxNameLength` characters. If the project has a user-supplied `architecture-model`, the skill retires all derived artifacts. If a source document is gone, it retires the derived listing. A derivation failure only adds a warning, and budget exhaustion stops the skill.
+
+## Skill `prune-artifact-data`
+
+The skill removes old versions of a project with their elements, links, concepts, ingestions and runs. It keeps the newest `keepVersionsPerArtifact` versions (default 20) and the current versions. It never removes a version that has `protectedContentHashes`, or an element that an inconsistency or a live or confirmed link uses. The default is a dry run: the skill runs the deletes in one transaction and rolls it back. A real run deletes in batches of 50. It publishes `sandman.retention.pruned`.
 
 ## Security and callers
 
-REST endpoints require a verified service token (`require_service(TokenVerifier(...))`) plus a trusted actor header (`X-Sandman-Actor`, pattern `^(user|service):[A-Za-z0-9._@-]+$`, falling back to the caller identity). Plugin calls carry a separate plugin token. The service is called by the query-service (forwarding user actors) and by other services via A2A; the walking-skeleton e2e drives the full flow through the CLI (`tests/e2e/test_walking_skeleton.py`).
+<!-- openwiki: broken internal link [/openwiki/concepts/auth-and-roles.md] link "/openwiki/concepts/auth-and-roles.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/orchestrator.md] link "/openwiki/services/orchestrator.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+REST routes need a verified service token. `PUT /v1/projects/...` and ingestion routes take the trusted actor from `X-Sandman-Actor` (pattern `^(user|service):[A-Za-z0-9._@-]+$`). The service uses the caller identity if no actor header exists. Only trusted callers may send the header. See [Auth and roles](/openwiki/concepts/auth-and-roles.md). Plugin calls use a separate token per plugin. The [orchestrator](/openwiki/services/orchestrator.md) calls the skills through A2A. In compose the service runs on the `internal` network with `mem_limit: 2g`. It does not wait for the converter or the code plugin at start. If they are missing, the affected files get file-level elements.
 
 ## Focused tests
 
-`services/extraction-agent/tests/test_extraction.py` (against real Memgraph + NATS containers) pins the key invariants: two full ingestions create versions and delete absent paths; re-ingesting the same content changes nothing (`test_same_ingestion_twice_changes_nothing`); revert-and-readd reactivates versions rather than duplicating (`test_revert_and_readd_reactivate`); publish-failure retry publishes exactly once (`test_publish_failure_then_retry_publishes_once`); archive path traversal is rejected; plugin failure falls back to stub extraction; re-extraction drops stale elements and is idempotent.
+`services/extraction-agent/tests` covers the areas with these files:
+
+- `test_extraction.py`: versioning, deletion in full mode, no-op re-ingestion, revert and re-add, publish retry, plugin fallback and idempotent re-extraction. It runs against real Traverse and NATS containers.
+- `test_ingest_result.py`, `test_classify.py`, `test_actor_forwarding.py`: response shape, kind rules, classifier version and the actor header.
+- `test_text.py`, `test_requirements.py`, `test_decisions.py`, `test_models.py`, `test_component_listing.py`, `test_documents.py`: the built-in extractors.
+- `test_explicit_links.py`, `test_plugin_routing.py`: references, link resolution and plugin routing.
+- `test_enrichment.py`, `test_enrich_unit.py`, `test_enrichment_replay.py`, `test_embedding.py`: LLM steps with scripted clients and recorded cassettes.
+- `test_derive.py`, `test_derived_intake.py`, `test_prune.py`: derivation and retention.
+- `test_knowledge_*.py`: the knowledge file.
+- `test_golden.py`: golden outputs for a benchmark project.
 
 ## Relationships
 
-- Owns the `Project`/`Artifact`/`ArtifactVersion`/`Element`/`TraceLink` structural layer of the knowledge graph; see the [knowledge-graph architecture](/openwiki/architecture/knowledge-graph.md).
-- Publishes `sandman.ingestion.completed` and `sandman.extraction.completed` on the event bus; see [event-bus](/openwiki/concepts/event-bus.md).
-- Routes extraction to A2A plugins; see [plugins](/openwiki/concepts/plugins.md).
-- Driven by users/services via the CLI and other services; see [analysis-pipeline](/openwiki/workflows/analysis-pipeline.md) and [integrations/cli](/openwiki/integrations/cli.md).
+<!-- openwiki: broken internal link [/openwiki/architecture/knowledge-graph.md] link "/openwiki/architecture/knowledge-graph.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+- It owns the structural layer of the knowledge graph. See [Knowledge graph](/openwiki/architecture/knowledge-graph.md).
+<!-- openwiki: broken internal link [/openwiki/concepts/event-bus.md] link "/openwiki/concepts/event-bus.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+- It publishes `sandman.ingestion.completed` and `sandman.extraction.completed`. See [Event bus](/openwiki/concepts/event-bus.md).
+<!-- openwiki: broken internal link [/openwiki/concepts/plugins.md] link "/openwiki/concepts/plugins.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/code-extractor-ardoco.md] link "/openwiki/services/code-extractor-ardoco.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/services/document-converter.md] link "/openwiki/services/document-converter.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+- It routes code files to a plugin and sends documents to the converter. See [Plugins](/openwiki/concepts/plugins.md), [Code extractor (ArDoCo)](/openwiki/services/code-extractor-ardoco.md) and [Document converter](/openwiki/services/document-converter.md).
+<!-- openwiki: broken internal link [/openwiki/integrations/llm-gateway.md] link "/openwiki/integrations/llm-gateway.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+- It uses the LLM gateway. See [LLM gateway](/openwiki/integrations/llm-gateway.md).
+<!-- openwiki: broken internal link [/openwiki/workflows/analysis-pipeline.md] link "/openwiki/workflows/analysis-pipeline.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+<!-- openwiki: broken internal link [/openwiki/integrations/cli.md] link "/openwiki/integrations/cli.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+- It is part of the [Analysis pipeline](/openwiki/workflows/analysis-pipeline.md). Users reach it through the [CLI](/openwiki/integrations/cli.md).

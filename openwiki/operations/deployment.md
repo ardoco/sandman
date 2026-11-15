@@ -1,16 +1,15 @@
 ---
 type: deployment
 title: Deployment and Compose Stack
-description: Running SANDMAN as a single-server Docker Compose stack — the services, four-network topology and loopback-published Caddy edge proxy in deploy/docker-compose.yml, health-gated startup, memory limits, the five optional profiles, deploy/gen-secrets.sh secret generation, and the make targets (secrets, infra, up, e2e) that drive it all.
-tags: [deployment, docker-compose, make-targets, profiles, networks, edge-proxy, secrets, health-gates, memory-limits, e2e]
-verified:
-  - by: openwiki/0.5.2
-    at: 2026-10-07T15:57:21.237Z
+description: Running SANDMAN as a single-server Docker Compose stack — the services, network topology and loopback-published Caddy edge proxy in deploy/docker-compose.yml, health-gated startup, memory limits, the optional profiles, deploy/gen-secrets.sh and check-env.sh, and the make targets (secrets, infra, up, e2e, backup) that drive it all.
+tags: [deployment, docker-compose, make-targets, profiles, networks, edge-proxy, secrets, health-gates, memory-limits, e2e, traverse]
 sources:
   - id: openwiki-source-164e2da859b5277df81c7d94
     resource: repo://.github/workflows/ci.yml
   - id: openwiki-source-2a1e8f6db81dafb091e44db2
     resource: repo://deploy/.env.example
+  - id: openwiki-source-6e10355852ac666d03697d14
+    resource: repo://deploy/check-env.sh
   - id: openwiki-source-b7ed7030ff675f7d2fea0739
     resource: repo://deploy/docker-compose.dev.yml
   - id: openwiki-source-39b446fb18e7ddf4812ef534
@@ -27,93 +26,119 @@ sources:
     resource: repo://docs/plugins.md
   - id: openwiki-source-012f2c78e3b1446dfc35803f
     resource: repo://Makefile
+  - id: openwiki-source-99f9080e0d1be04ab2df50a5
+    resource: repo://scripts/backup.sh
+  - id: openwiki-source-dbc7dc5fb7088e0cd69db81b
+    resource: repo://scripts/restore.sh
   - id: openwiki-source-978bfb5a18e1159117bc728b
     resource: repo://tests/e2e/test_walking_skeleton.py
-generated: { by: "openwiki/0.5.2", at: "2026-10-07T15:57:21.237Z" }
+generated: { by: "claude-code", at: "2026-11-15T13:04:40.428Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-15T13:04:40.428Z
 ---
 
 # Deployment and Compose Stack
 
-SANDMAN's reference deployment is a **single-server Docker Compose project** named `sandman`, fully wired by [deploy/docker-compose.yml](../../deploy/docker-compose.yml). The file's own header is the whole quick start:
+SANDMAN's reference deployment is a **single-server Docker Compose project** named `sandman`, fully wired by [deploy/docker-compose.yml](../../deploy/docker-compose.yml). The file's own header is the quick start:
 
 ```sh
 cd deploy && ./gen-secrets.sh && docker compose up -d --build
 ```
 
-From the repository root the same flow is wrapped in Makefile targets (`make secrets`, `make up`). The relative bind mounts (`../config`, `../data/logs`, `../data/llm-records`) resolve against the compose file's directory, so running with `-f deploy/docker-compose.yml` from the root behaves identically.
+From the repository root the same flow is wrapped in Makefile targets (`make secrets`, `make up`). The relative bind mounts (`../config`, `../data/logs`, `../data/llm-records`) resolve against the compose file's directory.
 
-Beyond the images and the committed read-only mounts (`../config`, `deploy/gateway/config.json`), the stack needs two generated inputs — both gitignored:
+Beyond the images and the committed read-only mounts (`../config`, `deploy/gateway/config.json`), the stack needs two generated inputs. Both are gitignored:
 
-- `deploy/gen-secrets.sh` writes everything under `deploy/secrets/` — the Docker secrets and the two `env_file`s. **No secret value is committed or reproduced here — names and flow only.**
-- `deploy/.env` (copied from [deploy/.env.example](../../deploy/.env.example)) holds the few non-secret knobs: `MEMGRAPH_USER`, `SANDMAN_LLM_MODE` (`live` | `record` | `replay`), `SANDMAN_EXPERIMENT` (cassette subdirectory), `SANDMAN_LOG_FILE`, and the `OTEL_*` pair. Every variable has a compose default, so the file is optional. Real provider keys belong **only** in `deploy/secrets/gateway.env`.
+- `deploy/gen-secrets.sh` writes everything under `deploy/secrets/`: the Docker secrets, `gateway.env` and `traverse.toml`. **No secret value is committed or reproduced here — names and flow only.**
+- `deploy/.env` (copied from [deploy/.env.example](../../deploy/.env.example)) holds the non-secret knobs: `TRAVERSE_USER`, `SANDMAN_LLM_MODE` (`live` | `record` | `replay`), `SANDMAN_EXPERIMENT`, `SANDMAN_LLM_RECORDS_HOST_DIR`, `SANDMAN_LOG_FILE`, `SANDMAN_LOG_GID`, the `OTEL_*` pair and the CoreNLP settings. Every variable has a compose default, so the file is optional. Real provider keys belong **only** in `deploy/secrets/gateway.env`.
 
-The per-service environment variables (the shared `x-agent-env` anchor and its per-service overrides) are documented in [Configuration](/openwiki/operations/configuration.md); this page covers the stack itself: services, networks, ports, health gates, memory, secrets flow and the targets that drive it.
+<!-- openwiki: broken internal link [/openwiki/operations/configuration.md] link "/openwiki/operations/configuration.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+The per-service environment variables are documented in [Configuration](/openwiki/operations/configuration.md). This page covers the stack itself: services, networks, ports, health gates, memory, the secrets flow and the targets that drive it.
 
 ## Make targets
+
+`COMPOSE` is `docker compose -f deploy/docker-compose.yml`. It adds `--profile corenlp-local` when `SANDMAN_CORENLP_MODE` is `local`. The mode comes from the command line, then the environment, then `deploy/.env`, then `remote`. `e2e`, `replay-twice` and `record-cassettes` default to `local`, because CI has no CoreNLP credentials.
 
 | Target | What it runs | Effect |
 |---|---|---|
 | `make secrets` | `deploy/gen-secrets.sh` | generates `deploy/secrets/*` (never overwrites) |
-| `make infra` | `docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.dev.yml up -d memgraph nats llm-gateway` | infrastructure only, with dev ports on localhost |
-| `make up` | `docker compose -f deploy/docker-compose.yml up -d --build` | whole default-profile stack (builds images) |
-| `make images` | `docker compose -f deploy/docker-compose.yml --profile stubs build` | builds all M0 images including `plugin-stubs` |
+| `make infra` | `deploy/check-env.sh`, then compose with the dev overlay `up -d traverse nats llm-gateway` | infrastructure only, with dev ports on localhost |
+| `make up` | `deploy/check-env.sh`, then `up -d --build` | whole default-profile stack |
+| `make models` | starts `ollama` (profile `local-llm`), pulls the `ollama/*` models of `config/llm/models.yaml`, restarts `llm-gateway` | local models |
+| `make images` | `… --profile stubs build` | builds all images including `plugin-stubs` |
 | `make down` / `make logs` | `… down` / `… logs -f` | stop the stack / follow all logs |
-| `make e2e` | `secrets`, then `… --profile stubs up -d --build --wait --wait-timeout 300`, then `SANDMAN_E2E=1 uv run pytest tests/e2e -q` | walking skeleton against the running stack |
-| `make backup` | placeholder | fails with "not implemented (T5.3)" |
+| `make e2e` | `secrets`, `check-env.sh`, stack down, then `up -d --build --wait --wait-timeout 300` with the dev overlay and profiles `stubs` and `dashboard` in strict replay mode, then the e2e test files | walking skeleton and the other e2e suites against the running stack |
+| `make record-cassettes`, `make replay-twice` | same stack in `record` or `replay` mode | record the LLM cassettes; two fresh replay runs must export byte-identical canonical KGs |
+| `make backup` / `make restore` | `scripts/backup.sh` / `scripts/restore.sh` | archive and restore the running stack |
+| `make backup-drill`, `make perf` | e2e backup test, `scripts/perf.py` | scratch compose projects `sandman-drill` and `sandman-perf` |
+<!-- openwiki: broken internal link [/openwiki/testing/testing-and-ci.md] link "/openwiki/testing/testing-and-ci.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 | `make test` / `lint` / `guard` / `contracts` | `uv run pytest` + `mvn -B verify` / ruff+mypy / framework-import guard / `scripts/validate_contracts.py` | not deployment-specific — see [Testing and CI](/openwiki/testing/testing-and-ci.md) |
 
-`make up` returns as soon as containers are created — readiness arrives later through the health chain below. `make e2e` is the only target that blocks on health (`--wait`). Note that plain `make up` does **not** start `plugin-stubs` (profile `stubs`), so the extraction plugin path is absent until `make e2e` or an explicit `--profile stubs`.
+`make up` returns when the containers are created. Readiness arrives later through the health chain below. `make e2e` is the target that blocks on health (`--wait`). Plain `make up` does **not** start `plugin-stubs` (profile `stubs`) or the dashboard (profile `dashboard`).
 
 ## The default stack
 
-With no profile flags, compose starts ten services. Nothing an agent serves is published — agents are reachable only inside the `internal` network; the only published ports in the whole default stack are the edge proxy's and the gateway admin UI's.
+With no profile flags, compose starts these services. Nothing an agent serves is published. Agents are reachable only inside the `internal` network. The published ports in the default stack are the edge proxy's three and the gateway admin UI's.
 
 | Service | Image / build | mem_limit | Healthcheck |
 |---|---|---|---|
-| `memgraph` | `memgraph/memgraph:3.13.1` | 10g | `mgconsole` runs `RETURN 1;` with the env credentials (10 s, 6 retries) |
+| `traverse` | `truespar/traverse` (digest-pinned, amd64 only) | 10g | none itself, probed by `traverse-health` |
+| `traverse-health` | `nats:2.15.0-alpine` running `sleep infinity` | 16m | `wget http://traverse:7691/api/ready` (the Traverse image has no shell or curl) |
+| `kg-migrate` | built (extraction-agent image), one-shot, `restart: "no"` | 256m | none; completes after `python -m sandman_agent.kg` |
 | `nats` | `nats:2.15.0-alpine`, `-js -sd /data -m 8222` | 512m | `wget http://127.0.0.1:8222/healthz?js-enabled-only=true` |
-| `llm-gateway` | `maximhq/bifrost:v2.2.6` | 1g | `wget http://127.0.0.1:8080/health` |
-| `llm-replay` | built (`services/llm-replay/Dockerfile`) | 512m | `GET /readyz` on :8000 |
-| `extraction-agent` | built | 3g | `GET /readyz` on :8000 |
+| `llm-gateway` | `maximhq/bifrost:v2.2.6` (digest-pinned) | 1g | `wget http://127.0.0.1:8080/health` |
+| `llm-replay` | built | 512m | `GET /readyz` on :8000 |
+| `corenlp-gateway` | `caddy:2.11.7-alpine`, read-only, `cap_drop: ALL` | 128m | `wget` on the loopback listener |
+| `extraction-agent` | built | 2g | `GET /readyz` on :8000 |
+| `document-converter` | built (Docling) | 3g | `GET /readyz` on :8000 |
 | `tlr-agent` | built (Quarkus) | 5g | `curl /readyz` on :8080, 40 s start period |
+| `code-extractor-ardoco` | built (Java) | 4g | `curl /healthz` on :8000 |
 | `inconsistency-agent` | built (Quarkus) | 5g | `curl /readyz` on :8080 |
 | `orchestrator` | built | 512m | `GET /readyz` on :8000 |
 | `query-service` | built | 1g | `GET /readyz` on :8000 |
 | `edge-proxy` | `caddy:2.11.7-alpine` | 128m | none |
 
-Every service uses `restart: unless-stopped`, so a single-server deployment self-heals container crashes. Memgraph's container-level flags are part of the reference wiring: telemetry off, `allow-load-csv=false`, `--schema-info-enabled=true`, a 300 s query execution timeout, a 300 s snapshot interval, and `--memory-limit=8192` MiB — an internal cap below its 10g container limit (V-30) so a runaway query cannot OOM the host. The gateway's governance (`config.json` mounted read-only, virtual keys, budgets) is covered in [LLM Gateway](/openwiki/integrations/llm-gateway.md).
+Every service except `kg-migrate` uses `restart: unless-stopped`. A single-server deployment self-heals container crashes.
+
+<!-- openwiki: broken internal link [/openwiki/integrations/llm-gateway.md] link "/openwiki/integrations/llm-gateway.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+Traverse (the Truespar graph database, Bolt on `traverse:7690`, HTTP API on `:7691`) is the knowledge-graph store. Its flags are part of the reference wiring: `--config=/etc/traverse.toml` (generated `auth` and `api_key`), `--memory-limit=8GB` (below its 10g container limit), `--query-memory-limit=256MB`, `--query-timeout=300000`, `--server-agent=Neo4j/5.26.0` and `--checkpoint-interval=300`. A runaway query hits the internal limits, not the host. The gateway's governance (`config.json` mounted read-only, virtual keys, budgets) is covered in [LLM Gateway](/openwiki/integrations/llm-gateway.md).
 
 ### Optional profiles
 
-Five profiles gate the non-core services (`deploy/docker-compose.yml` header):
+| Profile | Services | Purpose |
+|---|---|---|
+| `dashboard` | `dashboard` (built from `services/dashboard`, 512m) | admin system overview with its own state volume `dashboard-data` and auth secrets |
+| `obs` | `otel-lgtm` (`grafana/otel-lgtm:0.35.0`, 2g) | OpenTelemetry backend with provisioned dashboards and alerts. Grafana is published through the edge proxy. |
+| `local-llm` | `ollama` (digest-pinned 0.35.1, 4g) | local models, reachable only through the gateway. `make models` pulls them. |
+| `stubs` | `plugin-stubs` (512m) | reference plugin implementation for the walking skeleton |
+| `corenlp-local` | `corenlp-provider` (4g) | local CoreNLP container, used when `SANDMAN_CORENLP_MODE=local` |
+| `resources` | `docker-socket-proxy` (64m), `cadvisor` (256m) | container metrics for the dashboard. Opt-in only. |
 
-| Profile | Service | Image | mem_limit | Purpose |
-|---|---|---|---|---|
-| `dashboard` | `dashboard` | planned build (`services/dashboard/` does not exist yet — M1, ADR-0016, T1.9) | 512m | admin system overview; compose already defines its full environment, secrets and `dashboard-data` volume |
-| `obs` | `otel-lgtm` | `grafana/otel-lgtm:0.35.0` | 2g | OpenTelemetry backend; Grafana published via the edge proxy. Set `OTEL_SDK_DISABLED=false` and `OTEL_EXPORTER_OTLP_ENDPOINT=http://otel-lgtm:4318` in `deploy/.env` to activate the exporters |
-| `local-llm` | `ollama` | `ollama/ollama:0.35.1` | none | local models, reachable only through the gateway; `ollama list` healthcheck; NVIDIA GPU reservation present but commented out |
-| `stubs` | `plugin-stubs` | built (`tests/plugin-stubs/Dockerfile`) | 512m | reference plugin implementation for the walking skeleton |
-| `resources` | `cadvisor` | `gcr.io/cadvisor/cadvisor:v0.60.6` | 256m | container metrics for the dashboard (opt-in, privileged read-only host mounts, V-37) |
+Warning: the `resources` profile grants root-equivalent read access to the host through the Docker socket and host mounts. Do not enable it in production. `docker-socket-proxy` allows only `CONTAINERS` and `INFO` reads (`POST: 0`). `docker-compose.resources-desktop.yml` adds the containerd socket for Docker Desktop and is for development only.
 
 ## Networks and the edge proxy
 
-The topology is the security model: four networks, and egress is a property of network membership, not of client discipline.
+The topology is the security model. Egress is a property of network membership, not of client discipline.
 
 | Network | Mode | Members |
 |---|---|---|
-| `internal` | `internal: true` — **no egress** | every SANDMAN service, `llm-replay`, `llm-gateway`, Memgraph, NATS |
-| `egress` | outbound internet | `llm-gateway` (provider calls), `ollama` (model pulls) |
+| `internal` | `internal: true` — **no egress** | every SANDMAN service, `llm-replay`, `llm-gateway`, `traverse`, `nats`, `code-extractor-ardoco`, `document-converter` |
+| `egress` | outbound internet | `llm-gateway` (provider calls), `corenlp-gateway`, `ollama` (model pulls) |
 | `llm-local` | `internal: true` | `llm-gateway` and `ollama` only |
-| `edge` | bridge | `edge-proxy` only (plus Memgraph/NATS under the dev overlay) |
+| `corenlp` | `internal: true` | `corenlp-gateway` and its callers `tlr-agent` and `inconsistency-agent` |
+| `corenlp-local` | `internal: true` | `corenlp-gateway` and `corenlp-provider` |
+| `socket`, `resources` | `internal: true` | profile `resources`: proxy and cadvisor, cadvisor and dashboard |
+| `edge` | bridge | `edge-proxy` only (plus traverse and nats under the dev overlay) |
 
 ```mermaid
 flowchart TB
   op([Operator on localhost]):::actor
   prov[(Cloud LLM providers)]
-  reg[(Ollama model registry)]
+  nlp[(KIT CoreNLP instance)]
 
   subgraph edgeN["edge network"]
-    proxy["edge-proxy Caddy 128m<br/>127.0.0.1:8080 console and API<br/>127.0.0.1:8090 dashboard<br/>127.0.0.1:3001 Grafana"]
+    proxy["edge-proxy Caddy<br/>127.0.0.1:8080 console and API<br/>127.0.0.1:8090 dashboard<br/>127.0.0.1:3001 Grafana"]
   end
 
   subgraph internalN["internal network - no egress"]
@@ -123,46 +148,43 @@ flowchart TB
     tlr["tlr-agent :8080"]
     inc["inconsistency-agent :8080"]
     rp["llm-replay :8000"]
+    cx["code-extractor-ardoco :8000"]
+    conv["document-converter :8000"]
     dash["dashboard profile dashboard"]
-    stub["plugin-stubs profile stubs"]
-    cad["cadvisor profile resources"]
-    lgtm["otel-lgtm profile obs"]
-    kg[("memgraph Bolt :7687")]
+    kg[("traverse Bolt :7690")]
     bus[("nats :4222 monitor :8222")]
   end
 
-  subgraph egressN["egress network - outbound internet"]
+  subgraph egressN["egress network"]
     gw["llm-gateway Bifrost :8080<br/>admin UI 127.0.0.1:8081"]
-  end
-
-  subgraph localN["llm-local network - no egress"]
-    ollama["ollama :11434 profile local-llm"]
+    cg["corenlp-gateway"]
   end
 
   op --> proxy
   op --> gw
   proxy --> qs
   proxy --> dash
-  proxy --> lgtm
   rp --> gw
   gw --> prov
-  gw --- ollama
-  ollama -.->|"model pulls"| reg
+  tlr --> cg
+  inc --> cg
+  cg --> nlp
 ```
 
-The four Compose networks and their members as wired by `deploy/docker-compose.yml` (Ollama also sits on `egress` for pulls; every published port binds to 127.0.0.1).
+The edge proxy ([deploy/proxy/Caddyfile](../../deploy/proxy/Caddyfile)) is why user-facing services can stay on the egress-free `internal` network. Caddy joins `internal` and `edge` and reverse-proxies three loopback ports: `:8080` to `query-service:8000` (console and user/agent API), `:8090` to `dashboard:8000` and `:3001` to `otel-lgtm:3000` (Grafana). `admin off` and `auto_https off` keep it a plain publisher. Besides the gateway's admin UI (`127.0.0.1:8081:8080`), it is the only container with published ports.
 
-The **edge proxy** ([deploy/proxy/Caddyfile](../../deploy/proxy/Caddyfile)) is why user-facing services can stay on the egress-free `internal` network: Caddy joins `internal` + `edge` and reverse-proxies three loopback ports — `:8080` → `query-service:8000` (console + user/agent API), `:8090` → `dashboard:8000`, `:3001` → `otel-lgtm:3000` (Grafana). `admin off` and `auto_https off` keep it a dumb publisher. It is the only container with published ports besides the gateway's admin UI (`127.0.0.1:8081:8080`, mapping the Bifrost admin plane and request log).
+All published ports bind to **127.0.0.1 only**. The stack is reachable from the host and through an SSH tunnel, never directly from the network. The proxy exists because spike T0.4 check 13 showed that disabling IP masquerading does **not** block egress on Docker Desktop. The reliable design keeps query-service, dashboard and Grafana internal-only and publishes through a small reverse proxy (see [docs/notes/spike-T0.4.md](../../docs/notes/spike-T0.4.md)).
 
-All published ports bind to **127.0.0.1 only**, so the stack is reachable from the host and through an SSH tunnel, never directly from the network. The proxy exists because spike T0.4 check 13 showed that disabling IP masquerading does **not** block egress on Docker Desktop: the reliable design keeps query-service, dashboard and Grafana internal-only and publishes through a small reverse proxy (decided 2026-10-07, see [docs/notes/spike-T0.4.md](../../docs/notes/spike-T0.4.md)).
+`corenlp-gateway` is the only route to the CoreNLP provider, as `llm-gateway` is for LLMs. It is not on `internal`, so plugins there cannot reach it. Each caller has its own client token. The KIT credentials stay in the gateway container.
 
 ## Health-gated startup
 
-`depends_on` uses `condition: service_healthy` everywhere it matters, so compose starts services in dependency order and only after upstreams pass their healthchecks:
+`depends_on` uses `condition: service_healthy` where it matters. Compose starts services in dependency order after upstreams pass their healthchecks:
 
 ```mermaid
 flowchart TD
-  mg["memgraph healthy"]
+  tv["traverse-health healthy"]
+  mig["kg-migrate completed"]
   bus["nats healthy"]
   gwh["llm-gateway healthy"]
   rph["llm-replay healthy"]
@@ -171,132 +193,157 @@ flowchart TD
   qsh["query-service healthy"]
   dashd["dashboard profile dashboard"]
 
-  mg --> ags
+  tv --> mig
+  mig --> ags
+  tv --> ags
   bus --> ags
   gwh --> rph
   rph --> ags
   ags --> orchh
   bus --> orchh
-  mg --> qsh
+  tv --> qsh
   orchh --> qsh
-  mg --> dashd
+  tv --> dashd
   bus --> dashd
 ```
 
-The health gates from `depends_on` with `condition: service_healthy`; the three agents share the `x-depends-core` anchor (healthy Memgraph, NATS and llm-replay).
+The three agents share the `x-depends-core` anchor: healthy `traverse-health`, `kg-migrate` completed successfully, healthy `nats` and healthy `llm-replay`.
 
 Details an operator should know:
 
-- The LLM chain is gated end to end: `llm-gateway` healthy → `llm-replay` healthy → agents start. Bifrost reports healthy even with empty provider keys (spike T0.4 check 17), which is why the walking skeleton runs without any LLM account.
-- **`plugin-stubs`, `edge-proxy`, `cadvisor` and `otel-lgtm` have no healthcheck and no `depends_on`** — they start immediately and are never waited on.
-- The **dashboard deliberately depends only on Memgraph and NATS**, not on the services it monitors ("it must show them when they are down"); its `SANDMAN_TARGETS` list, not the dependency graph, defines what it displays.
-- `docker compose up --wait` (used by `make e2e` and CI) blocks until every started service is healthy, with `--wait-timeout 300` as the ceiling. A failing healthcheck therefore surfaces as a failed `up`, not as a broken runtime later.
+- `kg-migrate` applies `contracts/kg/init.cypher` once at each start. The script is idempotent. Agents wait for it.
+- The LLM chain is gated end to end: `llm-gateway` healthy, then `llm-replay` healthy, then agents start. Bifrost reports healthy with empty provider keys, so the walking skeleton runs without an LLM account.
+- The extraction-agent does not wait for `document-converter` or `code-extractor-ardoco` (`required: false`). Without them it falls back to file-level elements. The inconsistency-agent waits for `plugin-stubs` only if that profile is active, and `corenlp-gateway` waits for `corenlp-provider` only if present.
+- `plugin-stubs` (when active) has a healthcheck. `edge-proxy`, `cadvisor`, `docker-socket-proxy` and `otel-lgtm` have none and are never waited on.
+- The **dashboard depends only on Traverse and NATS**, not on the services it monitors ("it must show them when they are down"). Its `SANDMAN_TARGETS` list defines what it shows.
+- `docker compose up --wait` (used by `make e2e` and CI) blocks until every started service is healthy, with `--wait-timeout 300` as the ceiling.
 
 ## Memory limits and JVM sizing
 
-The limits assume a **32 GB host** (A-7) and are initial values to be tuned in T5.4. Infrastructure (memgraph 10g + nats + gateway + replay ≈ 11.5 GB) plus the agents (extraction 3g, tlr and inconsistency 5g each ≈ 13 GB) and the remaining small services leave headroom on the reference machine; the dashboard, obs and resources profiles add more when enabled.
+The limits assume a **32 GB host** (A-7). They are initial values to be tuned in T5.4.
 
 | Service | `mem_limit` | JVM / internal cap |
 |---|---|---|
-| `memgraph` | 10g | `--memory-limit=8192` MiB (V-30) |
-| `tlr-agent` | 5g | `JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75` |
-| `inconsistency-agent` | 5g | `JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75` |
-| `extraction-agent` | 3g | — (Docling is the M1 consumer) |
+| `traverse` | 10g | `--memory-limit=8GB`, `--query-memory-limit=256MB` |
+| `tlr-agent`, `inconsistency-agent` | 5g each | `JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75` |
+| `code-extractor-ardoco` | 4g | `-Xmx2560m -XX:MaxMetaspaceSize=256m`, `/tmp` tmpfs 320m |
+| `document-converter` | 3g | `pids_limit: 512` |
+| `extraction-agent` | 2g | — (large ingests hold archive and files in memory) |
 | `otel-lgtm` | 2g | — |
 | `llm-gateway`, `query-service` | 1g | — |
 | `nats`, `llm-replay`, `orchestrator`, `dashboard`, `plugin-stubs` | 512m | — |
-| `cadvisor` | 256m | — |
-| `edge-proxy` | 128m | — |
-| `ollama` | none | — (GPU hosts are sized by the operator) |
+| `ollama`, `corenlp-provider` | 4g | — |
+| `cadvisor`, `kg-migrate` | 256m | — |
+| `edge-proxy`, `corenlp-gateway` | 128m | — |
 
-The two Java (Quarkus) agents set `JAVA_TOOL_OPTIONS: -XX:MaxRAMPercentage=75`, sizing the JVM heap as a percentage of the compose `mem_limit` — change one and the heap follows the other. Memgraph's own 8192 MiB cap leaves room inside its 10g limit for the process and page cache; a query hitting the internal limit aborts the query, not the server.
+The two Quarkus agents size the heap as a percentage of `mem_limit`: change one and the heap follows. `code-extractor-ardoco` pins `-Xmx2560m`. The compose comment derives that value from the worst case of the input caps (64 MB of dense Java needs a 1.5 to 2.0 GB heap).
+
+`code-extractor-ardoco` also runs hardened: `read_only`, `cap_drop: ALL`, `no-new-privileges`, no egress and no published port. It reads the artifact store read-only.
 
 ## Volumes and state
 
-Named volumes hold everything that must survive a restart; `docker compose down` keeps them, `down -v` (what CI uses) destroys them.
+Named volumes hold everything that must survive a restart. `docker compose down` keeps them. `down -v` (what CI and `make e2e` use) destroys them.
 
 | Volume | Contents |
 |---|---|
-| `memgraph-data` | the knowledge graph (snapshot-backed by Memgraph's 300 s interval) |
+| `traverse-data` | the knowledge graph (checkpoint every 300 s) |
 | `nats-data` | the JetStream stream (`-sd /data`) |
 | `gateway-data` | Bifrost's `config.db` / `logs.db` |
 | `orchestrator-data` | `orchestrator.db` (workflow state) |
-| `query-data` | `users.db` — the query-service's user store |
-| `artifact-store` | content-addressed artifacts (extraction writes, everyone else reads) |
-| `otel-data`, `ollama-models`, `dashboard-data`, `memgraph-log` | profile/ops state |
+| `query-data` | `users.db`, the query-service's user store |
+| `artifact-store` | content-addressed artifacts (extraction writes, others read-only) |
+| `otel-data`, `ollama-models`, `dashboard-data` | profile state |
 
-Bind mounts: `../config` is mounted **read-only** into every agent (`/config`), and `../data/logs` (JSONL logs) plus `../data/llm-records` (record/replay cassettes) are shared host directories; `gen-secrets.sh` creates both `data/` subdirectories on first run.
+Bind mounts: `../config` is mounted **read-only** into the agents (`/config`). `../data/logs` (the shared JSONL log) and `../data/llm-records` (record/replay cassettes, or `SANDMAN_LLM_RECORDS_HOST_DIR`) are host directories. `../experiments` is mounted read-only into the orchestrator.
+
+### Backup and restore
+
+`scripts/backup.sh` archives a running stack into `backups/`: a Traverse save (`POST /api/save`, then a copy of `traverse.tvdb`), online SQLite backups of the orchestrator, query-service and dashboard databases, the artifact store, and a manifest with the KG schema version and image list. `--include-secrets` adds `deploy/secrets` and prints a warning. `scripts/restore.sh` checks the archive checksum, the format version, the Traverse image and the KG schema version before it writes into the volumes. `make backup-drill` runs both in a scratch compose project.
 
 ## Secret generation: `deploy/gen-secrets.sh`
 
-One POSIX-sh script (run with `make secrets` or directly) creates the entire credential set in `deploy/secrets/`. It creates `secrets/` plus the `../data/llm-records` and `../data/logs` host directories first, then generates with `umask 077`. Two rules shape its behavior:
+One POSIX-sh script (run with `make secrets` or directly) creates the credential set in `deploy/secrets/`. It first creates `secrets/`, `../data/llm-records` and `../data/logs`, and makes the log directory group-writable for `SANDMAN_LOG_GID` (default 10001). It refuses a symlinked `data/logs`. Then it generates with `umask 077`. Two rules shape its behavior:
 
-1. **It never overwrites.** `write()` prints `keep secrets/<name>` for an existing file and `created secrets/<name>` for a new one, so re-running to add a new plugin or service never rotates existing credentials.
-2. **One file is regenerated every run:** `secrets/svc_tokens_verify.json`, because it is *derived* — the sha256 map of all current tokens.
+1. **It never overwrites.** `write()` prints `keep secrets/<name>` for an existing file and `created secrets/<name>` for a new one. Re-running to add a plugin or service never rotates existing credentials.
+2. **One file is regenerated every run:** `secrets/svc_tokens_verify.json`. It is *derived*: the sha256 map of all current tokens.
+
+After generation, the script makes only the files declared as compose secrets group-readable (0640, group `SANDMAN_LOG_GID`). It sets every other file in `secrets/` to 0600. If the host user is not in the group, it does this as root in a throwaway container.
 
 ### Inventory
 
-| File(s) in `deploy/secrets/` | Kind | Consumer | Reaches containers as |
-|---|---|---|---|
-| `memgraph_password` + `memgraph.env` | DB password | every KG user; `memgraph.env` is the `env_file` of the `memgraph` container only | `/run/secrets/memgraph_password` (`SANDMAN_KG_PASSWORD_FILE`) |
-| `svc_token_orchestrator`, `svc_token_extraction-agent`, `svc_token_tlr-agent`, `svc_token_inconsistency-agent`, `svc_token_query-service`, `svc_token_dashboard` | outbound service tokens | exactly one service each | `/run/secrets/svc_token_<name>` (`SANDMAN_SERVICE_TOKEN_FILE`) |
-| `svc_token_plugin-stubs` | plugin **outbound** token | plugin-stubs | as above |
-| `plugin_in_plugin-stubs` | plugin **inbound** token (owner → plugin) | plugin-stubs | `/run/secrets/plugin_in_<id>` (`SANDMAN_PLUGIN_INBOUND_TOKEN_FILE`) |
-| `svc_tokens_verify.json` | verification map (name → sha256) | every service | `/run/secrets/svc_tokens_verify` (`SANDMAN_SERVICE_VERIFY_FILE`) |
-| `llm_key_orchestrator` | cloud VK | orchestrator | `/run/secrets/llm_key_orchestrator` |
-| `llm_key_{extraction,tlr,inconsistency,query}` + `_local` variants (8 files) | cloud + local-only VKs | one agent each | `SANDMAN_LLM_KEY_FILE` / `SANDMAN_LLM_LOCAL_KEY_FILE` |
-| `gateway.env` | provider keys, `BIFROST_*`, all `VK_*` | `llm-gateway` only (`env_file`) | environment of the gateway container |
-| `gateway_admin_password` | Bifrost admin password | operator; also the dashboard (gateway admin API) | `/run/secrets/gateway_admin_password` |
-| `admin_bootstrap_password` | bootstrap admin | query-service | `/run/secrets/admin_bootstrap_password` |
-| `session_secret` | session secret | query-service | `/run/secrets/session_secret` |
-| `dashboard_admin_password`, `dashboard_session_secret` | dashboard auth | dashboard | mounted secrets |
-| `e2e_admin_password` | new admin password for e2e | **not mounted by compose** — read directly from `deploy/secrets` by the e2e suite | — |
+| File(s) in `deploy/secrets/` | Kind | Consumer |
+|---|---|---|
+| `traverse_password`, `traverse_api_key`, `traverse.toml` | KG password, API key and the server config built from both. Created together, once. | agents and query-service use the password. `traverse.toml` is mounted into `traverse` only. The API key serves `traverse-health` (backup save) and the dashboard. |
+| `svc_token_<name>` for orchestrator, extraction-agent, tlr-agent, inconsistency-agent, query-service, dashboard | outbound service tokens | exactly one service each |
+| `svc_token_plugin-stubs`, `svc_token_code-extractor-ardoco` | plugin outbound tokens | the plugin |
+| `plugin_in_plugin-stubs` | plugin **inbound** token (owner to plugin) | plugin-stubs and the inconsistency-agent |
+| `plugin_in_code-extractor-ardoco`, `…_tlr`, `…_inc` | one inbound token per caller of the code plugin | extraction-agent, tlr-agent, inconsistency-agent |
+| `svc_tokens_verify.json` | verification map (name to sha256) | every service |
+| `llm_key_<component>` and `llm_key_<component>_local` | cloud and local-only virtual keys for extraction, tlr, inconsistency and query | one agent each. The orchestrator gets `llm_key_orchestrator` only. |
+| `gateway.env` | provider keys, `SELFHOSTED_LLM_URL/KEY`, `BIFROST_*`, all `VK_*` | `llm-gateway` only (`env_file`) |
+| `gateway_admin_password` | Bifrost admin password | operator and the dashboard (gateway admin API) |
+| `corenlp_credentials`, `corenlp_local_credentials`, `corenlp_client_token_tlr-agent`, `corenlp_client_token_inconsistency-agent` | CoreNLP gateway credentials and caller tokens | `corenlp-gateway`, the provider, and each caller its own token |
+| `admin_bootstrap_password`, `session_secret` | bootstrap admin and session secret | query-service |
+| `dashboard_admin_password`, `dashboard_session_secret` | dashboard auth | dashboard |
+| `e2e_admin_password` | new admin password for e2e | **not mounted by compose**. The e2e suite reads it directly. |
 
 ### LLM keys and `gateway.env`
 
-`gateway.env` is created as **one unit** on the first run, together with the `llm_key_*` files that carry the same values: `OPENAI_API_KEY` and `OPENROUTER_API_KEY` are written **empty** — the operator then puts real provider keys into `deploy/secrets/gateway.env`, which only the `llm-gateway` container reads (`env_file`), so provider keys never enter agent containers. The script also generates `BIFROST_ENCRYPTION_KEY`, a `BIFROST_ADMIN_PASSWORD` (random, prefixed to satisfy Bifrost's ≥ 12-character upper/lower/digit/special policy) mirrored into the operator-only `gateway_admin_password`, `VK_ORCHESTRATOR`, `VK_EXPERIMENTS` (evaluation scripts — no secret file) and, per component in `LLM_COMPONENTS="extraction tlr inconsistency query"`, a cloud VK plus a `-local` (Ollama-only) VK written into both `gateway.env` and the per-agent secret files. Because the whole block is skipped once `gateway.env` exists, **regenerating LLM keys means removing `gateway.env`** (or hand-editing both a `VK_*` value and its matching `llm_key_*` file — they must match, then restart the gateway and the component).
+`gateway.env` is created as **one unit** on the first run, together with the `llm_key_*` files that carry the same values. `OPENAI_API_KEY` and `OPENROUTER_API_KEY` are written **empty**. The operator puts real provider keys into `deploy/secrets/gateway.env`. Only the `llm-gateway` container reads it, so provider keys never enter agent containers. `SELFHOSTED_LLM_URL` defaults to `http://ollama:11434` (the `local-llm` profile). The script also generates `BIFROST_ENCRYPTION_KEY`, a `BIFROST_ADMIN_PASSWORD` mirrored into `gateway_admin_password`, `VK_ORCHESTRATOR`, `VK_EXPERIMENTS` (evaluation scripts, no secret file) and, per component in `LLM_COMPONENTS`, a cloud VK plus a `_LOCAL` VK. Because the block is skipped once `gateway.env` exists, **regenerating LLM keys means removing `gateway.env`**. Alternatively, edit a `VK_*` value and its matching `llm_key_*` file together, then restart the gateway and the component.
 
 ### Tokens and the verification map
 
-Each service and plugin gets its own random outbound token; plugins additionally get an inbound token (the owner presents it when calling the plugin). The script then rebuilds `svc_tokens_verify.json` as `{"<caller>": "<sha256 of token>"}` — services under their own name, plugins under `plugin:<id>` (read-only, query-service only). Consequence: to onboard a plugin you add its id to `PLUGINS` in `gen-secrets.sh`, re-run, and the new token pair appears plus the updated verification map — existing tokens untouched.
+Each service and plugin gets its own random outbound token. Plugins also get an inbound token (the owner presents it when calling the plugin). The script then rebuilds `svc_tokens_verify.json` as `{"<caller>": "<sha256 of token>"}`. Services appear under their own name, plugins under `plugin:<id>` (read-only, query-service only). To onboard a plugin, add its id to `PLUGINS` in `gen-secrets.sh` and re-run. The new token pair appears, the verification map updates, and existing tokens stay untouched.
+
+### Preflight: `deploy/check-env.sh`
+
+`make up`, `make infra` and the e2e targets run `check-env.sh` first. It fails closed on:
+
+- `OTEL_SDK_DISABLED=false` without `OTEL_EXPORTER_OTLP_ENDPOINT`;
+- a CoreNLP mode other than `remote` or `local`, and in `remote` mode a missing credentials file, the `change-me` placeholder, or a URL that is neither `https://` nor `http://corenlp-provider:8080`;
+- a missing or empty inbound token file of the stub or code plugin;
+- a `SELFHOSTED_LLM_URL` that is neither `https://` nor exactly `http://ollama:11434`, or an empty `SELFHOSTED_LLM_KEY` when the URL is set.
 
 ## The dev overlay and `make infra`
 
-[deploy/docker-compose.dev.yml](../../deploy/docker-compose.dev.yml) is for debugging and local test runs: it publishes Memgraph's Bolt port (`127.0.0.1:7687`) and NATS' client and monitoring ports (`127.0.0.1:4222`, `127.0.0.1:8222`). Because published ports cannot be served from an `internal: true` network, the overlay also attaches `memgraph` and `nats` to the `edge` network. `make infra` applies this overlay to start exactly `memgraph`, `nats` and `llm-gateway` — the three services spike scripts and KG/NATS inspection need, with the gateway's admin UI on its usual `127.0.0.1:8081`. The agents stay down.
+[deploy/docker-compose.dev.yml](../../deploy/docker-compose.dev.yml) is for debugging and local test runs. It publishes Traverse's Bolt and HTTP ports (`127.0.0.1:7690`, `127.0.0.1:7691`) and NATS' client and monitoring ports (`127.0.0.1:4222`, `127.0.0.1:8222`). A published port cannot be served from an `internal: true` network, so the overlay also attaches `traverse` and `nats` to the `edge` network. `make infra` applies the overlay to start exactly `traverse`, `nats` and `llm-gateway`. The agents stay down.
 
-## `make e2e`: the walking skeleton
+## `make e2e`: the walking skeleton and the suites after it
 
-```sh
-make e2e     # = make secrets; compose --profile stubs up -d --build --wait --wait-timeout 300;
-             #   SANDMAN_E2E=1 uv run pytest tests/e2e -q
-```
+`make e2e` runs the stack in strict replay mode from `tests/cassettes` (`SANDMAN_LLM_MODE=replay`, `SANDMAN_EXPERIMENT=walking-skeleton`), with the dev overlay and profiles `stubs` and `dashboard`. Then it runs `test_walking_skeleton.py`, `test_dashboard.py`, `test_console_graph.py`, `test_link_review_and_cause.py`, `test_change_impact.py`, `test_kg_migrate.py`, the replay-determinism test, `test_decision_impact.py` and `test_knowledge_declared.py`.
 
-The suite ([tests/e2e/test_walking_skeleton.py](../../tests/e2e/test_walking_skeleton.py)) drives the whole M0 chain through the **published edge port** (`SANDMAN_E2E_URL`, default `http://127.0.0.1:8080`) and skips itself unless `SANDMAN_E2E=1`. It first asserts `GET /readyz` answers on that URL — i.e. the stack is up *and* the proxy path works. Each run creates its own project and users. Two operational facts matter:
+The walking skeleton ([tests/e2e/test_walking_skeleton.py](../../tests/e2e/test_walking_skeleton.py)) drives the chain through the **published edge port** (`SANDMAN_E2E_URL`, default `http://127.0.0.1:8080`). It skips itself unless `SANDMAN_E2E=1`. It first asserts `GET /readyz` answers on that URL. Each run creates its own project and users. Two operational facts matter:
 
-- The admin account is forced to change its bootstrap password on first use; the new password comes from `deploy/secrets/e2e_admin_password` (or `SANDMAN_E2E_ADMIN_NEW_PASSWORD`). **`make e2e` permanently changes the running stack's admin password** to that secret — run it against a throwaway deployment.
-- The gateway starts healthy with empty provider keys, so no LLM account is needed; the fixture is `tests/e2e/fixtures/mini/`.
+- The admin account must change its bootstrap password on first use. The new password comes from `deploy/secrets/e2e_admin_password` (or `SANDMAN_E2E_ADMIN_NEW_PASSWORD`). **`make e2e` permanently changes the running stack's admin password**. Run it against a throwaway deployment.
+- Replay needs no LLM account. The fixture is `tests/e2e/fixtures/mini/`.
 
 ## CI coverage
 
-The `compose` job in [.github/workflows/ci.yml](../../.github/workflows/ci.yml) is the automated guard on this page's content: it copies `deploy/` to a temporary directory, runs `gen-secrets.sh` there, and validates `docker compose config -q` for **no profiles** and for `--profile stubs --profile obs --profile local-llm`, plus the dev-overlay combination — catching missing secret files and malformed YAML before anything boots. It then builds and starts the stack exactly like `make e2e` (`--profile stubs up -d --build --wait --wait-timeout 300`), dumps logs on failure and always tears down with `down -v`. A separate `e2e` job runs `make e2e` on the nightly schedule and whenever compose-relevant paths change.
+The `compose` job in [.github/workflows/ci.yml](../../.github/workflows/ci.yml) runs when `deploy/`, services, libs, contracts, config, tools, e2e tests or the workflow change. It copies `deploy/` to a temporary directory, runs `gen-secrets.sh` there, and validates `docker compose config -q` for no profiles, for `stubs` plus `obs`, for `dashboard` plus `resources`, for `corenlp-local`, and for the dev overlay. It then builds and starts the stack with `SANDMAN_CORENLP_MODE=local` (`--profile stubs --profile corenlp-local up -d --build --wait --wait-timeout 300`), dumps logs on failure and always tears down with `down -v`. A separate `e2e` job runs `make e2e` on manual dispatch and whenever compose-relevant paths change.
 
 ## Adding a plugged-in service
 
-Plugged-in extractors/detectors (ADR-0012) are **external systems** and are not added to the reference compose file — they go into a `docker-compose.override.yml` next to it, per the template comment in `deploy/docker-compose.yml`:
+Plugged-in extractors and detectors (ADR-0012) are **external systems**. The reference file already contains `plugin-stubs` and `code-extractor-ardoco`. Other plugins go into a `docker-compose.override.yml` next to it, per the template comment in `deploy/docker-compose.yml`:
 
 ```yaml
 code-extractor:
   image: <registry>/<code-extractor>@sha256:<digest>
   volumes: [artifact-store:/artifacts:ro]
   secrets: [svc_token_code-extractor, plugin_in_code-extractor]   # add the name to PLUGINS in gen-secrets.sh
+  group_add: ["${SANDMAN_LOG_GID:-10001}"]                          # secrets are 0640 group SANDMAN_LOG_GID
   networks: [internal]                       # no egress; LLM calls only via llm-replay with the plugin's own VKs
 ```
 
-An LLM-using plugin additionally needs `vk-plugin-<id>` / `vk-plugin-<id>-local` entries in `deploy/gateway/config.json` and `VK_PLUGIN_<ID>*` values in `gateway.env` (see [Plugins](/openwiki/concepts/plugins.md) and [docs/plugins.md](../../docs/plugins.md)).
+<!-- openwiki: broken internal link [/openwiki/concepts/plugins.md] link "/openwiki/concepts/plugins.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+An LLM-using plugin also needs `vk-plugin-<id>` and `vk-plugin-<id>-local` entries in `deploy/gateway/config.json` and `VK_PLUGIN_<ID>*` values in `gateway.env` (see [Plugins](/openwiki/concepts/plugins.md) and [docs/plugins.md](../../docs/plugins.md)).
 
 ## Related pages
 
-- [System Overview](/openwiki/architecture/system-overview.md) — the component/transport view this stack instantiates
+<!-- openwiki: broken internal link [/openwiki/architecture/system-overview.md] link "/openwiki/architecture/system-overview.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
+- [System Overview](/openwiki/architecture/system-overview.md) — the component and transport view this stack instantiates
+<!-- openwiki: broken internal link [/openwiki/operations/configuration.md] link "/openwiki/operations/configuration.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 - [Configuration and Environment Variables](/openwiki/operations/configuration.md) — the `SANDMAN_*` variables and `*_FILE` indirection the containers consume
+<!-- openwiki: broken internal link [/openwiki/integrations/llm-gateway.md] link "/openwiki/integrations/llm-gateway.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 - [LLM Gateway](/openwiki/integrations/llm-gateway.md) — `gateway.env`, virtual keys, budgets and the admin plane behind the egress network
+<!-- openwiki: broken internal link [/openwiki/testing/testing-and-ci.md] link "/openwiki/testing/testing-and-ci.md" is root-absolute, which no real consumer resolves against the repository root (not a coding agent reading the page, not GitHub's Markdown renderer, not a local viewer); use a path relative to this file instead. Fix the href or restore the target, then delete this comment. -->
 - [Testing and CI](/openwiki/testing/testing-and-ci.md) — the CI jobs that validate and boot this stack

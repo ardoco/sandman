@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "pageVersion": "sha256:cf4585329d9efd582e97ba7c6c8aa8bd4793ede9a577aba97f3a0a774b516bed",
+  "claims": [
+    {
+      "id": "claim_60dab825003b43e2be5a4934bbdd1aaf",
+      "statement": "document-converter converts PDF and DOCX files of the read-only artifact store to Markdown through POST /v1/convert, which only the extraction-agent may call; the file is opened once without following symlinks, must be a regular file with the right magic bytes, and the worker reads that descriptor so a swapped file is not read.",
+      "evidence": [
+        {
+          "resource": "repo://services/document-converter/src/sandman_document_converter/app.py",
+          "version": "repo-file-v1:sha256:4d4c026360c8ee4a6bb1538ddfa5c04d4b60492da4e891c67840e8d9012928a8"
+        }
+      ]
+    },
+    {
+      "id": "claim_7866a3ca10204bd8acfe746f81a861ab",
+      "statement": "Conversions are bounded by a semaphore (SANDMAN_CONVERTER_CONCURRENCY, default 1) and a wait queue (SANDMAN_CONVERTER_MAX_QUEUE, default 4); beyond that the service answers 503 with Retry-After.",
+      "evidence": [
+        {
+          "resource": "repo://services/document-converter/src/sandman_document_converter/app.py",
+          "version": "repo-file-v1:sha256:4d4c026360c8ee4a6bb1538ddfa5c04d4b60492da4e891c67840e8d9012928a8"
+        }
+      ]
+    },
+    {
+      "id": "claim_cc4f66b10f2346888a87bf499b78847f",
+      "statement": "Docling runs in a separate worker subprocess in its own process group with a minimal secret-free environment, offline mode, a wall-clock timeout (default 120 s), CPU and address-space limits, a 5 MB output cap and a 50 MiB input cap, and the whole process group is killed on every exit; network isolation is left to the internal compose network.",
+      "evidence": [
+        {
+          "resource": "repo://services/document-converter/src/sandman_document_converter/convert.py",
+          "version": "repo-file-v1:sha256:c018831dd15baa8f147bb64e43dcb6425dfcdb00f279f683a99010c64b363982"
+        },
+        {
+          "resource": "repo://services/document-converter/src/sandman_document_converter/worker.py",
+          "version": "repo-file-v1:sha256:a9f8bc1fb646409ca34bd64bdab56fa28ce05b9a1db2e3352dec6e87b10d1d29"
+        }
+      ]
+    },
+    {
+      "id": "claim_0d865c88ebef4a67958d73f14ee0c002",
+      "statement": "The Docling models (layout heron and TableFormer accurate) are downloaded only at image build at pinned Hugging Face commits and verified against pinned sha256 values, then proven by an offline self-check conversion with an empty Hugging Face cache.",
+      "evidence": [
+        {
+          "resource": "repo://services/document-converter/src/sandman_document_converter/prefetch.py",
+          "version": "repo-file-v1:sha256:e4668efa02d62596b1b626acc45444d533fb8516ad580ef4c5824473da245e87"
+        }
+      ]
+    }
+  ],
+  "verification": {
+    "by": "openwiki/0.7.3",
+    "at": "2026-11-15T13:04:40.428Z"
+  }
+}

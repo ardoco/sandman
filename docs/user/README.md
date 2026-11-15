@@ -17,7 +17,7 @@ Audience: operators who run the stack and project users (architects, researchers
 | [trace-links-and-findings.md](trace-links-and-findings.md) | read and review trace links, use the trace viewer, read inconsistency findings, triage them with a cause |
 | [derived-models.md](derived-models.md) | use the architecture models that SANDMAN derives from documentation |
 | [desktop-app.md](desktop-app.md) | use the desktop app: local and remote projects, start and stop, ingest, results |
-| [agents-mcp.md](agents-mcp.md) | connect an agent (Claude Code, Claude Desktop) with the read-only MCP server `sandman-mcp` |
+| [agents-mcp.md](agents-mcp.md) | connect an agent (Claude Code, Claude Desktop) with the read-only MCP server `sandman-mcp`, install the agent skill |
 | [operations.md](operations.md) | start, stop, logs, profiles, data, troubleshooting |
 | [evaluation.md](evaluation.md) | run the Traverse integration tests and the reproduction study (T2.4) |
 

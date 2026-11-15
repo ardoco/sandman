@@ -4746,9 +4746,9 @@
     "semantic_hash": "fe026b1072b7b31edd69c4e658df932c"
   },
   "docs/user/README.md": {
-    "mtime": 1794746805.2122564,
-    "seen": 1794746858.505721,
-    "ast_hash": "cc2ac14fd3c9b0937e5d1e67a06c15f4",
+    "mtime": 1794747371.1464927,
+    "seen": 1794747374.9079008,
+    "ast_hash": "fe1ecb996b64ecf8a985d6179dd02901",
     "semantic_hash": ""
   },
   "docs/user/derived-models.md": {
@@ -6222,9 +6222,9 @@
     "semantic_hash": ""
   },
   "docs/user/agents-mcp.md": {
-    "mtime": 1794747067.8121576,
-    "seen": 1794747068.677959,
-    "ast_hash": "b0c2e8da2c21bb13e29a6f08f78781aa",
+    "mtime": 1794747371.145733,
+    "seen": 1794747374.9079008,
+    "ast_hash": "1e0f48bef4660220f0281d6f4b51a49a",
     "semantic_hash": ""
   },
   "tools/mcp/src/sandman_mcp/code.py": {
@@ -6240,15 +6240,45 @@
     "semantic_hash": ""
   },
   "docs/tasks/T-agent-skill.md": {
-    "mtime": 1794747010.4643161,
-    "seen": 1794747050.4378529,
-    "ast_hash": "0bc3a938d99a2c6b9f30eea4558d9dd1",
+    "mtime": 1794747382.4027116,
+    "seen": 1794747390.815178,
+    "ast_hash": "c0b2bb2dc2f5e70f134500644e498a73",
     "semantic_hash": ""
   },
   "docs/tasks/T-mcp-code-tools.md": {
     "mtime": 1794747080.9068797,
     "seen": 1794747096.635348,
     "ast_hash": "552e526192f464ea0a625e06be7a478b",
+    "semantic_hash": ""
+  },
+  "tools/mcp/tests/test_skill.py": {
+    "mtime": 1794747347.9794965,
+    "seen": 1794747374.907854,
+    "ast_hash": "9a11fd70fe1f4475e769653c65b29172",
+    "semantic_hash": ""
+  },
+  "skills/sandman/SKILL.md": {
+    "mtime": 1794747265.936544,
+    "seen": 1794747374.908,
+    "ast_hash": "5ba270484dbbe5fcf60a55fcb4b2e269",
+    "semantic_hash": ""
+  },
+  "skills/sandman/references/graph-model.md": {
+    "mtime": 1794747282.4636748,
+    "seen": 1794747374.908001,
+    "ast_hash": "2afa66cacda4d228d0a7ada6ebfea7a0",
+    "semantic_hash": ""
+  },
+  "skills/sandman/references/mcp-tools.md": {
+    "mtime": 1794747353.8793466,
+    "seen": 1794747374.9080021,
+    "ast_hash": "a81bc7caaa77cc7e3af7ed3c93926b18",
+    "semantic_hash": ""
+  },
+  "skills/sandman/references/rest-api.md": {
+    "mtime": 1794747353.8814373,
+    "seen": 1794747374.908003,
+    "ast_hash": "9d6ecf25dbeeb4a5d881b61b9cd816ba",
     "semantic_hash": ""
   },
   "apps/desktop/package-lock.json": {

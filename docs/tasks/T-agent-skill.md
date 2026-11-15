@@ -2,7 +2,7 @@
 
 Milestone: agent access (follow-up of `T-mcp-code-tools.md`) · Effort S · Depends on: T-mcp-server, T-mcp-code-tools
 
-Status: planned (2026-11-15)
+Status: done (2026-11-15)
 
 ## Context
 

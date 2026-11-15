@@ -65,6 +65,27 @@ The code tools need no Cypher. They send fixed queries to `POST /v1/query/cypher
 
 `limit` is 1 to 200 and defaults to 50. No result contains embeddings.
 
+## Install the skill
+
+The skill `sandman` in `skills/sandman/` teaches an agent how to use SANDMAN. It prefers the MCP tools. It uses `curl` with the REST API if no MCP tools exist. It asks you before it changes state.
+
+Copy the folder for your user:
+
+```sh
+mkdir -p ~/.claude/skills
+cp -R /path/to/sandman/skills/sandman ~/.claude/skills/sandman
+```
+
+Link the folder if you want updates from the checkout:
+
+```sh
+ln -s /path/to/sandman/skills/sandman ~/.claude/skills/sandman
+```
+
+Use `.claude/skills/sandman` in a project instead of `~/.claude/skills/sandman` to install the skill for that project only.
+
+The skill reads `SANDMAN_URL` and `SANDMAN_TOKEN` from the environment. It never prints the token. Export both variables before you start the agent.
+
 ## Limits
 
 - No tool changes state. Ingestions, workflow triggers, link reviews, transitions and administration are not available.

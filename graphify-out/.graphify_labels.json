@@ -4,7 +4,6 @@
   "12": "C12: Fl(), k(), uplot.min.js",
   "14": "C14: sandman_dashboard/static/htmx.min.js, A(), ae()",
   "19": "C19: sandman_query/static/htmx.min.js, A(), ae()",
-  "22": "C22: ambiguous_python_import_c1354da98944, ambiguous_py",
   "26": "C26: bearer_token, classify_code, consumer_backoff",
   "27": "C27: Config, context, E",
   "28": "C28: actor_from_metadata, Authenticator, canonical_json",

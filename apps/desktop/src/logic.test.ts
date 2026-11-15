@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_HISTORY_MAX, dockerBanner, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, managedPath, stackActive, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, wizardField, wizardProject, workflowActive, workflowProgress, trackScroll, scrollTarget } from "./logic";
+import { ASK_HISTORY_MAX, dockerBanner, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, managedPath, stackActive, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, wizardField, wizardProject, workflowActive, workflowProgress, trackScroll, scrollTarget, cacheScan, cachedScan, dropScan, ClassScan } from "./logic";
 
 describe("logic", () => {
   it("validates project slugs like the server", () => {
@@ -245,5 +245,22 @@ describe("log scroll", () => {
   it("starts at the bottom and handles content shorter than the view", () => {
     expect(scrollTarget({ top: 0, follow: true }, 300, 1000)).toBe(700);
     expect(scrollTarget({ top: 0, follow: true }, 300, 100)).toBe(0);
+  });
+});
+
+describe("scan cache", () => {
+  const scan = { fileCount: 3 } as ClassScan;
+  it("is keyed by project and folder", () => {
+    cacheScan("p", "/a", scan);
+    expect(cachedScan("p", "/a")).toBe(scan);
+    expect(cachedScan("p", "/b")).toBeUndefined();
+    expect(cachedScan("q", "/a")).toBeUndefined();
+  });
+  it("drops only the named entry", () => {
+    cacheScan("p", "/a", scan);
+    cacheScan("p", "/b", scan);
+    dropScan("p", "/a");
+    expect(cachedScan("p", "/a")).toBeUndefined();
+    expect(cachedScan("p", "/b")).toBe(scan);
   });
 });

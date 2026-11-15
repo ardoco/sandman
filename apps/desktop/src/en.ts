@@ -390,7 +390,7 @@ export const en = {
   "export.saved": "Saved {rows} rows to {path}",
   "export.reveal": "Show file",
   "export.working": "Exporting...",
-  "err.ingest_project_missing": "Project '{project}' does not exist on the server. Use the button below to create it. If the app cannot, sign in to the console of the server as admin and create an unrestricted token on the Tokens page. The console has no create-project form. Send PUT /v1/admin/projects/{project} with that token and a body with name and llmPolicy.",
+  "err.ingest_project_missing": "Project '{project}' does not exist on the server. Use the button below to create it. If the app cannot, sign in to the console of the server as admin or as a user with the role projectCreator. Then use the New project form.",
   "header.working": "Working...",
   "log.title": "Log",
   "log.empty": "No commands have run yet.",

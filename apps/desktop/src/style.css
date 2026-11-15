@@ -73,5 +73,5 @@ input[aria-invalid] { border-color: var(--err); }
 .logpanel > div { max-height: 320px; overflow-y: auto; }
 .logpanel summary { cursor: pointer; }
 .logentry { margin: 4px 0; }
-.logentry .log { margin: 2px 0; }
+.logentry .log { margin: 2px 0; max-height: none; overflow: visible; }
 .logentry .failed { color: var(--err); }

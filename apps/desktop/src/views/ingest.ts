@@ -1,6 +1,6 @@
 import { t } from "../i18n";
 import { api, ApiError, cmd, Ctx } from "../api";
-import { classSummary, ClassScan, CANCELLED_EXIT, getSession, kindCounts, lastLines, needsReview, setStatus, statusLabel, unreviewedMessage, workflowActive } from "../logic";
+import { cacheScan, cachedScan, classSummary, ClassScan, dropScan, CANCELLED_EXIT, getSession, kindCounts, lastLines, needsReview, setStatus, statusLabel, unreviewedMessage, workflowActive } from "../logic";
 import { autoRefresh, clear, field, h, progressBar, select, showError, toast } from "./dom";
 import { shared } from "./classification";
 import { book, logBegin, logEnd } from "./log";
@@ -40,6 +40,7 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
     void showSummary();
   };
   const set = (p: string[], kind: "folder" | "files") => {
+    if (p.length === 1) dropScan(id, p[0]);
     session.paths = p;
     session.what = kind;
     show();
@@ -47,20 +48,26 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
   async function scanPicked(): Promise<ClassScan | undefined> {
     if (session.paths.length !== 1 || session.what !== "folder") return undefined;
     shared.dir = session.paths[0];
-    return JSON.parse(await cmd<string>("classify_scan", { projectId: id, dir: session.paths[0] }));
+    const dir = session.paths[0];
+    const scan: ClassScan = JSON.parse(await cmd<string>("classify_scan", { projectId: id, dir }));
+    cacheScan(id, dir, scan);
+    return scan;
   }
+  const drawScan = (s: ClassScan) => clear(summary,
+    h("div", {}, t("ingest.classDone", { count: s.fileCount, kinds: kindCounts(s.kinds) })),
+    h("div", { class: "muted" }, classSummary(s) + " ", h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); ctx.go("Classification"); } }, t("ingest.openClassification"))));
   async function showSummary(): Promise<void> {
     const mine = ++scanSeq;
     clear(summary);
     if (session.paths.length !== 1 || session.what !== "folder") return;
+    const hit = cachedScan(id, session.paths[0]);
+    if (hit) { shared.dir = session.paths[0]; return drawScan(hit); }
     clear(summary, h("span", { class: "muted" }, t("ingest.classifying")), classBar);
     classBar.hidden = false;
     try {
       const s = await scanPicked();
       if (mine !== scanSeq || !s) return;
-      clear(summary,
-        h("div", {}, t("ingest.classDone", { count: s.fileCount, kinds: kindCounts(s.kinds) })),
-        h("div", { class: "muted" }, classSummary(s) + " ", h("a", { href: "#", onclick: (e: Event) => { e.preventDefault(); ctx.go("Classification"); } }, t("ingest.openClassification"))));
+      drawScan(s);
     } catch (e) {
       if (mine === scanSeq) clear(summary, t("ingest.classUnavailable", { error: e instanceof Error ? e.message : String(e) }));
     }

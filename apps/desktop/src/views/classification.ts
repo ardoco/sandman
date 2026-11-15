@@ -1,6 +1,6 @@
 import { formatNumber, t } from "../i18n";
 import { cmd, Ctx } from "../api";
-import { CLASS_KINDS, classView, ClassFilter, ClassScan, ClassView, editList, initialOpen, setEdit, unreviewedMessage } from "../logic";
+import { cacheScan, CLASS_KINDS, classView, ClassFilter, ClassScan, ClassView, editList, initialOpen, setEdit, unreviewedMessage } from "../logic";
 import { clear, h, progressBar, select, showError, toast } from "./dom";
 
 export const shared: { dir: string } = { dir: "" };
@@ -31,6 +31,7 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
     busy.hidden = false;
     try {
       scan = JSON.parse(await cmd<string>("classify_scan", { projectId: id, dir: shared.dir }));
+      cacheScan(id, shared.dir, scan!);
       edits = new Map();
       open = initialOpen(scan!.rows);
       preview = undefined;

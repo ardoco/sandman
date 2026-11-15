@@ -285,6 +285,12 @@ export function unreviewedMessage(files: ClassFile[]): string {
   return t(weak.length === 1 ? "unreviewed.wasOne" : "unreviewed.wereMany", { files: fileText, folders: folderText });
 }
 
+const scans = new Map<string, ClassScan>();
+const scanKey = (project: string, dir: string): string => `${project}\0${dir}`;
+export const cachedScan = (project: string, dir: string): ClassScan | undefined => scans.get(scanKey(project, dir));
+export const cacheScan = (project: string, dir: string, scan: ClassScan): void => { scans.set(scanKey(project, dir), scan); };
+export const dropScan = (project: string, dir: string): void => { scans.delete(scanKey(project, dir)); };
+
 export const needsReview = (s: Pick<ClassScan, "review">): boolean => s.review.weak > 0 && !s.review.reviewed;
 
 export const classSummary = (s: ClassScan): string =>

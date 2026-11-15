@@ -123,7 +123,11 @@ The Overview tab shows numbered steps when the project has no token.
 1. Open the Ingest tab. Click Pick folder or Pick files.
 2. Select the mode. Enter a revision if you want one.
 3. Check the command preview. Click Ingest. Click Cancel to stop the CLI.
-4. The log shows the CLI output. The app follows the new workflow until it ends.
+4. The app keeps the selection per project while it runs. It shows the files per kind after the classification.
+5. The button Ingest stays off until the run ends. A status and a progress bar show the state.
+6. The Log panel at the bottom shows the CLI and Docker output with a marker per command. The app follows the new workflow until it ends.
+
+Before the run, the app calls `GET /v1/projects`. If the project is missing, the tab offers Create project (`PUT /v1/admin/projects/{id}`, admin token). A CLI failure with `project <id> not found` returns the code `ingest_project_missing`.
 
 A checkout project runs `uv run --project <checkout> sandman ingest`. Set a CLI command in Settings, tab Project, to use another command. Single files are staged in a temporary folder and sent with mode partial.
 

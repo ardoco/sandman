@@ -132,7 +132,7 @@ A local stack needs secret files in `deploy/secrets`. The app shows the line `Se
 
 1. Select the checkout folder in the new-project dialog, or open Settings, tab General.
 2. If the line shows `missing`, click Generate secrets.
-3. Read the output in the log. The app runs `make secrets` in a checkout. In a managed project, it runs `sh deploy/gen-secrets.sh`.
+3. Read the output in the Log panel. The app runs `make secrets` in a checkout. In a managed project, it runs `sh deploy/gen-secrets.sh`.
 
 The button is off when all files exist. The command never overwrites existing files. If the command fails, the app shows the cause. Install `make` or start Docker if the message asks for it.
 
@@ -197,9 +197,9 @@ The project header of a local project shows the state of the stack. The state is
 2. Wait until the header shows `running (ready)`. The first start takes several minutes.
 3. Click Stop to stop the containers. The app runs `make down` (managed project: `docker compose down`). Data is kept.
 
-The output of the commands appears in a log below the header. A remote project has no Start and no Stop button.
+A progress bar shows below the header while a command runs. The output of the commands appears in the Log panel at the bottom of the project view. The panel is closed by default. A remote project has no Start and no Stop button.
 
-If a command fails, the log stays open. The app shows a hint and the last 15 lines. The app detects these causes:
+If a command fails, the app shows a hint and the last 15 lines. The Log panel marks the command as failed. The app detects these causes:
 
 - Docker is not running.
 - Port 8080 is in use by another program.
@@ -253,9 +253,15 @@ Ingest needs a token and the `sandman` CLI. The app starts the CLI for you.
 5. Check the command preview and the number of picked items.
 6. Click Ingest. Click Cancel to stop the CLI.
 
-If you picked a folder, the tab shows a short summary of the classification with its classifier version. The summary says if weak guesses are not reviewed. If weak guesses are not reviewed, a dialog opens when you click Ingest. See [Review the classification](#review-the-classification).
+The tab shows the selected folder or files. The app keeps the selection per project until you close the app. You can open another tab and come back.
 
-The log shows the output of the CLI and the exit code. If the CLI fails, the app shows the last lines of the log.
+The button Ingest stays off while an ingest runs. A progress bar and a status next to the button show the state: running, done or failed.
+
+Before the CLI starts, the app asks the server for the project. If the project does not exist, the tab shows a message and the button Create project. Select an LLM policy. Click Create project. This needs an admin token. Without an admin token, create the project in the console. See [projects-and-access.md](projects-and-access.md).
+
+If you picked a folder, a progress bar shows while the app classifies the files in the background. Then the tab shows the number of files per kind and a short summary of the classification with its classifier version. The summary says if weak guesses are not reviewed. If weak guesses are not reviewed, a dialog opens when you click Ingest. See [Review the classification](#review-the-classification).
+
+The Log panel at the bottom of the project view shows the output of the CLI. Each entry has a marker with the time: `✓ finished` or `✗ failed (exit N)`. The panel is closed by default. The tab Ingest shows the last lines if the CLI fails.
 
 When the CLI ends, the app looks for the new workflow. It shows the steps and updates them every 2 seconds until the workflow ends.
 
@@ -354,7 +360,7 @@ To compare a benchmark file with a gold standard, use the CLI. See [evaluation.m
 | Tab | Content |
 |---|---|
 | Overview | state of the system, number of findings per status, latest workflow; token steps if no token is set |
-| Ingest | ingest folders and files, classification summary, log, workflow progress |
+| Ingest | ingest folders and files, classification summary, status, workflow progress |
 | Classification | folded tree of kinds for a local folder, corrections, preview and save of the managed block |
 | Workflows | list of workflows with details and Load more; run a workflow of type `full`, `extract`, `tlr` or `detect` |
 | Findings | list with filters for status and severity (default `OPEN,REOPENED`) and Load more; details with evidence and history; triage buttons |
@@ -424,7 +430,7 @@ The app saves the settings in the file `settings.json` in the app configuration 
 | The tab Overview shows "No token yet" | Follow the numbered steps (see above). |
 | Start says that port 8080 is in use | Stop the other program. Start again. |
 | Start says that Docker is not running | Start Docker. Start again. |
-| The state stays `stopped` after Start | Read the log below the header. Check that Docker runs. Run `make up` in the checkout to see the full output. |
+| The state stays `stopped` after Start | Open the Log panel at the bottom. Check that Docker runs. Run `make up` in the checkout to see the full output. |
 | Start fails with a `check-env` message | Fix the keys or `deploy/secrets/corenlp_credentials`. See [getting-started.md](getting-started.md). |
 | The system is unreachable | For a local project, click Start. For a remote project, check the URL and the network. |
 | Ingest fails with `uv` not found | Install [uv](https://docs.astral.sh/uv/). Or enter another CLI command in Settings, tab Project. |

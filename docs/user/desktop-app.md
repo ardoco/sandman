@@ -65,6 +65,18 @@ A managed project needs the app, Docker, `sh`, `curl` and `openssl`. It needs no
 
 Warning: The first start builds all images. This takes many minutes and needs network access.
 
+### Docker check
+
+The app checks Docker when it starts and when you open a local project. It shows a banner until Docker is ready. The app checks again every 5 seconds and removes the banner when Docker is ready.
+
+| Banner | Action |
+|---|---|
+| Docker is not installed | Click Install Docker. Install Docker. |
+| Docker is not running (macOS) | Click Start Docker. The app opens Docker Desktop and waits up to 90 seconds. |
+| Docker is not running (Linux) | Run the shown command in a terminal. The app never runs `sudo`. |
+
+The button Start stays off while the banner is visible. Start, ingest and the image build fail with the code `docker_not_ready` if Docker is not ready. A remote project needs no Docker.
+
 The download URL is `https://github.com/ardoco/sandman/archive/refs/tags/v<app version>.tar.gz`. To download another ref, set the environment variable `SANDMAN_REF` before you start the app. Example: `SANDMAN_REF=develop` selects the branch `develop`.
 
 If the download fails, the app shows `download_failed` and removes the new folder. Curl exit code 22 means that the tag does not exist or the repository is private. The Settings view shows the path of the project folder as read-only text. The app generates the secrets on the first start. You can also click Generate secrets.

@@ -85,6 +85,10 @@ The Settings view shows the project folder as read-only text. Remove deletes onl
 
 If the project files are older than the app, the project view shows the button Update. Update downloads the files of the app version. It keeps `deploy/secrets`, `deploy/.env`, `data` and `experiments`. If the stack runs, restart it to apply the update. The command `check_app_update` asks the GitHub releases API once per launch. The start screen shows a notice if a newer app exists. The app never installs updates.
 
+### Docker check
+
+The app calls `docker info` (10 second timeout) at start and when you open a local project. It shows a banner while Docker is not installed or not running. The app checks again every 5 seconds. On macOS, the button Start Docker runs `open -a Docker` and waits up to 90 seconds (`docker_start_timeout`). On Linux, the banner shows `sudo systemctl start docker`. The app never runs `sudo`. Start, ingest and the image build return `docker_not_ready` if Docker is not ready. A remote project needs no Docker.
+
 ### Local project (checkout, for developers)
 
 1. Click New project. Enter a name and an id.

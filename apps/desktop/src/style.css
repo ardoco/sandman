@@ -65,3 +65,6 @@ hr { border: 0; border-top: 1px solid var(--line); margin: 16px 0; }
 .check { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; }
 .answer { font-size: 1.05em; }
 details { margin: 8px 0; }
+.logo { height: 1.4em; width: 1.4em; vertical-align: middle; margin-right: 8px; }
+.field-error { display: block; }
+input[aria-invalid] { border-color: var(--err); }

@@ -45,6 +45,13 @@ export function field(label: string, input: HTMLElement, hint?: string): HTMLLab
   return h("label", { class: "field" }, h("span", {}, label), input, hint ? h("small", {}, hint) : null);
 }
 
+export function setFieldError(el: HTMLElement, message?: string): void {
+  const host = el.closest(".field") ?? el;
+  host.querySelector(":scope > .field-error")?.remove();
+  host.querySelectorAll("input, select").forEach((i) => i.toggleAttribute("aria-invalid", !!message));
+  if (message) host.append(h("small", { class: "field-error error", role: "alert" }, message));
+}
+
 export function toast(message: string, kind: "info" | "error" = "info"): void {
   const t = h("div", { class: `toast ${kind}` }, message);
   document.body.append(t);

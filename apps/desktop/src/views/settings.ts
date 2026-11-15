@@ -1,7 +1,7 @@
 import { cmd, Ctx, hasToken, saveToken, SettingsInput, SettingsView } from "../api";
 import { t } from "../i18n";
 import { dashboardUrl } from "../logic";
-import { clear, field, h, select, showError, toast } from "./dom";
+import { clear, field, h, select, setFieldError, showError, toast } from "./dom";
 import { keyField } from "./keyfield";
 import { secretsBox } from "./secrets";
 
@@ -41,7 +41,7 @@ export async function renderSettings(root: HTMLElement, ctx: Ctx): Promise<void>
     const k = { openaiApiKey: kf.openaiApiKey.input, openrouterApiKey: kf.openrouterApiKey.input, selfhostedLlmKey: kf.selfhostedLlmKey.input };
     const url = kf.selfhostedLlmUrl.input;
     const secrets = secretsBox();
-    void secrets.check(p.checkout);
+    void secrets.check(p.checkout).then(() => setFieldError(secrets.el, secrets.error()));
     const nlp = select([["remote", t("mode.remote")], ["local", t("mode.local")]], s.corenlpMode || "remote");
     clear(root, ...Array.from(root.childNodes) as Node[], secrets.el, h("h3", {}, t("settings.keys")),
       kf.openaiApiKey.el, kf.openrouterApiKey.el, kf.selfhostedLlmUrl.el, kf.selfhostedLlmKey.el, field(t("settings.coreNlpMode"), nlp),

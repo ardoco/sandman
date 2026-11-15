@@ -1,26 +1,35 @@
-import { t } from "../i18n";
+import { localizeError, t } from "../i18n";
 import { cmd, SecretsState } from "../api";
 import { h, showError, toast } from "./dom";
 
-export function secretsBox(onChange?: (present: boolean) => void): { el: HTMLElement; check: (checkout: string) => Promise<boolean> } {
+export function secretsBox(onChange?: (present: boolean) => void): { el: HTMLElement; check: (checkout: string) => Promise<boolean>; error: () => string | undefined } {
   let checkout = "";
+  let error: string | undefined;
   const status = h("span", {});
   const btn = h("button", { type: "button", class: "secondary" }, t("secrets.generate"));
   const msg = h("div", {});
   const el = h("div", { class: "field" }, h("div", { class: "row" }, status, btn),
     h("small", {}, t("secrets.hint")), msg);
-  el.hidden = true;
+  status.textContent = t("secrets.missing");
+  btn.disabled = true;
   async function check(path: string): Promise<boolean> {
     checkout = path;
+    error = undefined;
+    if (!path) {
+      status.textContent = t("secrets.missing");
+      btn.disabled = true;
+      return false;
+    }
     try {
       const s = await cmd<SecretsState>("secrets_state", { checkout });
       status.textContent = t(s.present ? "secrets.present" : "secrets.missing");
       btn.disabled = s.present;
-      el.hidden = false;
       onChange?.(s.present);
       return s.present;
-    } catch {
-      el.hidden = true;
+    } catch (e) {
+      error = localizeError(e instanceof Error ? e.message : String(e));
+      status.textContent = "";
+      btn.disabled = true;
       return false;
     }
   }
@@ -33,5 +42,5 @@ export function secretsBox(onChange?: (present: boolean) => void): { el: HTMLEle
     } catch (e) { showError(msg, e); }
     await check(checkout);
   });
-  return { el, check };
+  return { el, check, error: () => error };
 }

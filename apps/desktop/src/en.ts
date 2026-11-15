@@ -75,7 +75,7 @@ export const en = {
   "wizard.saveDefault": " Save as default for new projects",
   "wizard.create": "Create",
   "wizard.idInvalid": "Project id must match ^[a-z0-9][a-z0-9-]{1,62}$",
-  "wizard.secretsMissing": "Secrets are missing. Click Generate secrets first.",
+  "wizard.secretsMissing": "Secrets are missing. Click Generate secrets.",
   "common.done": "Done.",
   "common.loadMore": "Load more",
   "common.apply": "Apply",

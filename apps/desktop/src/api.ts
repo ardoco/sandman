@@ -52,7 +52,9 @@ export async function cmd<T>(name: string, args: Record<string, unknown> = {}): 
   try {
     return await invoke<T>(name, args);
   } catch (e) {
-    throw new Error(localizeError(String(e)));
+    const err = new Error(localizeError(String(e))) as Error & { code?: string };
+    err.code = String(e).split("\u001f")[1] || undefined;
+    throw err;
   }
 }
 

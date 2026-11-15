@@ -1,7 +1,7 @@
 import { cmd, connectSystem, hasToken, loadAppSettings, loginConnect, Project, saveToken, SettingsInput, SettingsView } from "../api";
 import { localizeError, t } from "../i18n";
 import { connectSummary, localProject, LoginMode, loginFields, prefillUrl, slugify, validSlug } from "../logic";
-import { clear, field, h, select, showError, toast } from "./dom";
+import { clear, field, h, select, setFieldError, showError, toast } from "./dom";
 import { keyField } from "./keyfield";
 import { renderAppSettings } from "./appsettings";
 import { renderKeys } from "./keys";
@@ -81,7 +81,7 @@ export async function renderStart(root: HTMLElement, open: (p: Project) => void)
       }),
     );
   }
-  clear(root, h("h1", {}, "SANDMAN"), connectForm,
+  clear(root, h("h1", {}, h("img", { src: "/logo.png", alt: "", class: "logo" }), "SANDMAN"), connectForm,
     h("hr", {}), h("button", { type: "button", onclick: () => void runLocally().catch((e) => showError(root, e)) }, t("start.runLocally")), h("hr", {}), list,
     h("div", { class: "row" }, h("button", { onclick: () => wizard(root, open, () => renderStart(root, open)) }, t("start.newProject")), open_, remove,
       h("button", { class: "secondary", onclick: () => renderKeys(root, () => renderStart(root, open)) }, t("common.keys")),
@@ -117,7 +117,7 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
   name.addEventListener("input", () => { if (!idTouched) id.value = slugify(name.value); });
   const mode = select([["local", t("mode.local")], ["remote", t("mode.remote")]], "local");
   const checkout = h("input", { type: "text", placeholder: t("wizard.checkoutPlaceholder") });
-  void loadAppSettings().then((s) => { if (!checkout.value) checkout.value = s.defaultCheckout; }).catch(() => undefined);
+  void loadAppSettings().then((s) => { if (!checkout.value) checkout.value = s.defaultCheckout; if (checkout.value) void verify(); }).catch(() => undefined);
   const pn = () => name.value;
   const kf = {
     openaiApiKey: keyField(t("key.openaiApiKey"), "OPENAI_API_KEY", secretInput("openai", defaults.keysSet.includes("openaiApiKey")), pn),
@@ -129,17 +129,23 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
   const keys = { openaiApiKey: kf.openaiApiKey.input, openrouterApiKey: kf.openrouterApiKey.input, selfhostedLlmKey: kf.selfhostedLlmKey.input };
   const llmUrl = kf.selfhostedLlmUrl.input;
   const secrets = secretsBox();
-  checkout.addEventListener("change", () => void secrets.check(checkout.value));
+  const checkoutField = field(t("wizard.checkout"), h("div", { class: "row" }, checkout, h("button", { class: "secondary", type: "button", onclick: async () => {
+    const p = await cmd<string | null>("pick_folder");
+    if (p) { checkout.value = p; void verify(); }
+  } }, t("wizard.browse"))));
+  const verify = async (): Promise<boolean> => {
+    const ok = await secrets.check(checkout.value);
+    setFieldError(checkoutField, secrets.error());
+    return ok;
+  };
+  checkout.addEventListener("change", () => void verify());
   const corenlp = select([["remote", t("mode.remote")], ["local", t("mode.local")]], defaults.corenlpMode || "remote");
   const saveDefault = h("input", { type: "checkbox" });
   const url = h("input", { type: "text", placeholder: "https://sandman.example" });
   const token = h("input", { type: "password", autocomplete: "off" });
   const msg = h("div", {});
   const localBox = h("div", {},
-    field(t("wizard.checkout"), h("div", { class: "row" }, checkout, h("button", { class: "secondary", type: "button", onclick: async () => {
-      const p = await cmd<string | null>("pick_folder");
-      if (p) checkout.value = p;
-    } }, t("wizard.browse")))),
+    checkoutField,
     secrets.el,
     h("h3", {}, t("settings.keys")),
     kf.openaiApiKey.el, kf.openrouterApiKey.el, kf.selfhostedLlmUrl.el, kf.selfhostedLlmKey.el,
@@ -153,11 +159,16 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
   const form = h("form", { onsubmit: async (ev: Event) => {
     ev.preventDefault();
     clear(msg);
-    if (!validSlug(id.value)) return showError(msg, t("wizard.idInvalid"));
+    for (const el of [name, id, url, checkout, secrets.el]) setFieldError(el);
+    if (!validSlug(id.value)) return setFieldError(id, t("wizard.idInvalid"));
+    const local = mode.value === "local";
+    if (!name.value.trim()) return setFieldError(name, t("err.project_name"));
+    if (local) {
+      if (!checkout.value) return setFieldError(checkout, t("err.checkout_needed"));
+      if (!(await verify())) return secrets.error() ? undefined : setFieldError(secrets.el, t("wizard.secretsMissing"));
+    }
     create.disabled = true;
     try {
-      const local = mode.value === "local";
-      if (local && !(await secrets.check(checkout.value))) throw new Error(t("wizard.secretsMissing"));
       const warning = await cmd<string | null>("save_project", { project: {
         id: id.value, name: name.value, mode: mode.value, url: local ? "" : url.value, checkout: local ? checkout.value : undefined, lastUsed: 0 } });
       if (local) {
@@ -171,7 +182,11 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
       if (warning) toast(localizeError(warning), "error");
       open((await cmd<Project[]>("list_projects")).find((p) => p.id === id.value)!);
     } catch (e) {
-      showError(msg, e);
+      const code = (e as { code?: string }).code ?? "";
+      const target = code === "project_id" ? id : code === "project_name" ? name : code.startsWith("url_") ? url
+        : code.startsWith("checkout_") ? checkout : undefined;
+      if (target) setFieldError(target, e instanceof Error ? e.message : String(e));
+      else showError(msg, e);
       create.disabled = false;
     }
   } }, field(t("wizard.name"), name), field(t("wizard.id"), id, t("wizard.idHint")), field(t("wizard.mode"), mode), localBox, remoteBox, msg,

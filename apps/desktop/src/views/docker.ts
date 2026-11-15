@@ -1,7 +1,7 @@
 import { cmd, DockerStatus } from "../api";
 import { t } from "../i18n";
 import { dockerBanner } from "../logic";
-import { clear, h, toast } from "./dom";
+import { clear, h, progressBar, toast } from "./dom";
 
 const INSTALL_URL = "https://docs.docker.com/get-docker/";
 const POLL_MS = 5000;
@@ -29,7 +29,7 @@ export function dockerBox(onChange: (ready: boolean) => void = () => undefined):
     if (starting) return;
     const button = h("button", { type: "button", onclick: async () => {
       starting = true;
-      clear(el, t("docker.starting"));
+      clear(el, t("docker.starting"), progressBar(t("docker.starting"), false));
       try { await cmd("start_docker"); } catch (e) { toast(String(e instanceof Error ? e.message : e), "error"); }
       starting = false;
       await check();

@@ -1,6 +1,7 @@
 import { localizeError, t } from "../i18n";
 import { cmd, SecretsState } from "../api";
 import { h, showError, toast } from "./dom";
+import { logBegin, logEnd } from "./log";
 
 export function secretsBox(onChange?: (present: boolean) => void): { el: HTMLElement; check: (checkout: string) => Promise<boolean>; error: () => string | undefined } {
   let checkout = "";
@@ -36,10 +37,14 @@ export function secretsBox(onChange?: (present: boolean) => void): { el: HTMLEle
   btn.addEventListener("click", async () => {
     msg.replaceChildren();
     btn.disabled = true;
+    logBegin("stack-log", t("log.secrets"));
+    let exit: number | undefined;
     try {
       await cmd("generate_secrets", { checkout });
+      exit = 0;
       toast(t("secrets.done"));
     } catch (e) { showError(msg, e); }
+    logEnd("stack-log", exit);
     await check(checkout);
   });
   return { el, check, error: () => error };

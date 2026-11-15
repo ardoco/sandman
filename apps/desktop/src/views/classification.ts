@@ -1,7 +1,7 @@
 import { formatNumber, t } from "../i18n";
 import { cmd, Ctx } from "../api";
 import { CLASS_KINDS, classView, ClassFilter, ClassScan, ClassView, editList, initialOpen, setEdit, unreviewedMessage } from "../logic";
-import { clear, h, select, showError, toast } from "./dom";
+import { clear, h, progressBar, select, showError, toast } from "./dom";
 
 export const shared: { dir: string } = { dir: "" };
 
@@ -21,12 +21,14 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
   const block = h("div", {});
   const search = h("input", { type: "search", placeholder: t("class.search") });
   const folder = h("div", { class: "muted" });
+  const busy = progressBar(t("class.scanning"));
 
   const choose = async () => { const p = await cmd<string | null>("pick_folder"); if (p) { shared.dir = p; await load(); } };
   async function load(): Promise<void> {
     clear(msg);
     clear(folder, shared.dir || t("class.noFolder"));
     if (!shared.dir) return;
+    busy.hidden = false;
     try {
       scan = JSON.parse(await cmd<string>("classify_scan", { projectId: id, dir: shared.dir }));
       edits = new Map();
@@ -34,6 +36,7 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
       preview = undefined;
       draw();
     } catch (e) { scan = undefined; clear(tree); showError(msg, e); }
+    busy.hidden = true;
   }
 
   function kindMenu(r: ClassView): HTMLSelectElement {
@@ -128,7 +131,7 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
     h("label", {}, h("input", { type: "radio", name: "cfilter", value, checked: value === filter, onchange: () => { filter = value; draw(); } }), ` ${label} `);
   clear(root,
     h("div", { class: "row" }, h("button", { class: "secondary", onclick: () => void choose() }, t("common.pickFolder")), h("button", { class: "secondary", onclick: () => void load() }, t("class.rescan"))),
-    folder, head,
+    folder, busy, head,
     h("div", { class: "row" }, t("class.show") + " ", radio("all", t("class.filterAll")), radio("weak", t("class.filterWeak")), radio("changed", t("class.filterChanged")), search),
     msg, tree, h("div", { class: "muted" }, t("class.legend")), block);
   await load();

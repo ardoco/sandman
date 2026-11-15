@@ -67,7 +67,7 @@ export async function cmd<T>(name: string, args: Record<string, unknown> = {}): 
 
 export async function api<T = any>(
   projectId: string,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   path: string,
   query?: Record<string, string | undefined>,
   body?: unknown,
@@ -90,6 +90,8 @@ export const CALLS = {
   getTraceViewElement: { method: "GET", path: "/v1/projects/{projectId}/trace-view/elements/{elementId}", reads: ["element", "links", "findings", "neighbours"] },
   listWorkflows: { method: "GET", path: "/v1/projects/{projectId}/workflows", query: ["limit", "cursor"], reads: ["items", "nextCursor"] },
   createWorkflow: { method: "POST", path: "/v1/projects/{projectId}/workflows", body: ["type"] },
+  listProjects: { method: "GET", path: "/v1/projects" },
+  putProject: { method: "PUT", path: "/v1/admin/projects/{projectId}", body: ["name", "llmPolicy"], reads: ["id", "name"] },
   getWorkflow: { method: "GET", path: "/v1/workflows/{workflowId}", reads: ["id", "status", "steps", "createdAt", "trigger"] },
 } as const;
 

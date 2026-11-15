@@ -52,6 +52,8 @@ export function setFieldError(el: HTMLElement, message?: string): void {
   if (message) host.append(h("small", { class: "field-error error", role: "alert" }, message));
 }
 
+export const progressBar = (label?: string, hidden = true): HTMLProgressElement => h("progress", { "aria-label": label, hidden });
+
 export function toast(message: string, kind: "info" | "error" = "info"): void {
   const t = h("div", { class: `toast ${kind}` }, message);
   document.body.append(t);

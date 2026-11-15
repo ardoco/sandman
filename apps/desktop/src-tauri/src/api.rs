@@ -51,7 +51,8 @@ pub async fn api(
     let req = match method.as_str() {
         "GET" => client(120).get(url),
         "POST" => client(120).post(url),
-        _ => return Err("method must be GET or POST".into()),
+        "PUT" => client(120).put(url),
+        _ => return Err("method must be GET, POST or PUT".into()),
     };
     let mut req = req.bearer_auth(token).query(&query.unwrap_or_default());
     if let Some(b) = body {

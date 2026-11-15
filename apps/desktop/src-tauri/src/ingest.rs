@@ -101,6 +101,14 @@ pub fn build_managed_command(
     Ok(("docker".into(), parts))
 }
 
+pub fn missing_project(tail: &str) -> Option<String> {
+    tail.lines().filter(|l| l.contains("404")).find_map(|l| {
+        let rest = &l[l.find("project ")? + "project ".len()..];
+        let (name, _) = rest.split_once(" not found")?;
+        (!name.is_empty() && name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')).then(|| name.to_string())
+    })
+}
+
 async fn ensure_cli_image(app: &AppHandle, checkout: &str, version: &str) -> Result<(), String> {
     let present = stack::command("docker").args(managed::cli_inspect_args(version)).stdout(Stdio::null()).stderr(Stdio::null()).status().await.is_ok_and(|s| s.success());
     if present {
@@ -174,7 +182,11 @@ pub async fn ingest(
     state.ingests.lock().unwrap().insert(project_id.clone(), cancel.clone());
     let run = stack::run_streamed(&app, "ingest-log", cmd, Some(cancel)).await;
     state.ingests.lock().unwrap().remove(&project_id);
-    Ok(run?.code)
+    let run = run?;
+    match missing_project(&run.tail).filter(|_| run.code != 0) {
+        Some(name) => Err(coded("ingest_project_missing", serde_json::json!({"project": name}), format!("Project '{name}' does not exist on the server."))),
+        None => Ok(run.code),
+    }
 }
 
 #[tauri::command]
@@ -225,6 +237,15 @@ mod tests {
         );
         assert!(!a.iter().any(|x| x.contains("secret-token")));
         assert!(build_managed_command("1", "http://x", "d", "full", None, false, "/a:b").is_err());
+    }
+
+    #[test]
+    fn finds_the_missing_project_in_cli_output() {
+        let tail = "Review: nothing to review.\nsandman: POST /v1/projects/teastore/ingestions/check: 404 {\"detail\":\"project teastore not found\"}";
+        assert_eq!(missing_project(tail), Some("teastore".to_string()));
+        assert_eq!(missing_project("sandman: 500 project x not found"), None);
+        assert_eq!(missing_project("404 ingestion abc not found"), None);
+        assert_eq!(missing_project("all fine"), None);
     }
 
     #[test]

@@ -2,7 +2,8 @@ import { listen } from "@tauri-apps/api/event";
 import { cmd, Ctx, Lifecycle, ManagedStatus, Project, StackState } from "../api";
 import { Key, localizeError, t } from "../i18n";
 import { lastLines, stackActive, stackLabel, windowTitle } from "../logic";
-import { clear, h, toast } from "./dom";
+import { clear, h, progressBar, toast } from "./dom";
+import { book, logBegin, logEnd, logPanel } from "./log";
 import { dockerBox } from "./docker";
 import { renderAsk } from "./ask";
 import { renderClassification } from "./classification";
@@ -32,7 +33,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   let missing: string[] = [];
   const nav = h("nav", {});
   const content = h("div", { class: "content" });
-  const log = h("pre", { class: "log", hidden: true });
+  const busy = progressBar(t("header.working"));
   const start = h("button", { onclick: () => run("stack_up") }, t("header.start"));
   const stop = h("button", { class: "secondary", onclick: () => run("stack_down") }, t("header.stop"));
   start.hidden = stop.hidden = !local;
@@ -40,17 +41,21 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   const ctx: Ctx = { project, go: (t) => select(t) };
 
   async function run(command: "stack_up" | "stack_down"): Promise<void> {
-    log.hidden = false;
-    clear(log);
+    busy.hidden = false;
     start.disabled = stop.disabled = true;
+    logBegin("stack-log", t(command === "stack_up" ? "log.start" : "log.stop", { project: project.name }));
+    let exit: number | undefined;
     try {
       const r = await cmd<Lifecycle>(command, { projectId: project.id });
+      exit = r.code;
       if (r.code === 0) toast(t("common.done"));
       else {
-        const tail = lastLines(log.textContent?.split("\n") ?? []);
+        const tail = lastLines(book.tail("stack-log"));
         toast(`${r.hint ? localizeError(r.hint) : t("project.commandFailed", { code: r.code })}${tail ? `\n${tail}` : ""}`, "error");
       }
     } catch (e) { toast(String(e instanceof Error ? e.message : e), "error"); }
+    logEnd("stack-log", exit);
+    busy.hidden = true;
     stop.disabled = false;
     start.disabled = !(docker?.ready() ?? true);
     await refresh();
@@ -65,15 +70,17 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   async function checkManaged(): Promise<void> {
     const s = await cmd<ManagedStatus>("managed_update_status", { id: project.id }).catch(() => null);
     if (s?.status !== "outdated") return;
+    const bar = progressBar(t("update.button"));
     const button = h("button", { onclick: async () => {
       button.disabled = true;
+      bar.hidden = false;
       try {
         await cmd("update_managed_project", { id: project.id });
         clear(updateBox, t(stackActive(stack?.state) ? "update.restart" : "update.done"));
-      } catch (e) { button.disabled = false; toast(String(e instanceof Error ? e.message : e), "error"); }
+      } catch (e) { button.disabled = false; bar.hidden = true; toast(String(e instanceof Error ? e.message : e), "error"); }
     } }, t("update.button"));
     updateBox.hidden = false;
-    clear(updateBox, h("span", {}, t("update.project", { installed: s.installed, app: s.app })), " ", button);
+    clear(updateBox, h("span", {}, t("update.project", { installed: s.installed, app: s.app })), " ", button, bar);
   }
   async function select(t: string): Promise<void> {
     tab = t;
@@ -117,7 +124,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
     });
   }
 
-  const unStack = await listen<string>("stack-log", (e) => { log.append(e.payload + "\n"); log.scrollTop = log.scrollHeight; });
+  const logs = await logPanel();
   const unClose = await listen("close-requested", async () => { if (await confirmClose()) await cmd("quit_app"); });
   const timer = setInterval(refresh, 5000);
   const onKey = (e: KeyboardEvent) => {
@@ -126,7 +133,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   };
   document.addEventListener("keydown", onKey);
   const teardown = () => {
-    clearInterval(timer); docker?.stop(); unStack(); unClose(); cleanup?.();
+    clearInterval(timer); docker?.stop(); logs.stop(); unClose(); cleanup?.();
     document.removeEventListener("keydown", onKey);
     void cmd("set_title", { title: "SANDMAN" }).catch(() => undefined);
   };
@@ -144,7 +151,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
     void refresh();
   };
   ctx.onLanguage = relabel;
-  clear(root, header, nav, docker?.el, updateBox, log, content);
+  clear(root, header, busy, nav, docker?.el, updateBox, content, logs.el);
   relabel();
   if (local) {
     const names = project.managed ? ["docker", "sh"] : project.cliCommand ? ["make", "docker"] : ["make", "docker", "uv"];

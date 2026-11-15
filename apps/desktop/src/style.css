@@ -33,6 +33,7 @@ tr.click:hover { background: var(--sel); }
 pre { background: var(--sel); padding: 8px; border-radius: 4px; overflow: auto; white-space: pre-wrap; }
 .log { max-height: 240px; min-height: 40px; }
 progress { width: 100%; }
+progress[hidden] { display: none; }
 .graph { height: 520px; border: 1px solid var(--line); border-radius: 4px; }
 .toast { position: fixed; right: 16px; bottom: 16px; background: var(--sel); border: 1px solid var(--line); padding: 8px 12px; border-radius: 4px; margin-top: 4px; }
 .toast.error { color: var(--err); }
@@ -68,3 +69,8 @@ details { margin: 8px 0; }
 .logo { height: 1.4em; width: 1.4em; vertical-align: middle; margin-right: 8px; }
 .field-error { display: block; }
 input[aria-invalid] { border-color: var(--err); }
+.logpanel { margin-top: 16px; }
+.logpanel summary { cursor: pointer; }
+.logentry { margin: 4px 0; }
+.logentry .log { margin: 2px 0; }
+.logentry .failed { color: var(--err); }

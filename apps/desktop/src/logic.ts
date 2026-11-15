@@ -1,4 +1,4 @@
-import { Key, formatNumber, localizeError, setLanguage, t } from "./i18n";
+import { Key, formatNumber, formatTime, localizeError, setLanguage, t } from "./i18n";
 
 export const SLUG = /^[a-z0-9][a-z0-9-]{1,62}$/;
 export const WORKFLOW_DONE = ["SUCCEEDED", "FAILED", "CANCELED", "BLOCKED"];
@@ -391,4 +391,67 @@ export function wizardField(code: string): WizardField | undefined {
 export function wizardProject(f: { id: string; name: string; mode: "local" | "remote"; url: string; checkout: string; managed: boolean }) {
   const local = f.mode === "local";
   return { id: f.id, name: f.name, mode: f.mode, url: local ? "" : f.url, checkout: local && !f.managed ? f.checkout : undefined, lastUsed: 0 };
+}
+
+export const CANCELLED_EXIT = 130;
+export const LOG_MAX_ENTRIES = 50;
+export const LOG_MAX_LINES = 2000;
+
+export type LogState = "running" | "ok" | "failed";
+export interface LogEntry { title: string; started: number; ended?: number; code?: number; lines: string[]; state: LogState; }
+
+export class LogBook {
+  entries: LogEntry[] = [];
+  private open = new Map<string, LogEntry>();
+  begin(channel: string, title: string, now = Date.now()): void {
+    const e: LogEntry = { title, started: now, lines: [], state: "running" };
+    this.entries = [...this.entries, e].slice(-LOG_MAX_ENTRIES);
+    this.open.set(channel, e);
+  }
+  append(channel: string, line: string): void {
+    const e = this.open.get(channel);
+    if (!e) return;
+    e.lines.push(line);
+    if (e.lines.length > LOG_MAX_LINES) e.lines.shift();
+  }
+  end(channel: string, code?: number, now = Date.now()): void {
+    const e = this.open.get(channel);
+    if (!e) return;
+    e.ended = now;
+    e.code = code;
+    e.state = code === 0 ? "ok" : "failed";
+    this.open.delete(channel);
+  }
+  tail(channel: string): string[] {
+    return this.open.get(channel)?.lines ?? [];
+  }
+}
+
+export function entryMarker(e: LogEntry): string {
+  const time = formatTime(new Date(e.ended ?? e.started));
+  if (e.state === "running") return t("log.running", { time });
+  if (e.state === "ok") return t("log.finished", { time });
+  if (e.code === CANCELLED_EXIT) return t("log.cancelled", { time });
+  return e.code === undefined ? t("log.failed", { time }) : t("log.failedCode", { code: e.code, time });
+}
+
+export type IngestStatus = "idle" | "running" | "done" | "failed" | "cancelled";
+export interface IngestSession { paths: string[]; what: "folder" | "files"; status: IngestStatus; code?: number; notify?: () => void; }
+
+const sessions = new Map<string, IngestSession>();
+export const getSession = (projectId: string): IngestSession =>
+  sessions.get(projectId) ?? sessions.set(projectId, { paths: [], what: "folder", status: "idle" }).get(projectId)!;
+export const clearSessions = (): void => sessions.clear();
+
+export function kindCounts(kinds: Record<string, number>): string {
+  return Object.entries(kinds).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([k, n]) => `${k}: ${formatNumber(n)}`).join(", ");
+}
+
+export const statusLabel = (s: IngestSession): string =>
+  s.status === "idle" ? "" : s.status === "failed" && s.code !== undefined ? t("ingest.statusFailedCode", { code: s.code }) : t(`ingest.status.${s.status}` as Key);
+
+export function setStatus(s: IngestSession, status: IngestStatus, code?: number): void {
+  s.status = status;
+  s.code = code;
+  s.notify?.();
 }

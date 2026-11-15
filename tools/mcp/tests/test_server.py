@@ -8,6 +8,7 @@ import pytest
 from mcp import ClientSession
 from mcp.shared.memory import create_connected_server_and_client_session
 from sandman_mcp.client import Client
+from sandman_mcp.code import GET, OVERVIEW, SEARCH
 from sandman_mcp.server import MAX_CHARS, build_server
 
 Seen = list[httpx.Request]
@@ -116,6 +117,30 @@ CASES: list[tuple[str, dict[str, Any], str, str, str, dict[str, Any] | None]] = 
         None,
     ),
     ("get_workflow", {"workflow_id": "w1"}, "GET", "/v1/workflows/w1", "", None),
+    (
+        "search_code",
+        {"project_id": "demo", "query": "Cache", "kind": "type", "limit": 5},
+        "POST",
+        "/v1/query/cypher",
+        "",
+        {"projectId": "demo", "cypher": SEARCH, "params": {"query": "cache", "kind": "type"}, "limit": 5},
+    ),
+    (
+        "get_code_element",
+        {"project_id": "demo", "key": "art_1#U1", "limit": 7},
+        "POST",
+        "/v1/query/cypher",
+        "",
+        {"projectId": "demo", "cypher": GET, "params": {"key": "art_1#U1", "limit": 7}, "limit": 1},
+    ),
+    (
+        "code_overview",
+        {"project_id": "demo"},
+        "POST",
+        "/v1/query/cypher",
+        "",
+        {"projectId": "demo", "cypher": OVERVIEW, "limit": 1000},
+    ),
 ]
 
 
@@ -189,3 +214,25 @@ async def test_long_result_is_truncated() -> None:
     assert text.startswith('{"x": "aaa')
     assert "[truncated: 30009 characters, first 20000 shown]" in text
     assert len(text) < MAX_CHARS + 100
+
+
+@pytest.mark.parametrize("tool", ["search_code", "get_code_element"])
+@pytest.mark.parametrize("limit", [0, 201])
+async def test_code_limit_out_of_range_is_rejected_without_a_request(tool: str, limit: int) -> None:
+    seen: Seen = []
+    async with open_session(recording(seen)) as session:
+        result = await session.call_tool(tool, {"project_id": "demo", "query": "x", "key": "k", "limit": limit})
+
+    assert result.isError
+    assert seen == []
+
+
+async def test_code_requests_never_ask_for_embeddings() -> None:
+    seen: Seen = []
+    async with open_session(recording(seen)) as session:
+        for tool in ("search_code", "get_code_element", "code_overview"):
+            await call(session, tool, {"project_id": "demo", "query": "x", "key": "k"})
+
+    assert len(seen) == 3
+    assert all(r.method == "POST" and r.url.path == "/v1/query/cypher" for r in seen)
+    assert all("embedding" not in json.loads(r.content)["cypher"].lower() for r in seen)

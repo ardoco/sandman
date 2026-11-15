@@ -3,6 +3,7 @@ CURRENT = (
     "(:ArtifactVersion {projectId: $projectId})-[:HAS_ELEMENT]->"
 )
 TEXT_CHARS = 2000
+MAX_LIMIT = 200
 
 SEARCH = """
 MATCH (a:Artifact {projectId: $projectId})-[:CURRENT_VERSION]->(:ArtifactVersion {projectId: $projectId})

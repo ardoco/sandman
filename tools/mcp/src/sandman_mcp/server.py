@@ -3,6 +3,7 @@ from typing import Any
 
 from mcp.server.fastmcp import FastMCP
 
+from sandman_mcp import code
 from sandman_mcp.client import Client
 
 MAX_CHARS = 20_000
@@ -17,6 +18,12 @@ def render(data: Any) -> str:
 
 def _query(**values: Any) -> dict[str, Any]:
     return {k: v for k, v in values.items() if v is not None}
+
+
+def _limit(limit: int) -> int:
+    if not 1 <= limit <= code.MAX_LIMIT:
+        raise ValueError(f"limit must be 1 to {code.MAX_LIMIT}")
+    return limit
 
 
 def build_server(client: Client, **settings: Any) -> FastMCP:
@@ -151,5 +158,44 @@ def build_server(client: Client, **settings: Any) -> FastMCP:
     async def get_workflow(workflow_id: str) -> str:
         """Get the state and the steps of one workflow."""
         return render(await client.get(f"/v1/workflows/{workflow_id}"))
+
+    @mcp.tool()
+    async def search_code(project_id: str, query: str, kind: str | None = None, limit: int = 50) -> str:
+        """Find current code elements by a case-insensitive part of their name or qualified name.
+
+        kind filters by element kind: file, package, type or method. limit is 1 to 200 (default 50).
+        Use the key of a result with get_code_element.
+        """
+        body = {
+            "projectId": project_id,
+            "cypher": code.SEARCH,
+            "params": {"query": query.lower(), "kind": kind},
+            "limit": _limit(limit),
+        }
+        return render(await client.post("/v1/query/cypher", body))
+
+    @mcp.tool()
+    async def get_code_element(project_id: str, key: str, limit: int = 50) -> str:
+        """Get one code element by key: summary, bounded text, parent, children and dependencies.
+
+        linksAsSource lists the active trace links that start at the element, linksAsTarget those that end at it.
+        Each list holds at most limit entries (1 to 200, default 50).
+        """
+        body = {
+            "projectId": project_id,
+            "cypher": code.GET,
+            "params": {"key": key, "limit": _limit(limit)},
+            "limit": 1,
+        }
+        return render(await client.post("/v1/query/cypher", body))
+
+    @mcp.tool()
+    async def code_overview(project_id: str) -> str:
+        """Summarize the code of a project: one row per code artifact with path, format and element counts per kind.
+
+        untraced counts the code elements without an active trace link.
+        """
+        body = {"projectId": project_id, "cypher": code.OVERVIEW, "limit": 1000}
+        return render(await client.post("/v1/query/cypher", body))
 
     return mcp

@@ -2,6 +2,7 @@ import { AppUpdate, cmd, connectSystem, createManagedProject, hasToken, loadAppS
 import { localizeError, t } from "../i18n";
 import { connectSummary, localProject, LoginMode, loginFields, managedPath, prefillUrl, slugify, validSlug, wizardField, wizardProject } from "../logic";
 import { clear, field, h, select, setFieldError, showError, toast } from "./dom";
+import { dockerBox } from "./docker";
 import { keyField } from "./keyfield";
 import { renderAppSettings } from "./appsettings";
 import { renderKeys } from "./keys";
@@ -96,7 +97,7 @@ export async function renderStart(root: HTMLElement, open: (p: Project) => void)
       }),
     );
   }
-  clear(root, h("h1", {}, h("img", { src: "/logo.png", alt: "", class: "logo" }), "SANDMAN"), updateBanner(), connectForm,
+  clear(root, h("h1", {}, h("img", { src: "/logo.png", alt: "", class: "logo" }), "SANDMAN"), updateBanner(), dockerBox().el, connectForm,
     h("hr", {}), h("button", { type: "button", onclick: () => void runLocally().catch((e) => showError(root, e)) }, t("start.runLocally")), h("hr", {}), list,
     h("div", { class: "row" }, h("button", { onclick: () => wizard(root, open, () => renderStart(root, open)) }, t("start.newProject")), open_, remove,
       h("button", { class: "secondary", onclick: () => renderKeys(root, () => renderStart(root, open)) }, t("common.keys")),

@@ -369,6 +369,15 @@ export type WizardField = "id" | "name" | "url" | "checkout";
 
 export const managedPath = (id: string): string => `~/.sandman/projects/${id}`;
 
+export type DockerBannerKind = "install" | "start" | "command" | "manual";
+
+export function dockerBanner(s: { state: string; platform: string; hint: string } | null): DockerBannerKind | null {
+  if (!s || s.state === "ready") return null;
+  if (s.state === "notInstalled") return "install";
+  if (s.platform === "macos") return "start";
+  return s.hint ? "command" : "manual";
+}
+
 export const stackActive = (state: string | undefined): boolean => !!state && state !== "stopped";
 
 export function wizardField(code: string): WizardField | undefined {

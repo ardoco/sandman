@@ -149,6 +149,7 @@ pub async fn ingest(
     let managed_checkout = project.checkout.as_deref().filter(|c| project.managed && project.cli_command.is_none() && stack::is_managed(c));
     let managed_version = managed_checkout.map(managed::version).transpose()?;
     if let (Some(c), Some(v)) = (managed_checkout, &managed_version) {
+        stack::require_docker().await?;
         ensure_cli_image(&app, c, v).await?;
     }
     let (program, args) = match &managed_version {

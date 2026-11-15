@@ -3,6 +3,7 @@ import { cmd, Ctx, Lifecycle, ManagedStatus, Project, StackState } from "../api"
 import { Key, localizeError, t } from "../i18n";
 import { lastLines, stackActive, stackLabel, windowTitle } from "../logic";
 import { clear, h, toast } from "./dom";
+import { dockerBox } from "./docker";
 import { renderAsk } from "./ask";
 import { renderClassification } from "./classification";
 import { renderFindings } from "./findings";
@@ -35,6 +36,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   const start = h("button", { onclick: () => run("stack_up") }, t("header.start"));
   const stop = h("button", { class: "secondary", onclick: () => run("stack_down") }, t("header.stop"));
   start.hidden = stop.hidden = !local;
+  const docker = local ? dockerBox((ready) => { start.disabled = !ready; }) : null;
   const ctx: Ctx = { project, go: (t) => select(t) };
 
   async function run(command: "stack_up" | "stack_down"): Promise<void> {
@@ -49,7 +51,8 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
         toast(`${r.hint ? localizeError(r.hint) : t("project.commandFailed", { code: r.code })}${tail ? `\n${tail}` : ""}`, "error");
       }
     } catch (e) { toast(String(e instanceof Error ? e.message : e), "error"); }
-    start.disabled = stop.disabled = false;
+    stop.disabled = false;
+    start.disabled = !(docker?.ready() ?? true);
     await refresh();
     select(tab);
   }
@@ -123,7 +126,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   };
   document.addEventListener("keydown", onKey);
   const teardown = () => {
-    clearInterval(timer); unStack(); unClose(); cleanup?.();
+    clearInterval(timer); docker?.stop(); unStack(); unClose(); cleanup?.();
     document.removeEventListener("keydown", onKey);
     void cmd("set_title", { title: "SANDMAN" }).catch(() => undefined);
   };
@@ -141,7 +144,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
     void refresh();
   };
   ctx.onLanguage = relabel;
-  clear(root, header, nav, updateBox, log, content);
+  clear(root, header, nav, docker?.el, updateBox, log, content);
   relabel();
   if (local) {
     const names = project.managed ? ["docker", "sh"] : project.cliCommand ? ["make", "docker"] : ["make", "docker", "uv"];

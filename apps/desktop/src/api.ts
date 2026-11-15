@@ -43,6 +43,12 @@ export interface StackState {
   ready: boolean;
 }
 
+export interface DockerStatus {
+  state: "notInstalled" | "notRunning" | "ready";
+  platform: string;
+  hint: string;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);

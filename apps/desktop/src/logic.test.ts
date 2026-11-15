@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_HISTORY_MAX, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, managedPath, stackActive, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, wizardField, wizardProject, workflowActive, workflowProgress } from "./logic";
+import { ASK_HISTORY_MAX, dockerBanner, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, managedPath, stackActive, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, wizardField, wizardProject, workflowActive, workflowProgress } from "./logic";
 
 describe("logic", () => {
   it("validates project slugs like the server", () => {
@@ -216,5 +216,15 @@ describe("wizard helpers", () => {
     expect(wizardProject(f)).toEqual({ id: "demo", name: "Demo", mode: "local", url: "", checkout: undefined, lastUsed: 0 });
     expect(wizardProject({ ...f, managed: false }).checkout).toBe("/c");
     expect(wizardProject({ ...f, mode: "remote" })).toMatchObject({ url: "x", checkout: undefined });
+  });
+
+  it("maps the Docker status to a banner kind", () => {
+    const s = (state: string, platform: string, hint = "") => ({ state, platform, hint });
+    expect(dockerBanner(null)).toBeNull();
+    expect(dockerBanner(s("ready", "macos"))).toBeNull();
+    expect(dockerBanner(s("notInstalled", "linux", "sudo systemctl start docker"))).toBe("install");
+    expect(dockerBanner(s("notRunning", "macos"))).toBe("start");
+    expect(dockerBanner(s("notRunning", "linux", "sudo systemctl start docker"))).toBe("command");
+    expect(dockerBanner(s("notRunning", "windows"))).toBe("manual");
   });
 });

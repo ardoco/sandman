@@ -1,7 +1,7 @@
 use crate::{errcode::coded, managed, store, AppState};
 use serde_json::json;
 use serde::Serialize;
-use std::{collections::VecDeque, process::Stdio, sync::Arc};
+use std::{collections::VecDeque, process::Stdio, sync::Arc, time::Duration};
 use tauri::{AppHandle, Emitter, State};
 use tokio::sync::Notify;
 use tokio::io::{AsyncBufReadExt, AsyncRead, BufReader};
@@ -258,6 +258,88 @@ pub fn search_path() -> String {
     format!("/opt/homebrew/bin:/usr/local/bin:{home}/.local/bin:{home}/.cargo/bin:{path}")
 }
 
+#[derive(Debug, PartialEq, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub enum DockerState {
+    NotInstalled,
+    NotRunning,
+    Ready,
+}
+
+pub fn docker_state(binary_found: bool, info_ok: bool) -> DockerState {
+    match (binary_found, info_ok) {
+        (false, _) => DockerState::NotInstalled,
+        (true, false) => DockerState::NotRunning,
+        (true, true) => DockerState::Ready,
+    }
+}
+
+#[derive(Serialize)]
+pub struct DockerStatus {
+    state: DockerState,
+    platform: &'static str,
+    hint: &'static str,
+}
+
+pub fn docker_hint() -> &'static str {
+    if cfg!(target_os = "linux") {
+        "sudo systemctl start docker"
+    } else {
+        ""
+    }
+}
+
+async fn docker_info_ok() -> bool {
+    let mut cmd = command("docker");
+    cmd.args(["info", "--format", "{{.ServerVersion}}"]).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null()).kill_on_drop(true);
+    matches!(tokio::time::timeout(Duration::from_secs(10), cmd.status()).await, Ok(Ok(s)) if s.success())
+}
+
+pub async fn docker_now() -> DockerState {
+    let found = find_in_path("docker", &search_path());
+    docker_state(found, found && docker_info_ok().await)
+}
+
+pub async fn require_docker() -> Result<(), String> {
+    match docker_now().await {
+        DockerState::Ready => Ok(()),
+        s => Err(coded("docker_not_ready", json!({"state": s}), "Docker is not ready. Install or start Docker and try again.")),
+    }
+}
+
+#[tauri::command]
+pub async fn docker_status() -> DockerStatus {
+    DockerStatus { state: docker_now().await, platform: std::env::consts::OS, hint: docker_hint() }
+}
+
+const DOCKER_START_KEY: &str = "@docker";
+
+#[tauri::command]
+pub async fn start_docker(state: State<'_, AppState>) -> Result<DockerState, String> {
+    if !cfg!(target_os = "macos") {
+        return Err(coded("docker_start_unsupported", json!({}), "The app cannot start Docker on this system. Start Docker yourself."));
+    }
+    if !state.starting.lock().unwrap().insert(DOCKER_START_KEY.into()) {
+        return Err(coded("stack_busy", json!({}), "another stack command is running"));
+    }
+    let result = async {
+        let opened = command("open").args(["-a", "Docker"]).stdin(Stdio::null()).status().await.is_ok_and(|s| s.success());
+        if !opened {
+            return Err(coded("program_missing_docker", json!({"program": "docker"}), "`docker` was not found. Install Docker Desktop or Docker Engine and start it."));
+        }
+        for _ in 0..45 {
+            if docker_now().await == DockerState::Ready {
+                return Ok(DockerState::Ready);
+            }
+            tokio::time::sleep(Duration::from_secs(2)).await;
+        }
+        Err(coded("docker_start_timeout", json!({}), "Docker did not start in time. Start Docker yourself and try again."))
+    }
+    .await;
+    state.starting.lock().unwrap().remove(DOCKER_START_KEY);
+    result
+}
+
 #[tauri::command]
 pub fn missing_tools(names: Vec<String>) -> Result<Vec<String>, String> {
     if let Some(n) = names.iter().find(|n| !matches!(n.as_str(), "make" | "docker" | "uv" | "sh" | "curl")) {
@@ -306,6 +388,9 @@ pub struct Lifecycle {
 
 async fn lifecycle(app: AppHandle, state: State<'_, AppState>, project_id: String, up: bool) -> Result<Lifecycle, String> {
     let (checkout, url) = local_checkout(&state, &project_id)?;
+    if up {
+        require_docker().await?;
+    }
     if !state.starting.lock().unwrap().insert(project_id.clone()) {
         return Err(coded("stack_busy", json!({}), "another stack command is running"));
     }
@@ -411,6 +496,16 @@ mod tests {
         assert!(secrets_failure(127, "sh: docker: command not found").contains("Docker Desktop"));
         assert!(secrets_failure(1, "Cannot connect to the Docker daemon").contains("Docker is not running"));
         assert!(crate::errcode::plain(&secrets_failure(2, "boom")).starts_with("Generating the secrets failed with exit code 2."));
+    }
+
+    #[test]
+    fn maps_docker_state() {
+        assert_eq!(docker_state(false, false), DockerState::NotInstalled);
+        assert_eq!(docker_state(false, true), DockerState::NotInstalled);
+        assert_eq!(docker_state(true, false), DockerState::NotRunning);
+        assert_eq!(docker_state(true, true), DockerState::Ready);
+        assert_eq!(serde_json::to_string(&DockerState::NotRunning).unwrap(), "\"notRunning\"");
+        assert_eq!(docker_hint().is_empty(), !cfg!(target_os = "linux"));
     }
 
     #[test]

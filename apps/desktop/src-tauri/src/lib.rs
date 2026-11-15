@@ -201,6 +201,8 @@ pub fn run() {
             api::login_connect,
             api::admin_password,
             stack::missing_tools,
+            stack::docker_status,
+            stack::start_docker,
             ingest::ingest_cancel,
             set_title,
             api::has_token,

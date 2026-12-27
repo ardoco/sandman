@@ -520,3 +520,77 @@ async def test_impact_page_shows_changes_banner_and_escapes(env: Env) -> None:
     assert (await env.http.get(url + "?depth=9")).status_code == 400
     assert (await env.http.get("/console/projects/alpha/ingestions/nope/impact")).status_code == 400
     assert (await env.http.get("/console/projects/beta/ingestions/" + ING + "/impact")).status_code in (403, 404)
+
+
+def test_console_templates_have_no_inline_styles() -> None:
+    root = Path(__file__).parents[1] / "src" / "sandman_query" / "templates"
+    for path in root.glob("*.html"):
+        text = path.read_text(encoding="utf-8")
+        assert not re.search(r"\bstyle\s*=", text, re.IGNORECASE), path
+
+
+async def test_console_accessibility_navigation_and_ui_improvements(env: Env) -> None:
+    from test_console_graph import stub
+    from test_impact import ING, seed
+
+    stub(env)
+    await logged_in(env, "mia", {"alpha": "maintainer"}, admin=True)
+    seed(env)
+
+    # Global navigation, skip link, viewport, password link, active nav
+    projects = (await env.http.get("/console/projects")).text
+    assert 'name="viewport"' in projects
+    assert 'class="skip-link" href="#main-content"' in projects
+    assert 'id="main-content"' in projects
+    assert '<a class="brand" href="/console/projects">' in projects
+    assert 'href="/console/password"' in projects
+    assert 'href="/console/projects" aria-current="page"' in projects
+
+    tokens = (await env.http.get("/console/tokens")).text
+    assert 'href="/console/tokens" aria-current="page"' in tokens
+
+    admin = (await env.http.get("/console/admin")).text
+    assert 'href="/console/admin" aria-current="page"' in admin
+    assert 'id="admin-users"' in admin and 'id="admin-projects"' in admin
+
+    # Project sub-navigation across every project-scoped page
+    expected_tabs = [
+        ("/console/projects/alpha/inconsistencies", "/console/projects/alpha/inconsistencies"),
+        (f"/console/inconsistencies/{INC_ID}", "/console/projects/alpha/inconsistencies"),
+        ("/console/projects/alpha/links", "/console/projects/alpha/links"),
+        ("/console/projects/alpha/ask", "/console/projects/alpha/ask"),
+        ("/console/projects/alpha/graph", "/console/projects/alpha/graph"),
+        ("/console/projects/alpha/upload", "/console/projects/alpha/upload"),
+        ("/console/projects/alpha/workflows", "/console/projects/alpha/workflows"),
+        (f"/console/projects/alpha/ingestions/{ING}/impact", "/console/projects/alpha/workflows"),
+    ]
+    for path, active_href in expected_tabs:
+        html = (await env.http.get(path)).text
+        assert 'class="project-nav"' in html, path
+        assert f'href="{active_href}"' in html and 'aria-current="page"' in html, path
+
+    # Graph explorer improvements: title, accessible legend outside #properties, empty state, expand button
+    graph = (await env.http.get("/console/projects/alpha/graph")).text
+    assert "<title>Knowledge graph — alpha — SANDMAN</title>" in graph
+    assert 'id="legend-box"' in graph and 'id="graph-empty"' in graph and 'id="expand-node"' in graph
+
+    # Impact incomplete warning uses .msg.error
+    env.owner.workflows[0]["status"] = "RUNNING"  # type: ignore[index]
+    impact_html = (await env.http.get(f"/console/projects/alpha/ingestions/{ING}/impact")).text
+    assert 'class="msg error"' in impact_html
+
+    # Workflows page links ingestionId to change impact
+    env.owner.workflows = [
+        {
+            "id": "wf_" + "1" * 32,
+            "projectId": "alpha",
+            "ingestionId": ING,
+            "trigger": {"kind": "event"},
+            "status": "COMPLETED",
+            "createdAt": TS,
+            "updatedAt": TS,
+        }
+    ]
+    wf_html = (await env.http.get("/console/projects/alpha/workflows")).text
+    assert f"/console/projects/alpha/ingestions/{ING}/impact" in wf_html
+    assert "status-COMPLETED" in wf_html

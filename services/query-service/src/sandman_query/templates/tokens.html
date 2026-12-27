@@ -1,22 +1,87 @@
 {% extends "base.html" %}
-{% block title %}Tokens{% endblock %}
+{% block title %}API tokens — SANDMAN{% endblock %}
 {% block body %}
-<h1>Personal API tokens</h1>
-{% if secret %}<div class="msg">New token (shown once): <code>{{ secret }}</code></div>{% endif %}
-<table>
-<tr><th>Name</th><th>Project</th><th>Max role</th><th>Created</th><th>Expires</th><th>Last used</th><th></th></tr>
-{% for t in tokens %}
-<tr><td>{{ t.name }}</td><td>{{ t.projectId or "any" }}</td><td>{{ t.maxRole or "-" }}</td><td>{{ t.createdAt }}</td><td>{{ t.expiresAt or "-" }}</td><td>{{ t.lastUsedAt or "-" }}</td>
-<td><form method="post" action="/console/tokens/{{ t.id }}/revoke"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Revoke</button></form></td></tr>
-{% else %}<tr><td colspan="7">No tokens.</td></tr>{% endfor %}
-</table>
-<h2>Create token</h2>
-<form method="post" action="/console/tokens">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>Name <input name="name" maxlength="100" required></label>
-  <label>Project (optional) <input name="projectId"></label>
-  <label>Max role <select name="maxRole"><option value="">no cap</option><option>viewer</option><option>triager</option><option>maintainer</option></select></label>
-  <label>Expires (optional, e.g. 2027-01-01T00:00:00Z) <input name="expiresAt"></label>
-  <button>Create</button>
-</form>
+<div class="page-head">
+  <div>
+    <h1>Personal API tokens</h1>
+    <p class="page-subtitle">Authenticate the SANDMAN CLI, Desktop App, or MCP server with scoped bearer tokens.</p>
+  </div>
+</div>
+
+{% if secret %}<div class="msg ok token-reveal" role="status"><strong>New token (shown once — copy it now):</strong> <code>{{ secret }}</code></div>{% endif %}
+
+<div class="stack">
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Name</th>
+          <th>Project</th>
+          <th>Max role</th>
+          <th>Created</th>
+          <th>Expires</th>
+          <th>Last used</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for t in tokens %}
+        <tr>
+          <td><strong>{{ t.name }}</strong></td>
+          <td class="mono">{{ t.projectId or "any" }}</td>
+          <td>{{ t.maxRole or "no cap" }}</td>
+          <td class="num">{{ t.createdAt }}</td>
+          <td class="num">{{ t.expiresAt or "-" }}</td>
+          <td class="num">{{ t.lastUsedAt or "never" }}</td>
+          <td>
+            <form method="post" action="/console/tokens/{{ t.id }}/revoke" class="inline-form">
+              <input type="hidden" name="csrf" value="{{ csrf }}">
+              <button class="danger sm">Revoke</button>
+            </form>
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="7" class="muted">No personal API tokens yet. Create one below to connect external tools.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>Create API token</h2>
+    <form method="post" action="/console/tokens">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <div class="form-grid">
+        <label>Name
+          <input name="name" maxlength="100" placeholder="e.g. desktop-app, ci-runner" required>
+          <span class="hint">A label to help you recognize where this token is used.</span>
+        </label>
+        <label>Project scope (optional)
+          <input name="projectId" placeholder="Leave blank for all accessible projects">
+          <span class="hint">Restricts the token to a single project ID.</span>
+        </label>
+        <label>Max role
+          <select name="maxRole">
+            <option value="">No cap (use my role)</option>
+            <option value="viewer">viewer</option>
+            <option value="triager">triager</option>
+            <option value="maintainer">maintainer</option>
+          </select>
+          <span class="hint">Optionally limit permissions below your own role.</span>
+        </label>
+        <label>Expires (optional)
+          <input name="expiresAt" placeholder="2027-01-01T00:00:00Z">
+          <span class="hint">ISO-8601 UTC timestamp; leave empty for no expiry.</span>
+        </label>
+      </div>
+      <div class="row">
+        <button>Create token</button>
+      </div>
+    </form>
+    <details class="disclosure">
+      <summary>How to connect CLI, Desktop App, or MCP</summary>
+      <p class="muted">Pass the generated <code>sdm_...</code> secret as a Bearer token in the <code>Authorization</code> header, set <code>SANDMAN_TOKEN</code> for the CLI or MCP server, or paste it in the Desktop App connection settings.</p>
+    </details>
+  </div>
+</div>
 {% endblock %}

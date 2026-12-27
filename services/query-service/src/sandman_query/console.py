@@ -50,6 +50,19 @@ class Ctx:
     sid: str
     who: Principal
     must_change: bool
+    path: str = ""
+
+
+def _active_nav(path: str) -> str:
+    if path.startswith("/console/tokens"):
+        return "tokens"
+    if path.startswith("/console/admin"):
+        return "admin"
+    if path.startswith("/console/password"):
+        return "password"
+    if path.startswith(("/console/projects", "/console/inconsistencies")):
+        return "projects"
+    return ""
 
 
 def redirect(url: str) -> RedirectResponse:
@@ -167,7 +180,7 @@ def error_response(e: HTTPException) -> Response:
     if e.status_code == 303:
         return redirect((e.headers or {})["Location"])
     page = TEMPLATES.get_template("error.html").render(
-        user=None, csrf="", is_admin=False, status=e.status_code, message=e.detail
+        user=None, csrf="", is_admin=False, active_nav="", status=e.status_code, message=e.detail
     )
     return HTMLResponse(page, e.status_code, headers=e.headers)
 
@@ -177,8 +190,14 @@ def build_router(svc: Service) -> APIRouter:
     store = svc.store
 
     def render(ctx: Ctx | None, template: str, status: int = 200, **data: Any) -> HTMLResponse:
-        base = {"user": ctx.username if ctx else None, "csrf": ctx.csrf if ctx else data.pop("csrf", ""),
-                "is_admin": bool(ctx and ctx.who.unrestricted_admin)}  # fmt: skip
+        if ctx and "can_upload" not in data and isinstance(proj := data.get("project"), str):
+            data["can_upload"] = ctx.who.level(proj) >= LEVEL["maintainer"]
+        base = {
+            "user": ctx.username if ctx else None,
+            "csrf": ctx.csrf if ctx else data.pop("csrf", ""),
+            "is_admin": bool(ctx and ctx.who.unrestricted_admin),
+            "active_nav": _active_nav(ctx.path) if ctx else "",
+        }
         return HTMLResponse(TEMPLATES.get_template(template).render(**base, **data), status)
 
     def ctx_dep(request: Request) -> Ctx:
@@ -194,6 +213,7 @@ def build_router(svc: Service) -> APIRouter:
             sid or "",
             svc.user_principal(row["username"]),
             bool(user["must_change_password"]),
+            request.url.path,
         )
         if ctx.must_change and request.url.path not in ("/console/password", "/console/logout"):
             raise HTTPException(303, headers={"Location": "/console/password"})
@@ -332,9 +352,19 @@ def build_router(svc: Service) -> APIRouter:
         sug = svc.store.list_suggestions(iid)[:1] if enabled else []
         can_suggest = enabled and can and d["severity"] != "info" and d["status"] in ("OPEN", "REOPENED")
         return render(
-            ctx, "inconsistency.html", status, d=d, evidence=evidence, ev=ev, can_transition=can, causes=CAUSES,
-            suggestion=sug[0] if sug else None, can_suggest=can_suggest, **extra,
-        )  # fmt: skip
+            ctx,
+            "inconsistency.html",
+            status,
+            project=d["projectId"],
+            d=d,
+            evidence=evidence,
+            ev=ev,
+            can_transition=can,
+            causes=CAUSES,
+            suggestion=sug[0] if sug else None,
+            can_suggest=can_suggest,
+            **extra,
+        )
 
     @router.post("/inconsistencies/{iid}/suggest")
     async def suggest_action(iid: str, request: Request, ctx: Ctx = Session) -> Response:
@@ -423,9 +453,19 @@ def build_router(svc: Service) -> APIRouter:
         archive = data.get("archive")
         rules = text(data, "kindRules")
 
-        def again(message: str, status: int = 400, result: str = "") -> HTMLResponse:
-            return render(ctx, "upload.html", status, project=project, kinds=", ".join(KINDS), rules=rules,
-                          message=message, error=status >= 400, result=result)  # fmt: skip
+        def again(message: str, status: int = 400, result: str = "", ingestion_id: str | None = None) -> HTMLResponse:
+            return render(
+                ctx,
+                "upload.html",
+                status,
+                project=project,
+                kinds=", ".join(KINDS),
+                rules=rules,
+                message=message,
+                error=status >= 400,
+                result=result,
+                ingestion_id=ingestion_id,
+            )
 
         if not isinstance(archive, UploadFile):
             return again("Choose an archive.")
@@ -446,17 +486,26 @@ def build_router(svc: Service) -> APIRouter:
                 str(body.get("detail") or body.get("title") or "Upload failed."),
                 resp.status_code if resp.status_code != 401 else 503,
             )
-        return again("Upload completed.", 200, json.dumps(body, indent=2))
+        ing_id = body.get("ingestionId") if isinstance(body, dict) else None
+        return again("Upload completed.", 200, json.dumps(body, indent=2), ingestion_id=ing_id)
 
     # ----------------------------------------------------------------- ask
 
     @router.get("/projects/{project}/ask")
     async def ask_page(project: str, ctx: Ctx = Session) -> HTMLResponse:
         readable(ctx, "queryNl", project)
+        supported = svc.intents.supported()
         return render(
-            ctx, "ask.html", project=project, question="", strategy="auto", strategies=STRATEGIES, result=None,
-            intents=", ".join(svc.intents.supported()),
-        )  # fmt: skip
+            ctx,
+            "ask.html",
+            project=project,
+            question="",
+            strategy="auto",
+            strategies=STRATEGIES,
+            result=None,
+            intents=", ".join(supported),
+            intent_list=supported,
+        )
 
     @router.post("/projects/{project}/ask")
     async def ask(project: str, request: Request, ctx: Ctx = Session) -> HTMLResponse:
@@ -464,8 +513,15 @@ def build_router(svc: Service) -> APIRouter:
         data = await form(request, ctx)
         question = text(data, "question")
         strategy = text(data, "strategy") or "auto"
-        base = {"project": project, "question": question, "strategy": strategy, "strategies": STRATEGIES,
-                "intents": ", ".join(svc.intents.supported())}  # fmt: skip
+        supported = svc.intents.supported()
+        base = {
+            "project": project,
+            "question": question,
+            "strategy": strategy,
+            "strategies": STRATEGIES,
+            "intents": ", ".join(supported),
+            "intent_list": supported,
+        }
         try:
             if strategy not in STRATEGIES:
                 raise HTTPException(400, "unknown strategy")
@@ -549,14 +605,19 @@ def build_router(svc: Service) -> APIRouter:
         if not ctx.who.unrestricted_admin:
             raise HTTPException(403, "admin role required")
 
-    def admin_page(ctx: Ctx, status: int = 200, **extra: Any) -> HTMLResponse:
+    async def admin_page(ctx: Ctx, status: int = 200, **extra: Any) -> HTMLResponse:
         users = [svc.user_doc(u["username"]) for u in store.list_users()]
-        return render(ctx, "admin.html", status, users=users, **extra)
+        known_projects = {m["projectId"] for u in users for m in u["memberships"]}
+        try:
+            known_projects.update(p["id"] for p in await svc.projects(ctx.who))
+        except Exception:  # noqa: BLE001 - KG may be down; admin page still renders
+            pass
+        return render(ctx, "admin.html", status, users=users, project_ids=sorted(known_projects), **extra)
 
     @router.get("/admin")
     async def admin(ctx: Ctx = Session) -> HTMLResponse:
         admin_only(ctx)
-        return admin_page(ctx)
+        return await admin_page(ctx)
 
     @router.post("/admin/users")
     async def admin_create_user(request: Request, ctx: Ctx = Session) -> Response:
@@ -564,11 +625,11 @@ def build_router(svc: Service) -> APIRouter:
         data = await form(request, ctx)
         name, pw = text(data, "username"), str(data.get("password", ""))
         if not valid_username(name) or len(pw) < 12:
-            return admin_page(ctx, 400, message="User name or password (12+ characters) invalid.", error=True)
+            return await admin_page(ctx, 400, message="User name or password (12+ characters) invalid.", error=True)
         try:
             await asyncio.to_thread(store.create_user, name, pw, ["admin"] if data.get("admin") == "true" else [])
         except Exists:
-            return admin_page(ctx, 409, message="The user exists.", error=True)
+            return await admin_page(ctx, 409, message="The user exists.", error=True)
         return redirect("/console/admin")
 
     @router.post("/admin/users/{username}/disabled")
@@ -585,7 +646,7 @@ def build_router(svc: Service) -> APIRouter:
         data = await form(request, ctx)
         pw = str(data.get("password", ""))
         if len(pw) < 12:
-            return admin_page(ctx, 400, message="The password needs at least 12 characters.", error=True)
+            return await admin_page(ctx, 400, message="The password needs at least 12 characters.", error=True)
         if not await asyncio.to_thread(store.update_user, username, password=pw, must_change=username != ctx.username):
             raise HTTPException(404, "not found")
         return redirect("/console/admin")
@@ -596,9 +657,9 @@ def build_router(svc: Service) -> APIRouter:
         data = await form(request, ctx)
         role = text(data, "role")
         if role not in ("viewer", "triager", "maintainer") or not valid_project(text(data, "project")):
-            return admin_page(ctx, 400, message="Invalid project or role.", error=True)
+            return await admin_page(ctx, 400, message="Invalid project or role.", error=True)
         if not store.set_member(text(data, "project"), text(data, "username"), role):
-            return admin_page(ctx, 404, message="Unknown user.", error=True)
+            return await admin_page(ctx, 404, message="Unknown user.", error=True)
         return redirect("/console/admin")
 
     @router.post("/admin/members/remove")

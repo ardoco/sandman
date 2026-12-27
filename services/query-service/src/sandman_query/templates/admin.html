@@ -1,37 +1,120 @@
 {% extends "base.html" %}
-{% block title %}Administration{% endblock %}
+{% block title %}Administration — SANDMAN{% endblock %}
 {% block body %}
-<h1>Administration</h1>
-<h2>Users</h2>
-<table>
-<tr><th>User</th><th>Global roles</th><th>Disabled</th><th>Memberships</th><th>Actions</th></tr>
-{% for u in users %}
-<tr><td>{{ u.username }}</td><td>{{ u.globalRoles | join(", ") }}</td><td>{{ "yes" if u.disabled else "no" }}</td>
-<td>{% for m in u.memberships %}
-  <form method="post" action="/console/admin/members/remove" style="display:inline">
-    <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="username" value="{{ u.username }}"><input type="hidden" name="project" value="{{ m.projectId }}">
-    {{ m.projectId }}: {{ m.role }} <button>Remove</button></form><br>
-{% endfor %}</td>
-<td>
-  <form method="post" action="/console/admin/users/{{ u.username }}/disabled"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="disabled" value="{{ "false" if u.disabled else "true" }}"><button>{{ "Enable" if u.disabled else "Disable" }}</button></form>
-  <form method="post" action="/console/admin/users/{{ u.username }}/password"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="password" type="password" minlength="12" placeholder="new password" required><button>Reset password</button></form>
-</td></tr>
-{% endfor %}
-</table>
-<h2>Create user</h2>
-<form method="post" action="/console/admin/users">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>User name <input name="username" pattern="[A-Za-z0-9._@\-]{2,64}" required></label>
-  <label>Initial password (at least 12 characters; must be changed at first login) <input name="password" type="password" minlength="12" required></label>
-  <label><input type="checkbox" name="admin" value="true"> global admin</label>
-  <button>Create</button>
-</form>
-<h2>Set project role</h2>
-<form method="post" action="/console/admin/members">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>User <input name="username" required></label>
-  <label>Project <input name="project" required></label>
-  <label>Role <select name="role"><option>viewer</option><option>triager</option><option>maintainer</option></select></label>
-  <button>Set</button>
-</form>
+<div class="page-head">
+  <div>
+    <h1>Administration</h1>
+    <p class="page-subtitle">Manage console accounts, passwords, and per-project role assignments.</p>
+  </div>
+</div>
+
+<div class="stack">
+  <h2>Users</h2>
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>User</th>
+          <th>Global roles</th>
+          <th>Status</th>
+          <th>Project memberships</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for u in users %}
+        <tr>
+          <td><strong class="mono">{{ u.username }}</strong></td>
+          <td>{% if u.globalRoles %}{% for r in u.globalRoles %}<span class="badge info">{{ r }}</span> {% endfor %}{% else %}<span class="muted">-</span>{% endif %}</td>
+          <td>{% if u.disabled %}<span class="badge bad">disabled</span>{% else %}<span class="badge ok">active</span>{% endif %}</td>
+          <td>
+            <div class="member-list">
+            {% for m in u.memberships %}
+              <form method="post" action="/console/admin/members/remove" class="inline-form member-chip">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="username" value="{{ u.username }}">
+                <input type="hidden" name="project" value="{{ m.projectId }}">
+                <span class="mono">{{ m.projectId }}</span>
+                <span class="role-pill">{{ m.role }}</span>
+                <button class="danger sm">Remove</button>
+              </form>
+            {% else %}
+              <span class="muted">None</span>
+            {% endfor %}
+            </div>
+          </td>
+          <td>
+            <div class="admin-actions">
+              <form method="post" action="/console/admin/users/{{ u.username }}/disabled" class="inline-form">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input type="hidden" name="disabled" value="{{ 'false' if u.disabled else 'true' }}">
+                <button class="{{ 'secondary' if u.disabled else 'danger' }} sm">{{ "Enable" if u.disabled else "Disable" }}</button>
+              </form>
+              <form method="post" action="/console/admin/users/{{ u.username }}/password" class="admin-pw-form">
+                <input type="hidden" name="csrf" value="{{ csrf }}">
+                <input name="password" type="password" minlength="12" placeholder="New password (12+ chars)" aria-label="New password for {{ u.username }}" required>
+                <button class="secondary sm">Reset password</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <h2>Create user</h2>
+      <form method="post" action="/console/admin/users">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>User name
+          <input name="username" pattern="[A-Za-z0-9._@\-]{2,64}" placeholder="e.g. jane.doe" required>
+          <span class="hint">2–64 characters: letters, digits, <code>. _ @ -</code>.</span>
+        </label>
+        <label>Initial password
+          <input name="password" type="password" minlength="12" required>
+          <span class="hint">At least 12 characters; the user must change it at first login.</span>
+        </label>
+        <label class="check-label">
+          <input type="checkbox" name="admin" value="true">
+          <span>Grant global admin role</span>
+        </label>
+        <div class="row">
+          <button>Create user</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Set project role</h2>
+      <form method="post" action="/console/admin/members">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <label>User
+          <input name="username" list="admin-users" placeholder="Select or type username" required>
+        </label>
+        <label>Project
+          <input name="project" list="admin-projects" placeholder="Select or type project ID" required>
+        </label>
+        <label>Role
+          <select name="role">
+            <option value="viewer">viewer — read findings, links, graph, ask</option>
+            <option value="triager">triager — review links and transition findings</option>
+            <option value="maintainer">maintainer — upload artifacts and run workflows</option>
+          </select>
+        </label>
+        <div class="row">
+          <button>Set role</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<datalist id="admin-users">
+{% for u in users %}<option value="{{ u.username }}">{% endfor %}
+</datalist>
+<datalist id="admin-projects">
+{% for pid in project_ids %}<option value="{{ pid }}">{% endfor %}
+</datalist>
 {% endblock %}

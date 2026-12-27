@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}SANDMAN{% endblock %}</title>
 <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "[45]..", "swap": true, "error": true}]}'>
 <link rel="stylesheet" href="/static/console.css">
@@ -9,19 +10,31 @@
 <script src="/static/htmx.min.js"></script>
 </head>
 <body hx-boost="true">
+<a class="skip-link" href="#main-content">Skip to main content</a>
 <header>
-  <strong>SANDMAN</strong>
+  <a class="brand" href="/console/projects">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="3" y="3" width="7" height="7" rx="1.2"/>
+      <rect x="14" y="3" width="7" height="7" rx="1.2"/>
+      <rect x="8.5" y="14" width="7" height="7" rx="1.2"/>
+      <path d="M10 6.5h4M6.5 10v2.5a1.5 1.5 0 0 0 1.5 1.5h4M17.5 10v2.5a1.5 1.5 0 0 1-1.5 1.5h-4"/>
+    </svg>
+    <span>SANDMAN</span>
+  </a>
   {% if user %}
-  <nav>
-  <a href="/console/projects">Projects</a>
-  <a href="/console/tokens">Tokens</a>
-  {% if is_admin %}<a href="/console/admin">Administration</a>{% endif %}
+  <nav aria-label="Primary">
+    <a href="/console/projects"{% if active_nav == "projects" %} aria-current="page"{% endif %}>Projects</a>
+    <a href="/console/tokens"{% if active_nav == "tokens" %} aria-current="page"{% endif %}>Tokens</a>
+    {% if is_admin %}<a href="/console/admin"{% if active_nav == "admin" %} aria-current="page"{% endif %}>Administration</a>{% endif %}
   </nav>
-  <form method="post" action="/console/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><span>{{ user }}</span> <button>Log out</button></form>
+  <div class="header-actions">
+    <a class="user-link" href="/console/password" title="Change password"{% if active_nav == "password" %} aria-current="page"{% endif %}>{{ user }}</a>
+    <form method="post" action="/console/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="secondary">Log out</button></form>
+  </div>
   {% endif %}
 </header>
-<main>
-{% if message %}<div class="msg {% if error %}error{% endif %}">{{ message }}</div>{% endif %}
+<main id="main-content">
+{% if message %}<div class="msg{% if error %} error{% endif %}" role="alert" aria-live="polite">{{ message }}</div>{% endif %}
 {% block body %}{% endblock %}
 </main>
 </body>

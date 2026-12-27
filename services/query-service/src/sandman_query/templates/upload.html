@@ -1,16 +1,63 @@
 {% extends "base.html" %}
-{% block title %}Upload to {{ project }}{% endblock %}
+{% block title %}Upload — {{ project }} — SANDMAN{% endblock %}
 {% block body %}
-<h1>Upload artifacts to {{ project }}</h1>
-{% if result %}<pre>{{ result }}</pre>{% endif %}
-<form method="post" action="/console/projects/{{ project }}/upload" enctype="multipart/form-data">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <label>Archive (tar.gz or zip, paths relative to the project root) <input type="file" name="archive" required></label>
-  <label>Mode
-    <select name="mode"><option value="full">full snapshot</option><option value="partial">partial</option></select></label>
-  <label>Source revision (optional) <input name="sourceRevision" maxlength="200"></label>
-  <label>Kind rules, one per line: <code>glob = kind[:format]</code> (first match wins; kinds: {{ kinds }})
-    <textarea name="kindRules" rows="6" cols="60">{{ rules }}</textarea></label>
-  <button>Upload</button>
-</form>
+{% set project_tab = "upload" %}
+{% include "_project_nav.html" %}
+
+<div class="page-head">
+  <div>
+    <h1>Upload artifacts</h1>
+    <p class="page-subtitle">Ingest a snapshot or partial update archive into <span class="mono">{{ project }}</span>.</p>
+  </div>
+</div>
+
+<div class="stack">
+  {% if result %}
+  <div class="card">
+    <h2>Upload completed</h2>
+    <p class="muted">The archive has been ingested. Monitor extraction and analysis in Workflows{% if ingestion_id %} or inspect change impact{% endif %}.</p>
+    <div class="row">
+      <a class="button" href="/console/projects/{{ project }}/workflows">View workflows</a>
+      {% if ingestion_id %}<a class="button secondary" href="/console/projects/{{ project }}/ingestions/{{ ingestion_id }}/impact">View change impact</a>{% endif %}
+    </div>
+    <details class="disclosure">
+      <summary>Ingestion response (JSON)</summary>
+      <pre>{{ result }}</pre>
+    </details>
+  </div>
+  {% endif %}
+
+  <div class="card">
+    <form method="post" action="/console/projects/{{ project }}/upload" enctype="multipart/form-data">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <label>Project archive
+        <input type="file" name="archive" accept=".tar.gz,.tgz,.zip" required>
+        <span class="hint">Upload a <code>.tar.gz</code>, <code>.tgz</code>, or <code>.zip</code> archive with paths relative to the project root.</span>
+      </label>
+      <div class="form-grid">
+        <label>Mode
+          <select name="mode">
+            <option value="full">Full snapshot</option>
+            <option value="partial">Partial delta</option>
+          </select>
+          <span class="hint">Full snapshot replaces the current set; partial delta updates only included files.</span>
+        </label>
+        <label>Source revision (optional)
+          <input name="sourceRevision" maxlength="200" placeholder="e.g. main@a1b2c3d or v1.2.0">
+          <span class="hint">Commit hash, tag, or release identifier recorded with this ingestion.</span>
+        </label>
+      </div>
+      <details class="disclosure">
+        <summary>Advanced: File classification rules</summary>
+        <label>Kind rules
+          <textarea class="code-input" name="kindRules" rows="6">{{ rules }}</textarea>
+          <span class="hint">One rule per line: <code>glob = kind[:format]</code> (first match wins). Valid kinds: {{ kinds }}.</span>
+        </label>
+      </details>
+      <div class="row">
+        <button>Upload archive</button>
+      </div>
+    </form>
+  </div>
+</div>
 {% endblock %}

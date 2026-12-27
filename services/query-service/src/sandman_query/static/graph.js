@@ -6,26 +6,102 @@
   var base = root.dataset.base;
   var scheme = window.matchMedia("(prefers-color-scheme: dark)");
   var theme = {};
+
+  var LAYER_MAP = {
+    Requirement: "layer-req",
+    TextUnit: "layer-doc",
+    Document: "layer-doc",
+    Artifact: "layer-doc",
+    ArtifactVersion: "layer-doc",
+    Section: "layer-doc",
+    ModelElement: "layer-arch",
+    Component: "layer-arch",
+    ArchitectureElement: "layer-arch",
+    Interface: "layer-arch",
+    CodeElement: "layer-code",
+    Class: "layer-code",
+    Method: "layer-code",
+    File: "layer-code",
+    Decision: "layer-code",
+    Test: "layer-test",
+    TestCase: "layer-test",
+    TestSuite: "layer-test"
+  };
+
   function readTheme() {
     var cs = getComputedStyle(document.documentElement);
-    ["surface", "bg", "border", "text", "muted", "accent", "bad", "warn"].forEach(function (k) {
+    [
+      "surface", "bg", "border", "fg", "text", "muted", "accent", "bad", "warn", "info",
+      "layer-req", "layer-doc", "layer-arch", "layer-code", "layer-test"
+    ].forEach(function (k) {
       theme[k] = cs.getPropertyValue("--" + k).trim();
     });
+    theme.text = theme.fg || theme.text;
     theme.dark = scheme.matches;
   }
-  function fill(hue) { return "hsl(" + hue + ", " + (theme.dark ? "55%, 52%" : "60%, 78%") + ")"; }
+
+  function hashHue(key) {
+    var h = 0;
+    for (var i = 0; i < key.length; i++) { h = (h * 31 + key.charCodeAt(i)) % 360; }
+    return h;
+  }
+
+  function colorForLabel(label) {
+    if (label in LAYER_MAP && theme[LAYER_MAP[label]]) {
+      return theme[LAYER_MAP[label]];
+    }
+    if (label === "Inconsistency") { return theme.bad; }
+    if (label === "TraceLink") { return theme.info; }
+    return "hsl(" + hashHue(label || "") + ", " + (theme.dark ? "55%, 58%" : "58%, 48%") + ")";
+  }
+
+  function primaryLabel(labels) {
+    if (!labels || !labels.length) { return ""; }
+    for (var i = labels.length - 1; i >= 0; i--) {
+      if (labels[i] in LAYER_MAP) { return labels[i]; }
+    }
+    return labels[labels.length - 1];
+  }
+
   function styleSheet() {
     return [
-      { selector: "node", style: { label: "data(label)", "font-size": 10, "background-color": function (n) { return fill(n.data("hue")); }, color: theme.text, "text-valign": "bottom", "text-margin-y": 3, "text-wrap": "ellipsis", "text-max-width": 90 } },
-      { selector: "edge", style: { label: "data(label)", "font-size": 8, "text-wrap": "ellipsis", "text-max-width": 80, width: 1, "curve-style": "bezier", "target-arrow-shape": "triangle", "line-color": theme.muted, "target-arrow-color": theme.muted, color: theme.muted } },
+      {
+        selector: "node",
+        style: {
+          label: "data(label)",
+          "font-size": 10,
+          "background-color": function (n) { return colorForLabel(n.data("kindLabel")); },
+          color: theme.text,
+          "text-valign": "bottom",
+          "text-margin-y": 4,
+          "text-wrap": "ellipsis",
+          "text-max-width": 96
+        }
+      },
+      {
+        selector: "edge",
+        style: {
+          label: "data(label)",
+          "font-size": 8,
+          "text-wrap": "ellipsis",
+          "text-max-width": 84,
+          width: 1.25,
+          "curve-style": "bezier",
+          "target-arrow-shape": "triangle",
+          "line-color": theme.muted,
+          "target-arrow-color": theme.muted,
+          color: theme.muted
+        }
+      },
       { selector: "node[status = 'rejected']", style: { "border-width": 3, "border-style": "dashed", "border-color": theme.bad, opacity: 0.7 } },
       { selector: "node[status = 'OPEN'], node[status = 'REOPENED']", style: { "border-width": 3, "border-color": theme.bad } },
       { selector: "node[status = 'candidate']", style: { "border-width": 2, "border-style": "dotted", "border-color": theme.warn } },
-      { selector: ".found", style: { "border-width": 4, "border-color": "#8250df" } },
+      { selector: ".found", style: { "border-width": 4, "border-color": theme["layer-arch"] || "#7c3aed" } },
       { selector: ".path", style: { "line-color": theme.bad, "target-arrow-color": theme.bad, "border-width": 3, "border-color": theme.bad } },
       { selector: ":selected", style: { "border-width": 3, "border-color": theme.accent, "line-color": theme.accent, "target-arrow-color": theme.accent } }
     ];
   }
+
   readTheme();
   var cy = cytoscape({
     container: document.getElementById("cy"),
@@ -47,13 +123,9 @@
     el.textContent = text || "";
     el.className = error ? "error" : "";
   }
-  var FIXED_HUES = { Decision: 45 };
-  function hue(labels) {
-    var key = (labels && labels[labels.length - 1]) || "";
-    if (key in FIXED_HUES) { return FIXED_HUES[key]; }
-    var h = 0;
-    for (var i = 0; i < key.length; i++) { h = (h * 31 + key.charCodeAt(i)) % 360; }
-    return h;
+  function updateEmptyState() {
+    var empty = $("graph-empty");
+    if (empty) { empty.hidden = cy.nodes().length > 0; }
   }
   function checked(cls) {
     return Array.prototype.map.call(document.querySelectorAll("input." + cls + ":checked"), function (e) { return e.value; });
@@ -79,7 +151,13 @@
   }
   function layout() {
     var name = $("layout").value;
-    var options = { name: name, animate: false, fit: true, padding: 40, stop: function () { if (cy.zoom() > 1.5) { cy.zoom(1.5); cy.center(); } } };
+    var options = {
+      name: name,
+      animate: false,
+      fit: true,
+      padding: 40,
+      stop: function () { if (cy.zoom() > 1.5) { cy.zoom(1.5); cy.center(); } }
+    };
     if (name === "cose") {
       options.nodeRepulsion = function () { return 40000; };
       options.idealEdgeLength = function () { return 120; };
@@ -89,16 +167,44 @@
   }
   function drawLegend() {
     var ul = $("legend");
+    if (!ul) { return; }
     ul.textContent = "";
-    Object.keys(legend).sort().forEach(function (label) {
-      var li = document.createElement("li");
-      var dot = document.createElement("i");
-      dot.style.backgroundColor = fill(legend[label]);
-      li.appendChild(dot);
-      li.appendChild(document.createTextNode(label));
-      ul.appendChild(li);
-    });
+    var keys = Object.keys(legend).sort();
+    if (!keys.length) {
+      [
+        ["Requirement", "dot-layer-req"],
+        ["Document / Text", "dot-layer-doc"],
+        ["Architecture / Component", "dot-layer-arch"],
+        ["Code", "dot-layer-code"],
+        ["Test", "dot-layer-test"]
+      ].forEach(function (pair) {
+        var li = document.createElement("li");
+        var dot = document.createElement("i");
+        dot.className = pair[1];
+        li.appendChild(dot);
+        li.appendChild(document.createTextNode(pair[0]));
+        ul.appendChild(li);
+      });
+    } else {
+      keys.forEach(function (label) {
+        var li = document.createElement("li");
+        var dot = document.createElement("i");
+        if (label in LAYER_MAP) {
+          dot.className = "dot-" + LAYER_MAP[label];
+        } else if (label === "Inconsistency") {
+          dot.className = "dot-bad";
+        } else if (label === "TraceLink") {
+          dot.className = "dot-info";
+        } else {
+          dot.style.backgroundColor = colorForLabel(label);
+        }
+        li.appendChild(dot);
+        li.appendChild(document.createTextNode(label));
+        ul.appendChild(li);
+      });
+    }
     var edges = document.createElement("li");
+    edges.className = "legend-note";
     edges.textContent = "Dashed red border: rejected. Solid red border: open or reopened. Dotted border: candidate.";
     ul.appendChild(edges);
   }
@@ -106,14 +212,19 @@
     var fresh = resp.elements.filter(function (e) { return cy.getElementById(e.data.id).empty(); });
     fresh.forEach(function (e) {
       if (e.group !== "nodes") { return; }
-      e.data.hue = hue(e.data.labels);
+      var kind = primaryLabel(e.data.labels);
+      e.data.kindLabel = kind;
       e.data.status = e.data.props.status;
-      legend[e.data.labels[e.data.labels.length - 1]] = e.data.hue;
+      if (kind) { legend[kind] = true; }
     });
     cy.add(fresh);
     applyFilters();
+    updateEmptyState();
     if (fresh.length) { layout(); drawLegend(); }
-    status(cy.nodes().length + " nodes, " + cy.edges().length + " edges" + (resp.truncated ? " (truncated at 500 nodes: filter to see more)" : ""));
+    status(
+      cy.nodes().length + " nodes, " + cy.edges().length + " edges" +
+      (resp.truncated ? " (truncated at 500 nodes: filter to see more)" : "")
+    );
   }
   function fail(e) { status(e.message, true); }
 
@@ -150,12 +261,30 @@
       dl.appendChild(dt);
       dl.appendChild(dd);
     });
-    $("set-source").hidden = !ele.isNode();
-    $("set-target").hidden = !ele.isNode();
+    var isNode = ele.isNode();
+    $("expand-node").hidden = !isNode;
+    $("set-source").hidden = !isNode;
+    $("set-target").hidden = !isNode;
+  }
+
+  function expandNode(node) {
+    if (!node) { return; }
+    get("expand", {
+      id: node.data("nid"),
+      hops: $("depth").value,
+      labels: checked("filter-label"),
+      types: checked("filter-type")
+    }).then(add).catch(fail);
   }
 
   function startParams() {
-    return { labels: checked("filter-label"), types: checked("filter-type"), artifact: $("artifact").value, state: $("state").value, q: $("search-text").value };
+    return {
+      labels: checked("filter-label"),
+      types: checked("filter-type"),
+      artifact: $("artifact").value,
+      state: $("state").value,
+      q: $("search-text").value
+    };
   }
   function remember() {
     var p = startParams();
@@ -170,25 +299,39 @@
     return get("start", startParams()).then(add).catch(fail);
   }
 
+  // Single click selects and opens properties; double click expands neighbors
   cy.on("tap", "node", function (evt) {
-    var node = evt.target;
-    selected = node;
-    show(node);
-    get("expand", { id: node.data("nid"), hops: $("depth").value, labels: checked("filter-label"), types: checked("filter-type") })
-      .then(add).catch(fail);
+    selected = evt.target;
+    show(selected);
   });
-  cy.on("tap", function (evt) { if (evt.target === cy) { selected = null; $("properties").hidden = true; } });
-  cy.on("tap", "edge", function (evt) { selected = null; show(evt.target); });
+  cy.on("dbltap", "node", function (evt) {
+    selected = evt.target;
+    show(selected);
+    expandNode(selected);
+  });
+  cy.on("tap", function (evt) {
+    if (evt.target === cy) {
+      selected = null;
+      $("properties").hidden = true;
+    }
+  });
+  cy.on("tap", "edge", function (evt) {
+    selected = null;
+    show(evt.target);
+  });
 
   function setEnd(which) {
     if (!selected) { return; }
     pathEnds[which] = selected.data("nid");
     $("path-" + which).textContent = selected.data("label");
   }
+  $("expand-node").addEventListener("click", function () { expandNode(selected); });
   $("set-source").addEventListener("click", function () { setEnd("source"); });
   $("set-target").addEventListener("click", function () { setEnd("target"); });
 
   $("start").addEventListener("click", load);
+  var emptyLoad = $("empty-load");
+  if (emptyLoad) { emptyLoad.addEventListener("click", load); }
   $("search-text").addEventListener("keydown", function (e) { if (e.key === "Enter") { load(); } });
   Array.prototype.forEach.call(document.querySelectorAll("input.filter-label, input.filter-type"), function (el) {
     el.addEventListener("change", function () { applyFilters(); remember(); });
@@ -216,7 +359,10 @@
     }).catch(fail);
   });
   function zoom(factor) {
-    cy.zoom({ level: Math.min(cy.maxZoom(), Math.max(cy.minZoom(), cy.zoom() * factor)), renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+    cy.zoom({
+      level: Math.min(cy.maxZoom(), Math.max(cy.minZoom(), cy.zoom() * factor)),
+      renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 }
+    });
   }
   $("zoom-in").addEventListener("click", function () { zoom(1.25); });
   $("zoom-out").addEventListener("click", function () { zoom(0.8); });
@@ -236,7 +382,15 @@
   document.addEventListener("fullscreenchange", function () { cy.resize(); cy.fit(undefined, 40); });
   window.addEventListener("resize", function () { cy.resize(); });
   scheme.addEventListener("change", function () { readTheme(); cy.style(styleSheet()); drawLegend(); });
-  $("clear").addEventListener("click", function () { cy.elements().remove(); legend = {}; drawLegend(); status(""); });
+  $("clear").addEventListener("click", function () {
+    cy.elements().remove();
+    selected = null;
+    $("properties").hidden = true;
+    legend = {};
+    drawLegend();
+    updateEmptyState();
+    status("");
+  });
 
   function download(href, name) {
     var a = document.createElement("a");
@@ -282,7 +436,7 @@
     out.textContent = "";
     $("cypher-add").hidden = true;
     $("cypher-status").className = "";
-    $("cypher-status").textContent = "Running";
+    $("cypher-status").textContent = "Running…";
     fetch(base + "/query", {
       method: "POST",
       credentials: "same-origin",
@@ -315,4 +469,5 @@
     if (labels.length || types.length || p.get("artifact") || p.get("state") || p.get("q")) { load(); }
   })();
   drawLegend();
+  updateEmptyState();
 })();

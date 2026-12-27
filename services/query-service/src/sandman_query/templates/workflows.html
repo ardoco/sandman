@@ -1,19 +1,71 @@
 {% extends "base.html" %}
-{% block title %}Workflows of {{ project }}{% endblock %}
+{% block title %}Workflows — {{ project }} — SANDMAN{% endblock %}
 {% block body %}
-<h1>Workflows of {{ project }}</h1>
-<table>
-<tr><th>Id</th><th>Trigger</th><th>Status</th><th>Created</th><th>Updated</th></tr>
-{% for w in items %}
-<tr><td>{{ w.id }}</td><td>{{ w.trigger.kind }}{% if w.trigger.actor %} ({{ w.trigger.actor }}){% endif %}</td><td>{{ w.status }}</td><td>{{ w.createdAt }}</td><td>{{ w.updatedAt }}</td></tr>
-{% else %}<tr><td colspan="5">No workflows.</td></tr>{% endfor %}
-</table>
-{% if can_trigger %}
-<h2>Trigger</h2>
-{% for t in ["full", "extract", "tlr", "detect"] %}
-<form method="post" action="/console/projects/{{ project }}/workflows" style="display:inline">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="type" value="{{ t }}"><button>{{ t }}</button>
-</form>
-{% endfor %}
-{% endif %}
+{% set project_tab = "workflows" %}
+{% include "_project_nav.html" %}
+
+<div class="page-head">
+  <div>
+    <h1>Workflows</h1>
+    <p class="page-subtitle">Recent extraction, trace link recovery, and inconsistency detection runs for <span class="mono">{{ project }}</span>.</p>
+  </div>
+</div>
+
+<div class="stack">
+  {% if can_trigger %}
+  <div class="card">
+    <div class="row between">
+      <div>
+        <h2>Run workflow</h2>
+        <p class="muted">Start a full pipeline or an individual analysis stage.</p>
+      </div>
+      <div class="row">
+        {% for t, label, cls in [("full", "Full pipeline", ""), ("extract", "Extract", "secondary"), ("tlr", "Trace links", "secondary"), ("detect", "Detect inconsistencies", "secondary")] %}
+        <form method="post" action="/console/projects/{{ project }}/workflows" class="inline-form">
+          <input type="hidden" name="csrf" value="{{ csrf }}">
+          <input type="hidden" name="type" value="{{ t }}">
+          <button{% if cls %} class="{{ cls }}"{% endif %}>{{ label }}</button>
+        </form>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+  {% endif %}
+
+  <div class="scroll">
+    <table>
+      <thead>
+        <tr>
+          <th>Workflow ID</th>
+          <th>Trigger</th>
+          <th>Ingestion</th>
+          <th>Status</th>
+          <th>Created</th>
+          <th>Updated</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for w in items %}
+        {% set ing_id = w.ingestionId or (w.trigger.ingestionId if w.trigger and w.trigger.ingestionId is defined else none) %}
+        <tr>
+          <td class="mono">{{ w.id }}</td>
+          <td>{{ w.trigger.kind }}{% if w.trigger.actor %} <span class="muted">({{ w.trigger.actor }})</span>{% endif %}</td>
+          <td class="mono">
+            {% if ing_id %}
+              <a href="/console/projects/{{ project }}/ingestions/{{ ing_id }}/impact">{{ ing_id }}</a>
+            {% else %}
+              <span class="muted">-</span>
+            {% endif %}
+          </td>
+          <td><span class="status-{{ w.status }}">{{ w.status }}</span></td>
+          <td class="num muted">{{ w.createdAt }}</td>
+          <td class="num muted">{{ w.updatedAt }}</td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="muted">No workflows have been run yet.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}

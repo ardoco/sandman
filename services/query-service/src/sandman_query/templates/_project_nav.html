@@ -1,0 +1,15 @@
+<div class="project-nav">
+  <div class="breadcrumb" aria-label="Breadcrumb">
+    <a href="/console/projects">Projects</a>
+    <span class="sep" aria-hidden="true">/</span>
+    <span class="current-project">{{ project }}</span>
+  </div>
+  <nav class="tabs" aria-label="Project sections">
+    <a href="/console/projects/{{ project }}/inconsistencies"{% if project_tab == "findings" %} aria-current="page"{% endif %}>Findings</a>
+    <a href="/console/projects/{{ project }}/links"{% if project_tab == "links" %} aria-current="page"{% endif %}>Trace links</a>
+    <a href="/console/projects/{{ project }}/ask"{% if project_tab == "ask" %} aria-current="page"{% endif %}>Ask</a>
+    <a href="/console/projects/{{ project }}/graph" hx-boost="false"{% if project_tab == "graph" %} aria-current="page"{% endif %}>Graph</a>
+    {% if can_upload is not defined or can_upload %}<a href="/console/projects/{{ project }}/upload"{% if project_tab == "upload" %} aria-current="page"{% endif %}>Upload</a>{% endif %}
+    <a href="/console/projects/{{ project }}/workflows"{% if project_tab == "workflows" %} aria-current="page"{% endif %}>Workflows</a>
+  </nav>
+</div>

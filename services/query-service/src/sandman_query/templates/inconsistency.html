@@ -1,56 +1,155 @@
 {% extends "base.html" %}
-{% block title %}{{ d.title }}{% endblock %}
+{% block title %}{{ d.title }} — SANDMAN{% endblock %}
 {% block body %}
-<p><a href="/console/projects/{{ d.projectId }}/inconsistencies">Back to {{ d.projectId }}</a></p>
-<h1>{{ d.title }}</h1>
-<p>Status <strong>{{ d.status }}</strong>, severity {{ d.severity }}, type {{ d.type }}, detector {{ d.detector }}{% if d.detectorVersion %} {{ d.detectorVersion }}{% endif %}{% if d.confidence is defined %}, confidence {{ d.confidence }}{% endif %}, verification {{ d.verification or "none" }}</p>
-<p>{{ d.description }}</p>
-{% if evidence %}<h2>Evidence</h2><pre>{{ evidence }}</pre>{% endif %}
-{% include "evidence.html" %}
-{% if can_suggest or suggestion %}
-<h2>Suggestions</h2>
-<p class="muted">AI suggestion, not verified. It changes nothing.</p>
-{% if can_suggest %}<form method="post" action="/console/inconsistencies/{{ d.id }}/suggest"><input type="hidden" name="csrf" value="{{ csrf }}"><button>Suggest resolutions</button></form>{% endif %}
-{% if suggestion %}
-<p class="muted">{{ suggestion.createdAt }}, {{ suggestion.actor }}, model {{ suggestion.resolvedModel }}, prompt {{ suggestion.promptHash[:12] }}</p>
-{% for w in suggestion.warnings %}<p class="muted">{{ w }}</p>{% endfor %}
-<h3>Resolution suggestions</h3>
-<ul>{% for i in suggestion.suggestions %}<li>{{ i.text }} <small>{{ i.evidenceIds | join(", ") }}</small></li>{% else %}<li class="muted">None.</li>{% endfor %}</ul>
-<h3>Clarification questions</h3>
-<ul>{% for i in suggestion.questions %}<li>{{ i.text }} <small>{{ i.evidenceIds | join(", ") }}</small></li>{% else %}<li class="muted">None.</li>{% endfor %}</ul>
-{% endif %}
-{% endif %}
-<h2>Involved</h2>
-<table>
-<tr><th>Role</th><th>What</th><th>Location</th><th>Excerpt</th></tr>
-{% for x in d.involved %}
-<tr><td>{{ x.role }}</td>
-{% if x.element %}
-<td>{{ x.element.label }} {{ x.element.name }} <small>{{ x.element.key }}</small></td>
-<td>{{ x.element.artifactPath }}{% if x.element.startLine is defined %}:{{ x.element.startLine }}{% if x.element.endLine is defined %}-{{ x.element.endLine }}{% endif %}{% endif %}</td>
-<td><pre>{{ x.element.excerpt or "" }}</pre></td>
-{% else %}
-<td>Link {{ x.traceLink.approach }} ({{ x.traceLink.confidence }})</td><td>{{ x.traceLink.sourceKey }} -&gt; {{ x.traceLink.targetKey }}</td><td></td>
-{% endif %}
-</tr>
-{% else %}<tr><td colspan="4">-</td></tr>{% endfor %}
-</table>
-<h2>History</h2>
-<ol class="timeline">
-{% for h in d.history %}<li class="step"><strong>{{ h.from or "(new)" }} -&gt; {{ h.to }}</strong> <span class="muted">{{ h.at }}, {{ h.actor }}</span>{% if h.cause %}<br><span class="badge">{{ h.cause }}</span>{% endif %}{% if h.reason %}<br>{{ h.reason }}{% endif %}</li>
-{% else %}<li class="step muted">No status change.</li>{% endfor %}
-</ol>
-{% if can_transition and d.allowedTransitions %}
-<h2>Change status</h2>
-<form method="post" action="/console/inconsistencies/{{ d.id }}/transition">
-  <input type="hidden" name="csrf" value="{{ csrf }}">
-  <input type="hidden" name="expectedStatus" value="{{ d.status }}">
-  <label>New status
-    <select name="to">{% for s in d.allowedTransitions %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select></label>
-  <label>Cause (required for ACCEPTED, REJECTED, DEFERRED; optional for RESOLVED)
-    <select name="cause"><option value="" selected></option>{% for c in causes %}<option value="{{ c }}">{{ c }}</option>{% endfor %}</select></label>
-  <label>Reason (required for ACCEPTED, REJECTED, DEFERRED) <textarea name="reason" maxlength="2000"></textarea></label>
-  <button>Change status</button>
-</form>
-{% endif %}
+{% set project_tab = "findings" %}
+{% include "_project_nav.html" %}
+
+{% set sev_cls = "bad" if d.severity in ("error", "critical", "high") else "warn" if d.severity in ("warning", "medium") else "info" %}
+{% set st_cls = "ok" if d.status in ("RESOLVED", "ACCEPTED") else "warn" if d.status in ("DEFERRED", "REOPENED") else "bad" if d.status == "OPEN" else "" %}
+
+<div class="stack">
+  <div class="page-head">
+    <div>
+      <h1>{{ d.title }}</h1>
+      <div class="row">
+        <span class="badge{% if st_cls %} {{ st_cls }}{% endif %}">{{ d.status }}</span>
+        <span class="badge {{ sev_cls }}">{{ d.severity }}</span>
+        <span class="mono muted">{{ d.type }}</span>
+      </div>
+    </div>
+    <a class="button secondary sm" href="/console/projects/{{ d.projectId }}/inconsistencies">All findings</a>
+  </div>
+
+  <div class="card">
+    <p class="prose">{{ d.description }}</p>
+    <dl class="kv kv-grid">
+      <div class="kv-item"><dt>Status</dt><dd>{{ d.status }}</dd></div>
+      <div class="kv-item"><dt>Severity</dt><dd>{{ d.severity }}</dd></div>
+      <div class="kv-item"><dt>Type</dt><dd class="mono">{{ d.type }}</dd></div>
+      <div class="kv-item"><dt>Detector</dt><dd>{{ d.detector }}{% if d.detectorVersion %} <span class="muted">{{ d.detectorVersion }}</span>{% endif %}</dd></div>
+      {% if d.confidence is defined %}<div class="kv-item"><dt>Confidence</dt><dd class="num">{{ d.confidence }}</dd></div>{% endif %}
+      <div class="kv-item"><dt>Verification</dt><dd>{{ d.verification or "none" }}</dd></div>
+    </dl>
+  </div>
+
+  {% include "evidence.html" %}
+
+  {% if evidence %}
+  <details class="card disclosure">
+    <summary>Raw JSON evidence</summary>
+    <pre>{{ evidence }}</pre>
+  </details>
+  {% endif %}
+
+  {% if can_suggest or suggestion %}
+  <div class="card">
+    <div class="row between">
+      <h2>AI suggestions</h2>
+      {% if can_suggest %}
+      <form method="post" action="/console/inconsistencies/{{ d.id }}/suggest" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <button class="secondary sm">Suggest resolutions</button>
+      </form>
+      {% endif %}
+    </div>
+    <p class="muted">AI suggestion, not verified. It changes nothing.</p>
+    {% if suggestion %}
+    <p class="muted num">{{ suggestion.createdAt }} · {{ suggestion.actor }} · model <span class="mono">{{ suggestion.resolvedModel }}</span> · prompt <span class="mono">{{ suggestion.promptHash[:12] }}</span></p>
+    {% for w in suggestion.warnings %}<p class="msg info">{{ w }}</p>{% endfor %}
+    <h3>Resolution suggestions</h3>
+    <ul>{% for i in suggestion.suggestions %}<li>{{ i.text }} <small class="mono muted">{{ i.evidenceIds | join(", ") }}</small></li>{% else %}<li class="muted">None.</li>{% endfor %}</ul>
+    <h3>Clarification questions</h3>
+    <ul>{% for i in suggestion.questions %}<li>{{ i.text }} <small class="mono muted">{{ i.evidenceIds | join(", ") }}</small></li>{% else %}<li class="muted">None.</li>{% endfor %}</ul>
+    {% endif %}
+  </div>
+  {% endif %}
+
+  <div>
+    <h2>Involved</h2>
+    <div class="scroll">
+      <table>
+        <thead>
+          <tr><th>Role</th><th>What</th><th>Location</th><th>Excerpt</th></tr>
+        </thead>
+        <tbody>
+        {% for x in d.involved %}
+          <tr>
+            <td>{{ x.role }}</td>
+            {% if x.element %}
+            <td><span class="badge">{{ x.element.label }}</span> <strong>{{ x.element.name }}</strong><br><small class="mono muted">{{ x.element.key }}</small></td>
+            <td class="mono">{{ x.element.artifactPath }}{% if x.element.startLine is defined %}:{{ x.element.startLine }}{% if x.element.endLine is defined %}-{{ x.element.endLine }}{% endif %}{% endif %}</td>
+            <td><pre>{{ x.element.excerpt or "" }}</pre></td>
+            {% else %}
+            <td>Link <span class="mono">{{ x.traceLink.approach }}</span> ({{ x.traceLink.confidence }})</td>
+            <td class="mono">{{ x.traceLink.sourceKey }} -&gt; {{ x.traceLink.targetKey }}</td>
+            <td></td>
+            {% endif %}
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="muted">No involved items recorded.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  {% if can_transition and d.allowedTransitions %}
+  <div class="grid-2">
+    <div class="card">
+      <h2>History</h2>
+      <ol class="timeline">
+      {% for h in d.history %}
+        <li class="step">
+          <strong>{{ h.from or "(new)" }} -&gt; {{ h.to }}</strong>
+          <span class="muted num">{{ h.at }}, {{ h.actor }}</span>
+          {% if h.cause %}<br><span class="badge">{{ h.cause }}</span>{% endif %}
+          {% if h.reason %}<br>{{ h.reason }}{% endif %}
+        </li>
+      {% else %}
+        <li class="step muted">No status change yet.</li>
+      {% endfor %}
+      </ol>
+    </div>
+
+    <div class="card">
+      <h2>Change status</h2>
+      <form method="post" action="/console/inconsistencies/{{ d.id }}/transition">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="expectedStatus" value="{{ d.status }}">
+        <label>New status
+          <select name="to">{% for s in d.allowedTransitions %}<option value="{{ s }}">{{ s }}</option>{% endfor %}</select>
+        </label>
+        <label>Cause
+          <select name="cause">
+            <option value="" selected>Select a cause…</option>
+            {% for c in causes %}<option value="{{ c }}">{{ c }}</option>{% endfor %}
+          </select>
+          <span class="hint">Required for ACCEPTED, REJECTED, and DEFERRED; optional for RESOLVED.</span>
+        </label>
+        <label>Reason
+          <textarea name="reason" maxlength="2000" placeholder="Explain the triage decision…"></textarea>
+          <span class="hint">Required for ACCEPTED, REJECTED, and DEFERRED.</span>
+        </label>
+        <button>Change status</button>
+      </form>
+    </div>
+  </div>
+  {% else %}
+  <div class="card">
+    <h2>History</h2>
+    <ol class="timeline">
+    {% for h in d.history %}
+      <li class="step">
+        <strong>{{ h.from or "(new)" }} -&gt; {{ h.to }}</strong>
+        <span class="muted num">{{ h.at }}, {{ h.actor }}</span>
+        {% if h.cause %}<br><span class="badge">{{ h.cause }}</span>{% endif %}
+        {% if h.reason %}<br>{{ h.reason }}{% endif %}
+      </li>
+    {% else %}
+      <li class="step muted">No status change yet.</li>
+    {% endfor %}
+    </ol>
+  </div>
+  {% endif %}
+</div>
 {% endblock %}

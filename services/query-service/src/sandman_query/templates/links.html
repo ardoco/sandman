@@ -1,46 +1,110 @@
 {% extends "base.html" %}
-{% block title %}Trace links of {{ project }}{% endblock %}
+{% block title %}Trace links — {{ project }} — SANDMAN{% endblock %}
 {% block body %}
-<h1>Trace links of {{ project }}</h1>
-<p><a href="/console/projects/{{ project }}/inconsistencies">Inconsistencies</a></p>
-<form method="get">
-  <label>Artifact id <input name="artifactId" value="{{ f.artifactId }}"></label>
-  <label>Approach <input name="approach" value="{{ f.approach }}"></label>
-  <label>Status
-    <select name="status"><option value="">any</option>
-    {% for s in statuses %}<option value="{{ s }}" {% if s == f.status %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
-  <label>Minimum confidence <input name="minConfidence" value="{{ f.minConfidence }}" size="4"></label>
-  <button>Filter</button>
+{% set project_tab = "links" %}
+{% include "_project_nav.html" %}
+
+<div class="page-head">
+  <div>
+    <h1>Trace links</h1>
+    <p class="page-subtitle">Review candidate trace links grouped by source and target elements.</p>
+  </div>
+</div>
+
+{% set has_filters = f.artifactId or f.approach or f.status or f.minConfidence %}
+<form method="get" class="card filter-bar">
+  <div class="filter-row">
+    <label>Status
+      <select name="status">
+        <option value="">All statuses</option>
+        {% for s in statuses %}<option value="{{ s }}"{% if s == f.status %} selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Approach
+      <input name="approach" value="{{ f.approach }}" placeholder="e.g. lissa, ardoco">
+    </label>
+    <button>Filter</button>
+    {% if has_filters %}<a class="clear-link" href="/console/projects/{{ project }}/links">Clear filters</a>{% endif %}
+  </div>
+  <details class="filter-more"{% if f.artifactId or f.minConfidence %} open{% endif %}>
+    <summary>More filters (artifact ID, minimum confidence)</summary>
+    <div class="filter-row">
+      <label>Artifact ID
+        <input name="artifactId" value="{{ f.artifactId }}" placeholder="e.g. art_...">
+      </label>
+      <label>Min confidence
+        <input name="minConfidence" value="{{ f.minConfidence }}" placeholder="0.00–1.00">
+      </label>
+    </div>
+  </details>
 </form>
-<table>
-<tr><th>Source</th><th>Target</th><th>Approaches</th><th>Best confidence</th><th>Agree</th><th>Status</th><th>Reviewer</th>{% if can_review %}<th>Review</th>{% endif %}</tr>
-{% for p in pairs %}
-<tr>
-  <td>{{ p.source.name }}<br><small class="muted">{{ p.source.excerpt }}</small></td>
-  <td>{{ p.target.name }}<br><small class="muted">{{ p.target.excerpt }}</small></td>
-  <td>{{ p.approaches | join(", ") }}</td>
-  <td>{{ "%.2f" | format(p.confidence) }}</td>
-  <td>{{ p.approaches | length }}</td>
-  <td><span class="badge">{{ p.status }}</span></td>
-  <td>{{ p.reviewer or "" }}</td>
-  {% if can_review %}<td>
-  {% if p.reviewable %}
-  <form method="post" action="/console/projects/{{ project }}/links/{{ p.reviewable }}/review">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <input name="reason" maxlength="2000" placeholder="Reason (required to reject)">
-    <button name="status" value="confirmed">Confirm</button>
-    <button name="status" value="rejected">Reject</button>
-    <button name="status" value="candidate">Reset</button>
-  </form>
-  {% else %}<span class="muted">not reviewable</span>{% endif %}
-  </td>{% endif %}
-</tr>
-<tr><td colspan="{{ 8 if can_review else 7 }}"><details><summary>Rationale</summary>
-  <ul>{% for l in p.links %}<li><strong>{{ l.approach }}</strong> ({{ "%.2f" | format(l.confidence) }}): {{ l.rationale or "no rationale" }}</li>{% endfor %}</ul>
-  {% for l in p.links %}{% if l.reviewReason %}<p>Review reason: {{ l.reviewReason }}{% if l.reviewOrigin == "carried-over" %} (carried over){% endif %}</p>{% endif %}{% endfor %}
-</details></td></tr>
-{% else %}
-<tr><td colspan="{{ 8 if can_review else 7 }}">Nothing found.</td></tr>
-{% endfor %}
-</table>
+
+<div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Source</th>
+        <th>Target</th>
+        <th>Approaches &amp; rationale</th>
+        <th>Best confidence</th>
+        <th>Agree</th>
+        <th>Status</th>
+        <th>Reviewer</th>
+        {% if can_review %}<th>Review</th>{% endif %}
+      </tr>
+    </thead>
+    <tbody>
+    {% for p in pairs %}
+      {% set st_cls = "ok" if p.status == "confirmed" else "bad" if p.status == "rejected" else "warn" %}
+      <tr>
+        <td>
+          <strong>{{ p.source.name }}</strong>
+          {% if p.source.excerpt %}<br><small class="muted">{{ p.source.excerpt }}</small>{% endif %}
+        </td>
+        <td>
+          <strong>{{ p.target.name }}</strong>
+          {% if p.target.excerpt %}<br><small class="muted">{{ p.target.excerpt }}</small>{% endif %}
+        </td>
+        <td>
+          <div class="mono">{{ p.approaches | join(", ") }}</div>
+          <details class="rationale">
+            <summary>Rationale ({{ p.links | length }})</summary>
+            <ul>
+            {% for l in p.links %}
+              <li><strong>{{ l.approach }}</strong> (<span class="num">{{ "%.2f" | format(l.confidence) }}</span>): {{ l.rationale or "no rationale" }}</li>
+            {% endfor %}
+            </ul>
+            {% for l in p.links %}
+              {% if l.reviewReason %}<p class="muted">Review reason: {{ l.reviewReason }}{% if l.reviewOrigin == "carried-over" %} (carried over){% endif %}</p>{% endif %}
+            {% endfor %}
+          </details>
+        </td>
+        <td class="num">{{ "%.2f" | format(p.confidence) }}</td>
+        <td class="num">{{ p.approaches | length }}</td>
+        <td><span class="badge {{ st_cls }}">{{ p.status }}</span></td>
+        <td class="muted">{{ p.reviewer or "-" }}</td>
+        {% if can_review %}
+        <td>
+          {% if p.reviewable %}
+          <form method="post" action="/console/projects/{{ project }}/links/{{ p.reviewable }}/review" class="review-form">
+            <input type="hidden" name="csrf" value="{{ csrf }}">
+            <input class="review-reason" name="reason" maxlength="2000" placeholder="Reason (required to reject)…">
+            <div class="review-actions">
+              <button class="ok sm" name="status" value="confirmed">Confirm</button>
+              <button class="danger sm" name="status" value="rejected">Reject</button>
+              <button class="secondary sm" name="status" value="candidate">Reset</button>
+            </div>
+          </form>
+          {% else %}
+          <span class="muted">not reviewable</span>
+          {% endif %}
+        </td>
+        {% endif %}
+      </tr>
+    {% else %}
+      <tr><td colspan="{{ 8 if can_review else 7 }}" class="muted">No trace links match the current filters.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
 {% endblock %}

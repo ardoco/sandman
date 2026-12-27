@@ -1,32 +1,93 @@
 {% extends "base.html" %}
-{% block title %}Inconsistencies of {{ project }}{% endblock %}
+{% block title %}Findings — {{ project }} — SANDMAN{% endblock %}
 {% block body %}
-<h1>Inconsistencies of {{ project }}</h1>
-<p>{% for status, n in counts.items() %}{{ status }}: {{ n }}{% if not loop.last %}, {% endif %}{% endfor %}</p>
-<form method="get">
-  <label>Status
-    <select name="status"><option value="">any</option>
-    {% for s in statuses %}<option value="{{ s }}" {% if s == f.status %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
-  <label>Severity
-    <select name="severity"><option value="">any</option>
-    {% for s in ["info", "warning", "error"] %}<option value="{{ s }}" {% if s == f.severity %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
-  <label>Type <input name="type" value="{{ f.type }}"></label>
-  <label>Artifact id <input name="artifactId" value="{{ f.artifactId }}"></label>
-  <label>Sort
-    <select name="sort">
-    {% for s in ["severity", "updated"] %}<option value="{{ s }}" {% if s == f.sort %}selected{% endif %}>{{ s }}</option>{% endfor %}</select></label>
-  <button>Filter</button>
+{% set project_tab = "findings" %}
+{% include "_project_nav.html" %}
+
+<div class="page-head">
+  <div>
+    <h1>Findings</h1>
+    {% if counts %}
+    <div class="count-list">
+      {% for status, n in counts.items() %}<span class="count-chip">{{ status }}: {{ n }}</span>{% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% set has_filters = f.status or f.severity or f.type or f.artifactId or (f.sort and f.sort != "severity") %}
+<form method="get" class="card filter-bar">
+  <div class="filter-row">
+    <label>Status
+      <select name="status">
+        <option value="">All statuses</option>
+        {% for s in statuses %}<option value="{{ s }}"{% if s == f.status %} selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Severity
+      <select name="severity">
+        <option value="">All severities</option>
+        {% for s in ["error", "warning", "info"] %}<option value="{{ s }}"{% if s == f.severity %} selected{% endif %}>{{ s }}</option>{% endfor %}
+      </select>
+    </label>
+    <label>Sort
+      <select name="sort">
+        <option value="severity"{% if f.sort != "updated" %} selected{% endif %}>Severity</option>
+        <option value="updated"{% if f.sort == "updated" %} selected{% endif %}>Recently updated</option>
+      </select>
+    </label>
+    <button>Filter</button>
+    {% if has_filters %}<a class="clear-link" href="/console/projects/{{ project }}/inconsistencies">Clear filters</a>{% endif %}
+  </div>
+  <details class="filter-more"{% if f.type or f.artifactId %} open{% endif %}>
+    <summary>More filters (type, artifact ID)</summary>
+    <div class="filter-row">
+      <label>Type
+        <input name="type" value="{{ f.type }}" placeholder="e.g. missing-component">
+      </label>
+      <label>Artifact ID
+        <input name="artifactId" value="{{ f.artifactId }}" placeholder="e.g. art_...">
+      </label>
+    </div>
+  </details>
 </form>
-<table>
-<tr><th>Title</th><th>Type</th><th>Severity</th><th>Status</th><th>Detector</th><th>Updated</th></tr>
-{% for i in items %}
-<tr {% if i.is_new %}class="new"{% endif %}>
-  <td><a href="/console/inconsistencies/{{ i.id }}">{{ i.title }}</a></td>
-  <td>{{ i.type }}</td><td>{{ i.severity }}</td><td>{{ i.status }}</td><td>{{ i.detector }}</td><td>{{ i.updatedAt }}</td>
-</tr>
-{% else %}
-<tr><td colspan="6">Nothing found.</td></tr>
-{% endfor %}
-</table>
-{% if next_cursor %}<p><a href="?{{ next_query }}">Next page</a></p>{% endif %}
+
+<div class="scroll">
+  <table>
+    <thead>
+      <tr>
+        <th>Title</th>
+        <th>Type</th>
+        <th>Severity</th>
+        <th>Status</th>
+        <th>Detector</th>
+        <th>Updated</th>
+      </tr>
+    </thead>
+    <tbody>
+    {% for i in items %}
+      {% set sev_cls = "bad" if i.severity in ("error", "critical", "high") else "warn" if i.severity in ("warning", "medium") else "info" %}
+      {% set st_cls = "ok" if i.status in ("RESOLVED", "ACCEPTED") else "warn" if i.status in ("DEFERRED", "REOPENED") else "bad" if i.status == "OPEN" else "" %}
+      <tr{% if i.is_new %} class="new"{% endif %}>
+        <td>
+          <a href="/console/inconsistencies/{{ i.id }}"><strong>{{ i.title }}</strong></a>
+          {% if i.is_new %} <span class="badge info">New</span>{% endif %}
+        </td>
+        <td class="mono">{{ i.type }}</td>
+        <td><span class="badge {{ sev_cls }}">{{ i.severity }}</span></td>
+        <td><span class="badge{% if st_cls %} {{ st_cls }}{% endif %}">{{ i.status }}</span></td>
+        <td>{{ i.detector }}</td>
+        <td class="num muted">{{ i.updatedAt }}</td>
+      </tr>
+    {% else %}
+      <tr><td colspan="6" class="muted">No findings match the current filters.</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<div class="pagination">
+  <span class="num">Showing {{ items | length }} finding{{ "" if items | length == 1 else "s" }}{% if next_cursor %} (more available){% endif %}.</span>
+  {% if next_cursor %}<a class="button secondary" href="?{{ next_query }}">Next page</a>{% endif %}
+</div>
 {% endblock %}

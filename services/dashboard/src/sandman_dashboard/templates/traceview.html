@@ -2,34 +2,81 @@
 {% block title %}Trace viewer{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/graph.css">{% endblock %}
 {% block body %}
-<h1>Trace viewer</h1>
+<div class="canvas-head">
+  <h1>Trace viewer</h1>
+  <div id="tv-status" role="status">{% if message %}{{ message }}{% elif not selected %}Choose a project.{% endif %}</div>
+</div>
 <div id="tv-app" data-project="{{ selected or '' }}">
-  <form id="tv-project-form" method="get" action="/traceview" class="row">
-    <label>Project
+  <div id="tv-toolbar" role="toolbar" aria-label="Trace viewer tools">
+    <form id="tv-project-form" method="get" action="/traceview">
+      <label for="tv-project">Project</label>
       <select name="project" id="tv-project">
         <option value="">Choose a project</option>
         {% for p in projects %}<option value="{{ p.id }}"{% if p.id == selected %} selected{% endif %}>{{ p.id }}{% if p.name %} ({{ p.name }}){% endif %}</option>{% endfor %}
       </select>
+      <button type="submit">Load</button>
+    </form>
+    <label class="tv-search-wrap">
+      <span class="sr-only">Search elements</span>
+      <input id="tv-search" type="search" maxlength="200" placeholder="Search elements..." disabled>
     </label>
-    <button type="submit">Load</button>
-  </form>
-  <div id="tv-filters" class="row card" hidden>
-    <fieldset><legend>Columns</legend><span id="tv-columns"></span></fieldset>
-    <fieldset><legend>Link status</legend>
-      <label class="chip"><input type="checkbox" class="tv-status" value="confirmed" checked> confirmed</label>
-      <label class="chip"><input type="checkbox" class="tv-status" value="candidate" checked> candidate</label>
-      <label class="chip"><input type="checkbox" class="tv-status" value="rejected"> rejected</label>
-    </fieldset>
-    <fieldset><legend>Approach</legend><span id="tv-approaches"></span></fieldset>
-    <label>Min confidence <input id="tv-conf" type="number" min="0" max="1" step="0.05" value="0"></label>
-    <label class="chip"><input id="tv-open" type="checkbox" checked> open findings only</label>
-    <label class="chip"><input id="tv-linked" type="checkbox"> only linked or flagged</label>
-    <label>Search <input id="tv-search" type="search" maxlength="200"></label>
-    <button id="tv-fit" type="button" class="secondary">Fit</button>
+    <div class="tv-toolbar-group">
+      <button id="tv-toggle-filters" type="button" class="secondary" aria-expanded="false" aria-controls="tv-filters" disabled>Filters</button>
+      <button id="tv-zoom-in" type="button" class="secondary" aria-label="Zoom in" title="Zoom in" disabled>+</button>
+      <button id="tv-zoom-out" type="button" class="secondary" aria-label="Zoom out" title="Zoom out" disabled>&minus;</button>
+      <button id="tv-fit" type="button" class="secondary" title="Fit visible graph" disabled>Fit</button>
+      <button id="tv-toggle-legend" type="button" class="secondary" aria-expanded="true" aria-controls="tv-legend">Legend</button>
+    </div>
   </div>
-  <div id="tv-status" role="status">{% if message %}{{ message }}{% elif not selected %}Choose a project.{% endif %}</div>
+  <div id="tv-filters" class="card" hidden>
+    <fieldset><legend>Columns</legend><span id="tv-columns" class="chips"></span></fieldset>
+    <fieldset><legend>Link status</legend>
+      <div class="chips">
+        <label class="chip"><input type="checkbox" class="tv-status" value="confirmed" checked> confirmed</label>
+        <label class="chip"><input type="checkbox" class="tv-status" value="candidate" checked> candidate</label>
+        <label class="chip"><input type="checkbox" class="tv-status" value="rejected"> rejected</label>
+      </div>
+    </fieldset>
+    <fieldset><legend>Approach</legend><span id="tv-approaches" class="chips"></span></fieldset>
+    <label>Min confidence <input id="tv-conf" type="number" min="0" max="1" step="0.05" value="0"></label>
+    <div class="chips">
+      <label class="chip"><input id="tv-open" type="checkbox" checked> open findings only</label>
+      <label class="chip"><input id="tv-linked" type="checkbox"> only linked or flagged</label>
+    </div>
+  </div>
+  <div id="tv-legend" aria-label="Trace viewer legend">
+    <div class="tv-legend-group">
+      <span class="tv-legend-title">Columns:</span>
+      <span class="tv-legend-item"><span class="legend-dot legend-col-req"></span>Requirements</span>
+      <span class="tv-legend-item"><span class="legend-dot legend-col-doc"></span>Documentation</span>
+      <span class="tv-legend-item"><span class="legend-dot legend-col-arch"></span>Architecture</span>
+      <span class="tv-legend-item"><span class="legend-dot legend-col-code"></span>Code</span>
+      <span class="tv-legend-item"><span class="legend-dot legend-col-test"></span>Tests</span>
+    </div>
+    <div class="tv-legend-group">
+      <span class="tv-legend-title">Links:</span>
+      <span class="tv-legend-item"><span class="legend-line"></span>Confirmed</span>
+      <span class="tv-legend-item"><span class="legend-line legend-line-dashed"></span>Candidate</span>
+      <span class="tv-legend-item"><span class="legend-line legend-line-dotted"></span>Rejected</span>
+    </div>
+    <div class="tv-legend-group">
+      <span class="tv-legend-title">Highlights:</span>
+      <span class="tv-legend-item"><span class="legend-dot legend-sev-err"></span>Error finding</span>
+      <span class="tv-legend-item"><span class="legend-dot legend-sev-warn"></span>Warning finding</span>
+      <span class="tv-legend-item"><span class="legend-dot legend-sev-hit"></span>Search match</span>
+    </div>
+  </div>
   <div id="tv-workspace">
-    <div id="tv-stage"><div id="tv-cy" aria-label="Trace view"></div></div>
+    <div id="tv-stage">
+      <div id="tv-cy" aria-label="Trace view"></div>
+      <div id="tv-empty" class="canvas-overlay"{% if selected %} hidden{% endif %}>
+        <div class="canvas-overlay-card">
+          <h2>Traceability view</h2>
+          <p>Choose a project above and click Load to inspect requirements, documentation, architecture, code, tests, and trace links.</p>
+        </div>
+      </div>
+      <div id="tv-loading" class="canvas-loading" hidden>Loading trace view...</div>
+    </div>
     <aside id="tv-detail" class="card" hidden></aside>
   </div>
 </div>

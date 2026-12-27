@@ -1,8 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Experiments{% endblock %}
 {% block body %}
-<h1>Experiments</h1>
-<p>Record/replay proxy in front of the LLM gateway (ADR-0010).</p>
+<div class="page-head">
+  <div>
+    <h1>Experiments</h1>
+    <p class="page-desc">Record/replay proxy in front of the LLM gateway (ADR-0010).</p>
+  </div>
+  <span class="live-indicator"><span class="live-dot" aria-hidden="true"></span>Auto-refresh every 5 s</span>
+</div>
 <div id="experiments" hx-get="/fragments/experiments" hx-trigger="every 5s" hx-swap="innerHTML">
 {% include "_experiments.html" %}
 </div>

@@ -1,4 +1,31 @@
-{% if waiting %}<p>Waiting for the first poll.</p>{% else %}
+{% if waiting %}
+<div class="card empty-state"><p>Waiting for the first poll.</p></div>
+{% else %}
+{% set ns = namespace(up=0, degraded=0, down=0, tasks=0) %}
+{% for e in rows %}
+  {% if e.health == "up" %}{% set ns.up = ns.up + 1 %}
+  {% elif e.health == "degraded" %}{% set ns.degraded = ns.degraded + 1 %}
+  {% else %}{% set ns.down = ns.down + 1 %}{% endif %}
+  {% if e.active_tasks is not none %}{% set ns.tasks = ns.tasks + e.active_tasks %}{% endif %}
+{% endfor %}
+<div class="kpi-strip">
+  <div class="kpi-card {{ 'kpi-ok' if ns.down == 0 and ns.degraded == 0 else '' }}">
+    <span class="kpi-label">Services up</span>
+    <span class="kpi-value">{{ ns.up }} / {{ rows | length }}</span>
+    <span class="kpi-sub">Monitored targets</span>
+  </div>
+  <div class="kpi-card {{ 'kpi-bad' if ns.down > 0 else 'kpi-warn' if ns.degraded > 0 else 'kpi-ok' }}">
+    <span class="kpi-label">Degraded / Down</span>
+    <span class="kpi-value">{{ ns.degraded }} / {{ ns.down }}</span>
+    <span class="kpi-sub">{{ "All targets healthy" if ns.down == 0 and ns.degraded == 0 else "Attention required" }}</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Active tasks</span>
+    <span class="kpi-value">{{ ns.tasks | num }}</span>
+    <span class="kpi-sub">Across reported agents</span>
+  </div>
+</div>
+<div class="scroll">
 <table>
 <thead><tr><th>Name</th><th>Health</th><th>Activity</th><th>Tasks</th><th>Last activity</th><th>Version</th><th>Last successful check</th><th>Details</th></tr></thead>
 <tbody>
@@ -9,7 +36,7 @@
   <td>{{ e.state or "" }}</td>
   <td>{{ e.active_tasks if e.active_tasks is not none else "" }}</td>
   <td>{{ e.last_activity_at | ago if e.last_activity_at else "" }}</td>
-  <td>{{ e.version or "" }}</td>
+  <td class="mono">{{ e.version or "" }}</td>
   <td>{{ e.last_ok_at | ago }}</td>
   <td>{% if e.details %}<dl>
     {% for k, v in e.details.items() %}<dt>{{ k }}</dt><dd>{{ v | pretty }}</dd>{% endfor %}
@@ -18,4 +45,5 @@
 {% endfor %}
 </tbody>
 </table>
+</div>
 {% endif %}

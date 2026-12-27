@@ -1,37 +1,41 @@
 {% if not workflow %}{% if fragment and message %}<div class="msg error" role="alert">{{ message }}</div>{% endif %}{% else %}
-<div id="wf" {% if workflow.status in ("PENDING", "RUNNING") %}hx-get="/fragments/workflows/{{ workflow.id }}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
-<dl>
-  <dt>Id</dt><dd>{{ workflow.id }}</dd>
-  <dt>Project</dt><dd>{{ workflow.projectId }}</dd>
-  <dt>Status</dt><dd class="status-{{ workflow.status }}">{{ workflow.status }}</dd>
-  <dt>Trigger</dt><dd>{{ workflow.trigger | pretty }}</dd>
-  <dt>Created</dt><dd>{{ workflow.createdAt }}</dd>
-  <dt>Updated</dt><dd>{{ workflow.updatedAt }}</dd>
-</dl>
+<div id="wf" class="stack" {% if workflow.status in ("PENDING", "RUNNING") %}hx-get="/fragments/workflows/{{ workflow.id }}" hx-trigger="every 5s" hx-swap="outerHTML"{% endif %}>
+<section class="card">
+  <dl class="kv">
+    <dt>Id</dt><dd class="mono">{{ workflow.id }}</dd>
+    <dt>Project</dt><dd>{{ workflow.projectId }}</dd>
+    <dt>Status</dt><dd><span class="status-{{ workflow.status }}">{{ workflow.status }}</span></dd>
+    <dt>Trigger</dt><dd class="mono">{{ workflow.trigger | pretty }}</dd>
+    <dt>Created</dt><dd>{{ workflow.createdAt }}</dd>
+    <dt>Updated</dt><dd>{{ workflow.updatedAt }}</dd>
+  </dl>
+</section>
 {% set p = workflow | progress %}
 {% if p.total %}
 <section class="card stack" aria-label="Progress">
   <p>
     {% if p.current %}Step {{ p.position }} of {{ p.total }}: <strong>{{ p.current.skill }}</strong> on {{ p.current.agent }} ({{ p.current.label }}{% if p.current.elapsed %}, {{ p.current.elapsed }}{% endif %}{% if p.current.retry %}, retry after attempt {{ p.current.attempts }}{% endif %}){% if p.current.activity %}: <em>{{ p.current.activity }}</em>{% endif %}{% else %}{{ p.finished }} of {{ p.total }} steps finished{% endif %}
   </p>
-  <progress class="progress" max="100" value="{{ p.percent }}">{{ p.percent }} %</progress>
+  <progress class="progress" max="100" value="{{ p.percent }}" aria-label="Workflow progress">{{ p.percent }} %</progress>
   <p class="muted">Last update {{ p.since_update }} ago.</p>
   {% if p.stalled %}<p class="msg error" role="alert">Stalled? No update for {{ p.since_update }}. The agent may be stuck. The step fails at its timeout.</p>{% endif %}
   {% if p.failed %}<p class="msg error" role="alert">Step {{ p.failed.skill }} {{ p.failed.label }}. {{ p.failed.problem }}</p>{% endif %}
   <ol class="timeline">
   {% for s in p.steps %}
     <li class="step {{ 'done' if s.status == 'SUCCEEDED' else 'failed' if s.status in ('FAILED', 'BLOCKED') else 'active' if s.current else '' }}"{% if s.current %} aria-current="step"{% endif %}>
-      <span class="status-{{ s.status }}">{{ s.label }}</span> {{ s.skill }} <span class="muted">({{ s.agent }}{% if s.elapsed %}, {{ s.elapsed }}{% endif %}{% if s.attempts > 1 or s.retry %}, attempt {{ s.attempts }}{% endif %}{% if s.merged %}, merged into a newer workflow{% endif %})</span>
-      {% if s.activity %}<span class="muted">{{ s.activity }}</span>{% endif %}
+      <span class="status-{{ s.status }}">{{ s.label }}</span> <strong>{{ s.skill }}</strong> <span class="muted">({{ s.agent }}{% if s.elapsed %}, {{ s.elapsed }}{% endif %}{% if s.attempts > 1 or s.retry %}, attempt {{ s.attempts }}{% endif %}{% if s.merged %}, merged into a newer workflow{% endif %})</span>
+      {% if s.activity %}<div class="muted">{{ s.activity }}</div>{% endif %}
     </li>
   {% endfor %}
   </ol>
 </section>
 {% endif %}
 {% if workflow.status in ("PENDING", "RUNNING", "BLOCKED") %}
-<form method="post" action="/workflows/{{ workflow.id }}/cancel" hx-post="/workflows/{{ workflow.id }}/cancel" hx-confirm="Cancel this workflow?" hx-select="main" hx-target="main" hx-swap="outerHTML">
-  <input type="hidden" name="csrf" value="{{ csrf }}"><button>Cancel workflow</button>
-</form>
+<div class="row">
+  <form method="post" action="/workflows/{{ workflow.id }}/cancel" hx-post="/workflows/{{ workflow.id }}/cancel" hx-confirm="Cancel this workflow?" hx-select="main" hx-target="main" hx-swap="outerHTML">
+    <input type="hidden" name="csrf" value="{{ csrf }}"><button type="submit" class="danger">Cancel workflow</button>
+  </form>
+</div>
 {% endif %}
 <h2>Step details</h2>
 <div class="scroll">
@@ -40,8 +44,8 @@
 <tbody>
 {% for s in workflow.steps %}
 <tr>
-  <td>{{ s.id }}</td><td>{{ s.agent }}</td><td>{{ s.skill }}</td><td class="status-{{ s.status }}">{{ s.status }}</td>
-  <td>{{ s.attempts }}</td><td>{{ s.a2aTaskId or "" }}</td><td>{{ s.startedAt or "" }}</td><td>{{ s.endedAt or "" }}</td>
+  <td class="mono">{{ s.id }}</td><td>{{ s.agent }}</td><td>{{ s.skill }}</td><td class="status-{{ s.status }}">{{ s.status }}</td>
+  <td>{{ s.attempts }}</td><td class="mono">{{ s.a2aTaskId or "" }}</td><td>{{ s.startedAt or "" }}</td><td>{{ s.endedAt or "" }}</td>
   <td>{{ s | step_duration }}</td>
   <td>{% if s.error %}{{ s.error.code }}: {{ s.error.message }}{% if s.error.retryable %} (retryable){% endif %}{% endif %}</td>
   <td>
@@ -50,7 +54,7 @@
   </td>
 </tr>
 {% else %}
-<tr><td colspan="11">No steps.</td></tr>
+<tr><td colspan="11" class="muted">No steps.</td></tr>
 {% endfor %}
 </tbody>
 </table>

@@ -4,22 +4,28 @@
   var csrf = root.dataset.csrf;
   var scheme = window.matchMedia("(prefers-color-scheme: dark)");
   var theme = {};
+  var pendingRequests = 0;
+
+  function $(id) { return document.getElementById(id); }
+
   function readTheme() {
     var cs = getComputedStyle(document.documentElement);
-    ["surface", "bg", "border", "text", "muted", "accent", "bad", "warn"].forEach(function (k) {
-      theme[k] = cs.getPropertyValue("--" + k).trim();
+    function v(name) { return cs.getPropertyValue("--" + name).trim(); }
+    ["surface", "bg", "border", "fg", "muted", "accent", "bad", "warn"].forEach(function (k) {
+      theme[k] = v(k);
     });
+    theme.found = v("layer-arch") || "#7c3aed";
     theme.dark = scheme.matches;
   }
   function fill(hue) { return "hsl(" + hue + ", " + (theme.dark ? "55%, 52%" : "60%, 78%") + ")"; }
   function styleSheet() {
     return [
-      { selector: "node", style: { label: "data(label)", "font-size": 10, "background-color": function (n) { return fill(n.data("hue")); }, color: theme.text, "text-valign": "bottom", "text-margin-y": 3, "text-wrap": "ellipsis", "text-max-width": 90 } },
-      { selector: "edge", style: { label: "data(label)", "font-size": 8, "text-wrap": "ellipsis", "text-max-width": 80, width: 1, "curve-style": "bezier", "target-arrow-shape": "triangle", "line-color": theme.muted, "target-arrow-color": theme.muted, color: theme.muted } },
+      { selector: "node", style: { label: "data(label)", "font-size": 10, "background-color": function (n) { return fill(n.data("hue")); }, color: theme.fg, "text-valign": "bottom", "text-margin-y": 3, "text-wrap": "ellipsis", "text-max-width": 90 } },
+      { selector: "edge", style: { label: "data(label)", "font-size": 8, "text-wrap": "ellipsis", "text-max-width": 80, width: 1.2, "curve-style": "bezier", "target-arrow-shape": "triangle", "line-color": theme.muted, "target-arrow-color": theme.muted, color: theme.muted } },
       { selector: "node[status = 'rejected']", style: { "border-width": 3, "border-style": "dashed", "border-color": theme.bad, opacity: 0.7 } },
       { selector: "node[status = 'OPEN'], node[status = 'REOPENED']", style: { "border-width": 3, "border-color": theme.bad } },
       { selector: "node[status = 'candidate']", style: { "border-width": 2, "border-style": "dotted", "border-color": theme.warn } },
-      { selector: ".found", style: { "border-width": 4, "border-color": "#8250df" } },
+      { selector: ".found", style: { "border-width": 4, "border-color": theme.found } },
       { selector: ".path", style: { "line-color": theme.bad, "target-arrow-color": theme.bad, "border-width": 3, "border-color": theme.bad } },
       { selector: ":selected", style: { "border-width": 3, "border-color": theme.accent, "line-color": theme.accent, "target-arrow-color": theme.accent } }
     ];
@@ -38,11 +44,42 @@
   var pathEnds = { source: null, target: null };
   var lastCypher = [];
 
-  function $(id) { return document.getElementById(id); }
   function status(text, error) {
     var el = $("status");
     el.textContent = text || "";
     el.className = error ? "error" : "";
+  }
+  function setLoading(delta) {
+    pendingRequests = Math.max(0, pendingRequests + delta);
+    $("graph-loading").hidden = pendingRequests === 0;
+  }
+  function updateEmptyAndLegend() {
+    var empty = cy.nodes().length === 0;
+    $("graph-empty").hidden = !empty;
+
+    var wrap = $("legend-labels-wrap");
+    var list = $("legend-labels");
+    list.textContent = "";
+    var seen = {};
+    cy.nodes().forEach(function (n) {
+      var labels = n.data("labels") || [];
+      var primary = labels.length ? labels[labels.length - 1] : "Node";
+      if (!Object.prototype.hasOwnProperty.call(seen, primary)) {
+        seen[primary] = n.data("hue");
+      }
+    });
+    var keys = Object.keys(seen).sort();
+    wrap.hidden = keys.length === 0;
+    keys.forEach(function (label) {
+      var li = document.createElement("li");
+      var dot = document.createElement("span");
+      dot.className = "legend-dot";
+      dot.style.backgroundColor = fill(seen[label]);
+      dot.style.borderColor = fill(seen[label]);
+      li.appendChild(dot);
+      li.appendChild(document.createTextNode(label));
+      list.appendChild(li);
+    });
   }
   function hue(labels) {
     var key = (labels && labels[labels.length - 1]) || "";
@@ -63,12 +100,19 @@
     return q.toString();
   }
   function get(path, params) {
+    setLoading(1);
     return fetch(path + "?" + query(params), { credentials: "same-origin" }).then(function (r) {
       if (r.status === 401) { window.location.href = "/login"; throw new Error("session expired"); }
       return r.json().then(function (body) {
         if (!r.ok) { throw new Error(body.error || "request failed"); }
         return body;
       });
+    }).then(function (res) {
+      setLoading(-1);
+      return res;
+    }, function (err) {
+      setLoading(-1);
+      throw err;
     });
   }
   function add(resp) {
@@ -76,7 +120,10 @@
     fresh.forEach(function (e) { if (e.group === "nodes") { e.data.hue = hue(e.data.labels); } });
     cy.add(fresh);
     applyFilters();
-    if (fresh.length) { cy.layout({ name: "cose", animate: false, fit: true, padding: 40, nodeRepulsion: function () { return 40000; }, idealEdgeLength: function () { return 120; }, nodeOverlap: 30 }).run(); }
+    if (fresh.length) {
+      cy.layout({ name: "cose", animate: false, fit: true, padding: 40, nodeRepulsion: function () { return 40000; }, idealEdgeLength: function () { return 120; }, nodeOverlap: 30 }).run();
+    }
+    updateEmptyAndLegend();
     status(cy.nodes().length + " nodes, " + cy.edges().length + " edges" + (resp.truncated ? " (truncated at 500 nodes)" : ""));
   }
   function fail(e) { status(e.message, true); }
@@ -115,19 +162,37 @@
       dl.appendChild(dt);
       dl.appendChild(dd);
     });
-    $("set-source").hidden = !ele.isNode();
-    $("set-target").hidden = !ele.isNode();
+    var isNode = ele.isNode();
+    $("props-hint").hidden = !isNode;
+    $("expand-node").hidden = !isNode;
+    $("set-source").hidden = !isNode;
+    $("set-target").hidden = !isNode;
   }
 
+  function expandNode(node) {
+    if (!node) { return; }
+    get("/api/graph/expand", {
+      id: node.data("nid"),
+      project: $("project").value,
+      labels: checked("filter-label"),
+      types: checked("filter-type")
+    }).then(add).catch(fail);
+  }
+
+  // Single-click inspects properties; double-click or button expands neighbors
   cy.on("tap", "node", function (evt) {
-    var node = evt.target;
-    selected = node;
-    show(node);
-    get("/api/graph/expand", { id: node.data("nid"), project: $("project").value, labels: checked("filter-label"), types: checked("filter-type") })
-      .then(add).catch(fail);
+    selected = evt.target;
+    show(selected);
+  });
+  cy.on("dbltap", "node", function (evt) {
+    selected = evt.target;
+    show(selected);
+    expandNode(selected);
   });
   cy.on("tap", function (evt) { if (evt.target === cy) { selected = null; $("properties").hidden = true; } });
   cy.on("tap", "edge", function (evt) { selected = null; show(evt.target); });
+
+  $("expand-node").addEventListener("click", function () { expandNode(selected); });
 
   function setEnd(which) {
     if (!selected) { return; }
@@ -143,7 +208,13 @@
   });
   $("search").addEventListener("click", function () {
     var f = filters();
-    get("/api/graph/search", { project: f.project, q: $("search-text").value, labels: f.labels }).then(add).catch(fail);
+    get("/api/graph/search", { project: f.project, q: $("search-text").value, labels: f.labels }).then(function (resp) {
+      add(resp);
+      cy.elements(".found").removeClass("found");
+      resp.elements.forEach(function (e) {
+        if (e.group === "nodes") { cy.getElementById(e.data.id).addClass("found"); }
+      });
+    }).catch(fail);
   });
   $("search-text").addEventListener("keydown", function (e) { if (e.key === "Enter") { $("search").click(); } });
   Array.prototype.forEach.call(document.querySelectorAll("input.filter-label, input.filter-type"), function (el) {
@@ -177,8 +248,18 @@
   });
   document.addEventListener("fullscreenchange", function () { cy.resize(); cy.fit(undefined, 40); });
   window.addEventListener("resize", function () { cy.resize(); });
-  scheme.addEventListener("change", function () { readTheme(); cy.style(styleSheet()); });
-  $("clear").addEventListener("click", function () { cy.elements().remove(); status(""); });
+  scheme.addEventListener("change", function () {
+    readTheme();
+    cy.style(styleSheet());
+    updateEmptyAndLegend();
+  });
+  $("clear").addEventListener("click", function () {
+    cy.elements().remove();
+    selected = null;
+    $("properties").hidden = true;
+    updateEmptyAndLegend();
+    status("");
+  });
 
   function download(href, name) {
     var a = document.createElement("a");
@@ -199,6 +280,8 @@
   });
 
   function table(columns, rows) {
+    var wrap = document.createElement("div");
+    wrap.className = "scroll";
     var t = document.createElement("table");
     var head = t.createTHead().insertRow();
     columns.forEach(function (c) { var th = document.createElement("th"); th.textContent = c; head.appendChild(th); });
@@ -207,7 +290,8 @@
       var tr = body.insertRow();
       row.forEach(function (v) { tr.insertCell().textContent = typeof v === "string" ? v : JSON.stringify(v); });
     });
-    return t;
+    wrap.appendChild(t);
+    return wrap;
   }
   $("cypher-form").addEventListener("submit", function (ev) {
     ev.preventDefault();
@@ -215,7 +299,8 @@
     out.textContent = "";
     $("cypher-add").hidden = true;
     $("cypher-status").className = "";
-    $("cypher-status").textContent = "Running";
+    $("cypher-status").textContent = "Running...";
+    setLoading(1);
     fetch("/api/cypher", {
       method: "POST",
       credentials: "same-origin",
@@ -228,11 +313,13 @@
         return body;
       });
     }).then(function (resp) {
+      setLoading(-1);
       $("cypher-status").textContent = resp.rows.length + " rows" + (resp.truncated ? " (truncated)" : "");
       out.appendChild(table(resp.columns, resp.rows));
       lastCypher = resp.elements;
       $("cypher-add").hidden = !lastCypher.length;
     }).catch(function (e) {
+      setLoading(-1);
       $("cypher-status").textContent = e.message;
       $("cypher-status").className = "error";
     });

@@ -1,16 +1,48 @@
 {% extends "base.html" %}
 {% block title %}Workflows{% endblock %}
 {% block body %}
-<h1>Workflows</h1>
+<div class="page-head">
+  <div>
+    <h1>Workflows</h1>
+    <p class="page-desc">Track orchestrator runs, step progress, and replayable dead events.</p>
+  </div>
+</div>
+{% set ns = namespace(active=0, failed=0) %}
+{% for w in items %}
+  {% if w.status in ("PENDING", "RUNNING") %}{% set ns.active = ns.active + 1 %}{% endif %}
+  {% if w.status in ("FAILED", "BLOCKED") %}{% set ns.failed = ns.failed + 1 %}{% endif %}
+{% endfor %}
+<div class="kpi-strip">
+  <div class="kpi-card">
+    <span class="kpi-label">Listed workflows</span>
+    <span class="kpi-value">{{ items | length }}</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Active</span>
+    <span class="kpi-value">{{ ns.active }}</span>
+    <span class="kpi-sub">Pending or running</span>
+  </div>
+  <div class="kpi-card {{ 'kpi-bad' if ns.failed > 0 else 'kpi-ok' }}">
+    <span class="kpi-label">Failed / Blocked</span>
+    <span class="kpi-value">{{ ns.failed }}</span>
+  </div>
+  <div class="kpi-card {{ 'kpi-warn' if dead | length > 0 else 'kpi-ok' }}">
+    <span class="kpi-label">Dead events</span>
+    <span class="kpi-value">{{ dead | length }}</span>
+  </div>
+</div>
 <form method="get" action="/workflows" class="filters">
-  <label>Project <input name="projectId" value="{{ project }}" maxlength="63" pattern="[a-z0-9][a-z0-9\-]{1,62}"></label>
+  <label>Project
+    <input name="projectId" value="{{ project }}" maxlength="63" pattern="[a-z0-9][a-z0-9\-]{1,62}" placeholder="e.g. demo-app" title="Lowercase letters, digits, and hyphens (2 to 63 characters, starting with a letter or digit)">
+    <span class="field-hint">Lowercase letters, digits, hyphens (2–63 chars)</span>
+  </label>
   <label>Status
     <select name="status">
       <option value="">any</option>
       {% for s in statuses %}<option value="{{ s }}" {% if s == status_filter %}selected{% endif %}>{{ s }}</option>{% endfor %}
     </select>
   </label>
-  <button>Filter</button>
+  <button type="submit">Filter</button>
 </form>
 <div class="scroll">
 <table>
@@ -18,37 +50,37 @@
 <tbody>
 {% for w in items %}
 <tr>
-  <td><a href="/workflows/{{ w.id }}">{{ w.id }}</a></td>
+  <td class="mono"><a href="/workflows/{{ w.id }}">{{ w.id }}</a></td>
   <td>{{ w.projectId }}</td>
   <td class="status-{{ w.status }}">{{ w.status }}</td>
-  <td>{% set p = w | progress %}{% if p.total %}{{ p.finished }}/{{ p.total }} <progress class="progress" max="100" value="{{ p.percent }}"></progress>{% if p.current %} {{ p.current.skill }}{% if p.current.activity %}: {{ p.current.activity }}{% endif %}{% endif %}{% endif %}</td>
-  <td>{{ w.trigger.kind }}{% if w.trigger.eventType %} {{ w.trigger.eventType }}{% endif %}{% if w.trigger.actor %} ({{ w.trigger.actor }}){% endif %}</td>
+  <td>{% set p = w | progress %}{% if p.total %}<div class="progress-cell"><span>{{ p.finished }}/{{ p.total }}{% if p.current %} {{ p.current.skill }}{% if p.current.activity %}: {{ p.current.activity }}{% endif %}{% endif %}</span><progress class="progress" max="100" value="{{ p.percent }}" aria-label="Workflow progress"></progress></div>{% endif %}</td>
+  <td>{{ w.trigger.kind }}{% if w.trigger.eventType %} <span class="mono">{{ w.trigger.eventType }}</span>{% endif %}{% if w.trigger.actor %} ({{ w.trigger.actor }}){% endif %}</td>
   <td>{{ w.createdAt }}</td><td>{{ w.updatedAt | ago }}</td>
 </tr>
 {% else %}
-<tr><td colspan="7">No workflows.</td></tr>
+<tr><td colspan="7" class="muted">No workflows.</td></tr>
 {% endfor %}
 </tbody>
 </table>
 </div>
-{% if next_cursor %}<p><a href="/workflows?{{ {'projectId': project, 'status': status_filter, 'cursor': next_cursor} | urlencode }}">Next page</a></p>{% endif %}
+{% if next_cursor %}<p><a class="button secondary" href="/workflows?{{ {'projectId': project, 'status': status_filter, 'cursor': next_cursor} | urlencode }}">Next page</a></p>{% endif %}
 <h2 id="dead-events">Dead events</h2>
 <div class="scroll">
 <table>
-<thead><tr><th>Event</th><th>Type</th><th>Error</th><th>Received</th><th></th></tr></thead>
+<thead><tr><th>Event</th><th>Type</th><th>Error</th><th>Received</th><th>Action</th></tr></thead>
 <tbody>
 {% for d in dead %}
 <tr>
-  <td>{{ d.eventId }}</td><td>{{ d.type }}</td><td>{{ d.error }}</td><td>{{ d.receivedAt }}</td>
+  <td class="mono">{{ d.eventId }}</td><td class="mono">{{ d.type }}</td><td>{{ d.error }}</td><td>{{ d.receivedAt }}</td>
   <td>
     <form method="post" action="/dead-events/replay" hx-post="/dead-events/replay" hx-confirm="Replay this dead event?" hx-select="main" hx-target="main" hx-swap="outerHTML">
       <input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="eventId" value="{{ d.eventId }}">
-      <button>Replay</button>
+      <button type="submit" class="secondary">Replay</button>
     </form>
   </td>
 </tr>
 {% else %}
-<tr><td colspan="5">No dead events.</td></tr>
+<tr><td colspan="5" class="muted">No dead events.</td></tr>
 {% endfor %}
 </tbody>
 </table>

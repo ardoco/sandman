@@ -7,6 +7,17 @@
   var edits = {};
   var timer = null;
   var lastBlock = null;
+  var KNOWN_KINDS = {
+    requirements: true,
+    documentation: true,
+    "architecture-doc": true,
+    "architecture-model": true,
+    code: true,
+    test: true,
+    build: true,
+    other: true,
+    ignored: true
+  };
 
   function $(id) { return document.getElementById(id); }
   function el(tag, text, cls) {
@@ -14,6 +25,9 @@
     if (text !== undefined && text !== null) { e.textContent = text; }
     if (cls) { e.className = cls; }
     return e;
+  }
+  function kindClass(kind) {
+    return KNOWN_KINDS[kind] ? "cl-kind-" + kind : "cl-kind-other";
   }
   function status(text, error) {
     var s = $("cl-status");
@@ -63,12 +77,18 @@
 
   function select(node, inherited) {
     var s = el("select");
+    s.dataset.path = node.path;
     var ruleKinds = data.ruleKinds;
     var cur = kindOf(node, inherited);
     if (cur === "mixed") { var m = el("option", "mixed"); m.value = ""; s.appendChild(m); }
     ruleKinds.forEach(function (k) { var o = el("option", k); o.value = k; s.appendChild(o); });
     s.value = cur === "mixed" ? "" : cur;
     s.setAttribute("aria-label", "Kind of " + node.path);
+    // Prevent <select> inside <summary> from toggling <details> open/closed
+    s.addEventListener("click", function (ev) { ev.stopPropagation(); });
+    s.addEventListener("keydown", function (ev) {
+      if (ev.key === " " || ev.key === "Enter") { ev.stopPropagation(); }
+    });
     s.addEventListener("change", function () {
       if (s.value) {
         Object.keys(edits).forEach(function (p) { if (p.indexOf(node.path + "/") === 0) { delete edits[p]; } });
@@ -81,12 +101,19 @@
 
   function row(node, inherited, leaf) {
     var r = el("div", null, "cl-row" + (leaf ? " cl-leaf" : ""));
-    var name = el("span", node.name + (node.type === "dir" ? "/" : ""), touched(node) ? "cl-edited" : "");
-    r.appendChild(name);
-    if (node.weak) { var w = el("span", "?", "cl-weak"); w.title = "needs a look"; r.appendChild(w); }
+    var nameCls = "cl-name" + (touched(node) ? " cl-edited" : "");
+    r.appendChild(el("span", node.name + (node.type === "dir" ? "/" : ""), nameCls));
+    if (node.weak) {
+      var w = el("span", "Needs review", "cl-weak");
+      w.title = "Heuristic classification has low confidence — please review";
+      r.appendChild(w);
+    }
     r.appendChild(select(node, inherited));
-    if (node.type === "dir") { r.appendChild(el("span", node.files + " files", "cl-note")); }
-    else { r.appendChild(el("span", touched(node) ? "you" : (node.source + ": " + node.reason), "cl-note")); }
+    if (node.type === "dir") {
+      r.appendChild(el("span", node.files + (node.files === 1 ? " file" : " files"), "cl-note"));
+    } else {
+      r.appendChild(el("span", touched(node) ? "edited by you" : (node.source + ": " + node.reason), "cl-note"));
+    }
     return r;
   }
 
@@ -95,6 +122,7 @@
     if (node.type === "file") { return row(node, inherited, true); }
     var inh = effective(node, inherited);
     var d = el("details");
+    d.dataset.path = node.path;
     var s = el("summary");
     s.appendChild(row(node, inherited, false));
     d.appendChild(s);
@@ -113,20 +141,43 @@
 
   function drawTree() {
     var host = $("cl-tree");
-    var open = {};
+    var scrollX = window.scrollX;
+    var scrollY = window.scrollY;
+    var active = document.activeElement;
+    var activePath = active && host.contains(active) && active.dataset && active.dataset.path ? active.dataset.path : null;
+
+    var openState = {};
     Array.prototype.forEach.call(host.querySelectorAll("details"), function (d) {
-      var n = d.querySelector("select");
-      if (n && d.open) { open[n.getAttribute("aria-label")] = true; }
+      if (d.dataset.path) { openState[d.dataset.path] = d.open; }
     });
+
     host.textContent = "";
     var f = filters();
     data.tree.children.forEach(function (c) {
       var e = render(c, null, f);
       if (e) { host.appendChild(e); }
     });
+
+    if (!host.childNodes.length) {
+      host.appendChild(el("p", "No files match the current filters.", "muted"));
+    }
+
     Array.prototype.forEach.call(host.querySelectorAll("details"), function (d) {
-      if (open[d.querySelector("select").getAttribute("aria-label")]) { d.open = true; }
+      if (d.dataset.path && Object.prototype.hasOwnProperty.call(openState, d.dataset.path)) {
+        d.open = openState[d.dataset.path];
+      }
     });
+
+    if (activePath) {
+      var selects = host.querySelectorAll("select");
+      for (var i = 0; i < selects.length; i++) {
+        if (selects[i].dataset.path === activePath) {
+          try { selects[i].focus({ preventScroll: true }); } catch (_e) { selects[i].focus(); }
+          break;
+        }
+      }
+    }
+    window.scrollTo(scrollX, scrollY);
   }
 
   function drawSummary() {
@@ -134,20 +185,41 @@
     box.textContent = "";
     var ing = data.ingestion;
     var head = "Last ingestion " + (ing ? "#" + ing.seq + (ing.createdAt ? " (" + ing.createdAt + ")" : "") : "none") +
-      ", " + data.files + " files, classifier " + (data.classifierVersions.length ? "v" + data.classifierVersions.join(", v") : "unknown");
-    box.appendChild(el("div", head));
+      " · " + data.files + " files · classifier " + (data.classifierVersions.length ? "v" + data.classifierVersions.join(", v") : "unknown");
+    box.appendChild(el("div", head, "cl-meta"));
+
     var kinds = Object.keys(data.kinds);
-    box.appendChild(el("div", kinds.map(function (k) { return k + " " + data.kinds[k]; }).join(" | ")));
-    var bar = el("div"); bar.id = "cl-bar";
-    kinds.forEach(function (k) {
-      var seg = el("span"); seg.style.flex = String(data.kinds[k]); seg.title = k + " " + data.kinds[k];
-      bar.appendChild(seg);
-    });
-    box.appendChild(bar);
-    if (data.outdated) { box.appendChild(el("div", "Warning: some artifacts were classified by another classifier version than v" + data.currentClassifierVersion + ". Ingest again to update them.", "error")); }
-    if (data.weak) { box.appendChild(el("div", data.weak + " files need a look (marked ?).", "cl-note")); }
-    if (data.truncated) { box.appendChild(el("div", "Warning: the file list is truncated.", "error")); }
-    (ing ? ing.warnings : []).forEach(function (w) { box.appendChild(el("div", "Warning: " + w, "error")); });
+    if (kinds.length) {
+      var bar = el("div");
+      bar.id = "cl-bar";
+      bar.setAttribute("role", "img");
+      bar.setAttribute("aria-label", "Artifact kind distribution");
+      var legend = el("ul");
+      legend.id = "cl-legend";
+      var total = data.files || 1;
+      kinds.forEach(function (k) {
+        var count = data.kinds[k];
+        var pct = Math.round((count / total) * 100);
+        var cls = kindClass(k);
+        var seg = el("span", null, cls);
+        seg.style.flex = String(count);
+        seg.title = k + ": " + count + " (" + pct + "%)";
+        bar.appendChild(seg);
+
+        var li = el("li");
+        li.appendChild(el("span", null, "cl-swatch " + cls));
+        li.appendChild(el("span", k));
+        li.appendChild(el("span", count + " (" + pct + "%)", "muted"));
+        legend.appendChild(li);
+      });
+      box.appendChild(bar);
+      box.appendChild(legend);
+    }
+
+    if (data.outdated) { box.appendChild(el("div", "Warning: some artifacts were classified by another classifier version than v" + data.currentClassifierVersion + ". Ingest again to update them.", "cl-warn-msg")); }
+    if (data.weak) { box.appendChild(el("div", data.weak + (data.weak === 1 ? " file flagged for review." : " files flagged for review."), "cl-note")); }
+    if (data.truncated) { box.appendChild(el("div", "Warning: the file list is truncated.", "cl-warn-msg")); }
+    (ing ? ing.warnings : []).forEach(function (w) { box.appendChild(el("div", "Warning: " + w, "cl-warn-msg")); });
     box.hidden = false;
   }
 
@@ -175,7 +247,7 @@
   function copy() {
     if (!lastBlock) { return; }
     var text = $("cl-yaml").value ? lastBlock.fileText : lastBlock.block;
-    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(function () { status("Copied."); }, function () { status("Copy failed.", true); }); }
+    if (navigator.clipboard) { navigator.clipboard.writeText(text).then(function () { status("Copied to clipboard."); }, function () { status("Copy failed.", true); }); }
   }
   function download() {
     if (!lastBlock) { return; }
@@ -235,6 +307,7 @@
       Object.keys(d.kinds).forEach(function (k) { var o = el("option", k); o.value = k; sel.appendChild(o); });
       drawSummary();
       $("cl-filters").hidden = false;
+      $("cl-tree-wrap").hidden = false;
       $("cl-block").hidden = false;
       status(d.files ? "" : "No current artifacts for this project.");
       refresh();

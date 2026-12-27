@@ -2,36 +2,70 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}SANDMAN dashboard{% endblock %}</title>
 <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "[45]..", "swap": false, "error": true}]}'>
 <link rel="stylesheet" href="/static/dashboard.css">
 <script src="/static/htmx.min.js"></script>
 {% block head %}{% endblock %}
 </head>
-<body>
-<header>
-  <strong>SANDMAN dashboard</strong>
-  {% if user %}
-  <nav>
-    <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Services</a>
-    <a href="/projects" {% if path.startswith("/projects") %}aria-current="page"{% endif %}>Projects</a>
-    <a href="/graph" {% if path == "/graph" %}aria-current="page"{% endif %}>Knowledge graph</a>
-    <a href="/traceview" {% if path == "/traceview" %}aria-current="page"{% endif %}>Trace viewer</a>
-    <a href="/classification" {% if path == "/classification" %}aria-current="page"{% endif %}>Classification</a>
-    <a href="/gateway" {% if path == "/gateway" %}aria-current="page"{% endif %}>LLM gateway</a>
-    <a href="/workflows" {% if path.startswith("/workflows") %}aria-current="page"{% endif %}>Workflows</a>
-    <a href="/events" {% if path.startswith("/events") %}aria-current="page"{% endif %}>Events</a>
-    <a href="/history" {% if path == "/history" %}aria-current="page"{% endif %}>History</a>
-    <a href="/resources" {% if path == "/resources" %}aria-current="page"{% endif %}>Resources</a>
-    <a href="/experiments" {% if path == "/experiments" %}aria-current="page"{% endif %}>Experiments</a>
-  </nav>
-  <form method="post" action="/logout"><input type="hidden" name="csrf" value="{{ csrf }}"><span>{{ user }}</span> <button>Log out</button></form>
-  {% endif %}
+<body class="{{ 'app-body' if user else 'anon-body' }}">
+<a class="skip-link" href="#main-content">Skip to main content</a>
+{% if user %}
+<div class="app-shell">
+  <input type="checkbox" id="nav-toggle" class="sr-only nav-toggle-input">
+  <header class="topbar">
+    <a class="brand" href="/">SANDMAN</a>
+    <label for="nav-toggle" class="nav-toggle-btn">Menu</label>
+  </header>
+  <aside class="sidebar" aria-label="Sidebar">
+    <div class="sidebar-brand">
+      <a class="brand" href="/">SANDMAN</a>
+      <span class="brand-sub">Admin dashboard</span>
+    </div>
+    <nav aria-label="Primary">
+      <div class="nav-group">
+        <span class="nav-group-title">System</span>
+        <a href="/" {% if path == "/" %}aria-current="page"{% endif %}>Services</a>
+        <a href="/resources" {% if path == "/resources" %}aria-current="page"{% endif %}>Resources</a>
+        <a href="/history" {% if path == "/history" %}aria-current="page"{% endif %}>History</a>
+        <a href="/events" {% if path.startswith("/events") %}aria-current="page"{% endif %}>Events</a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-title">Workspaces</span>
+        <a href="/projects" {% if path.startswith("/projects") %}aria-current="page"{% endif %}>Projects</a>
+        <a href="/workflows" {% if path.startswith("/workflows") %}aria-current="page"{% endif %}>Workflows</a>
+        <a href="/classification" {% if path == "/classification" %}aria-current="page"{% endif %}>Classification</a>
+      </div>
+      <div class="nav-group">
+        <span class="nav-group-title">Explorer &amp; AI</span>
+        <a href="/graph" {% if path == "/graph" %}aria-current="page"{% endif %}>Knowledge graph</a>
+        <a href="/traceview" {% if path == "/traceview" %}aria-current="page"{% endif %}>Trace viewer</a>
+        <a href="/gateway" {% if path == "/gateway" %}aria-current="page"{% endif %}>LLM gateway</a>
+        <a href="/experiments" {% if path == "/experiments" %}aria-current="page"{% endif %}>Experiments</a>
+      </div>
+    </nav>
+    <form method="post" action="/logout" class="sidebar-footer">
+      <input type="hidden" name="csrf" value="{{ csrf }}">
+      <span class="user-name">{{ user }}</span>
+      <button type="submit" class="secondary">Log out</button>
+    </form>
+  </aside>
+  <div class="app-content">
+    <div id="alerts" hx-get="/fragments/alerts" hx-trigger="load, every 5s" hx-swap="innerHTML">{% include "_alerts.html" %}</div>
+{% else %}
+<header class="anon-header">
+  <a class="brand" href="/">SANDMAN</a>
+  <span class="brand-sub">Admin dashboard</span>
 </header>
-{% if user %}<div id="alerts" hx-get="/fragments/alerts" hx-trigger="every 5s" hx-swap="innerHTML">{% include "_alerts.html" %}</div>{% endif %}
-<main>
-{% if message %}<div class="msg {% if error %}error{% endif %}" role="alert">{{ message }}</div>{% endif %}
-{% block body %}{% endblock %}
-</main>
+{% endif %}
+    <main id="main-content">
+      {% block flash %}{% if message %}<div class="msg {% if error %}error{% endif %}" role="alert">{{ message }}</div>{% endif %}{% endblock %}
+      {% block body %}{% endblock %}
+    </main>
+{% if user %}
+  </div>
+</div>
+{% endif %}
 </body>
 </html>

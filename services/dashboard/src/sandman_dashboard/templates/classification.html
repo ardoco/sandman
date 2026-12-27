@@ -2,9 +2,14 @@
 {% block title %}Classification{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/classification.css">{% endblock %}
 {% block body %}
-<h1>Classification</h1>
-<div id="cl-app" data-project="{{ selected or '' }}" data-csrf="{{ csrf }}">
-  <form method="get" action="/classification" class="row">
+<div class="page-head">
+  <div>
+    <h1>Classification</h1>
+    <p class="page-desc">Review artifact classifications, override directory or file kinds, and export managed rules for <code>sandman.yaml</code>.</p>
+  </div>
+</div>
+<div id="cl-app" data-project="{{ selected or '' }}" data-csrf="{{ csrf }}" class="stack">
+  <form method="get" action="/classification" class="filters">
     <label>Project
       <select name="project" id="cl-project">
         <option value="">Choose a project</option>
@@ -13,28 +18,36 @@
     </label>
     <button type="submit">Load</button>
   </form>
-  <div id="cl-status" role="status">{% if not selected %}Choose a project.{% endif %}</div>
-  <div id="cl-summary" class="card" hidden></div>
-  <div id="cl-filters" class="row" hidden>
-    <label>Show <select id="cl-kind"><option value="">all kinds</option></select></label>
-    <label class="chip"><input id="cl-weak" type="checkbox"> needs a look</label>
-    <label class="chip"><input id="cl-changed" type="checkbox"> changed by me</label>
-    <label>Search <input id="cl-search" type="search" maxlength="200"></label>
+  <div id="cl-status" role="status">{% if not selected %}Choose a project to review its artifact classification.{% endif %}</div>
+  <section id="cl-summary" class="card stack" hidden></section>
+  <div id="cl-filters" class="filters" hidden>
+    <label>Show
+      <select id="cl-kind"><option value="">all kinds</option></select>
+    </label>
+    <label>Search
+      <input id="cl-search" type="search" maxlength="200" placeholder="Filter by path...">
+    </label>
+    <label class="cl-check"><input id="cl-weak" type="checkbox"> Needs review</label>
+    <label class="cl-check"><input id="cl-changed" type="checkbox"> Changed by me</label>
   </div>
-  <div id="cl-tree"></div>
-  <div id="cl-block" class="card" hidden>
-    <h2>Managed block</h2>
-    <p>Caution: this replaces the managed block in your sandman.yaml. Optionally paste your current sandman.yaml to get the complete new file.</p>
-    <textarea id="cl-yaml" rows="6" maxlength="500000" aria-label="Current sandman.yaml"></textarea>
+  <section id="cl-tree-wrap" class="card" hidden>
+    <div id="cl-tree"></div>
+  </section>
+  <section id="cl-block" class="card stack" hidden>
+    <div>
+      <h2>Managed block</h2>
+      <p class="muted">Replaces the managed block in <code>sandman.yaml</code>. Paste your current file below to preview the full merged output.</p>
+    </div>
+    <textarea id="cl-yaml" rows="6" maxlength="500000" aria-label="Current sandman.yaml" placeholder="Optional: paste existing sandman.yaml contents here..."></textarea>
     <pre id="cl-text"></pre>
     <div class="row">
       <button id="cl-diff-btn" type="button" class="secondary">Show diff</button>
       <button id="cl-copy" type="button">Copy</button>
-      <button id="cl-download" type="button">Download sandman.yaml</button>
+      <button id="cl-download" type="button" class="secondary">Download sandman.yaml</button>
       <button id="cl-write" type="button" hidden>Write to file...</button>
     </div>
-    <div id="cl-confirm" class="card" hidden>
-      <p>Caution: this overwrites the managed block in the chosen file. Check the diff before you confirm.</p>
+    <div id="cl-confirm" class="confirm-panel stack" hidden>
+      <p><strong>Confirm overwrite:</strong> this replaces the managed block in the chosen file. Review the diff below before writing.</p>
       <pre id="cl-confirm-diff"></pre>
       <div class="row">
         <button id="cl-confirm-ok" type="button">Confirm and write</button>
@@ -42,7 +55,7 @@
       </div>
     </div>
     <pre id="cl-diff" hidden></pre>
-  </div>
+  </section>
 </div>
 <script src="/static/classification.js"></script>
 {% endblock %}

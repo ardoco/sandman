@@ -1,8 +1,45 @@
 {% extends "base.html" %}
 {% block title %}Projects{% endblock %}
 {% block body %}
-<h1>Projects</h1>
-<p>Figures of the current state; cached for 60 s.</p>
+<div class="page-head">
+  <div>
+    <h1>Projects</h1>
+    <p class="page-desc">Figures of the current state across workspaces; cached for 60 s.</p>
+  </div>
+</div>
+{% if rows %}
+{% set ns = namespace(artifacts=0, elements=0, links=0, findings=0) %}
+{% for p, s in rows %}
+  {% if s %}
+    {% if s.artifacts_current is not none %}{% set ns.artifacts = ns.artifacts + s.artifacts_current %}{% endif %}
+    {% if s.elements_total is not none %}{% set ns.elements = ns.elements + s.elements_total %}{% endif %}
+    {% if s.links_total is not none %}{% set ns.links = ns.links + s.links_total %}{% endif %}
+    {% if s.inconsistencies_total is not none %}{% set ns.findings = ns.findings + s.inconsistencies_total %}{% endif %}
+  {% endif %}
+{% endfor %}
+<div class="kpi-strip">
+  <div class="kpi-card">
+    <span class="kpi-label">Total projects</span>
+    <span class="kpi-value">{{ rows | length }}</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Current artifacts</span>
+    <span class="kpi-value">{{ ns.artifacts | num }}</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Elements</span>
+    <span class="kpi-value">{{ ns.elements | num }}</span>
+  </div>
+  <div class="kpi-card">
+    <span class="kpi-label">Active trace links</span>
+    <span class="kpi-value">{{ ns.links | num }}</span>
+  </div>
+  <div class="kpi-card {{ 'kpi-warn' if ns.findings > 0 else 'kpi-ok' }}">
+    <span class="kpi-label">Inconsistencies</span>
+    <span class="kpi-value">{{ ns.findings | num }}</span>
+  </div>
+</div>
+{% endif %}
 <div class="scroll">
 <table>
 <thead><tr><th>Project</th><th>Name</th><th>Artifacts (current / deleted)</th><th>Versions</th><th>Elements</th><th>Active links</th><th>Inconsistencies</th><th>Last ingestion</th></tr></thead>
@@ -18,7 +55,7 @@
   <td>{% if s.ingestion is none %}n/a{% elif s.ingestion %}#{{ s.ingestion.seq }} {{ s.ingestion.createdAt }}{% else %}none{% endif %}</td>
 </tr>
 {% else %}
-<tr><td colspan="8">No projects.</td></tr>
+<tr><td colspan="8" class="muted">No projects.</td></tr>
 {% endfor %}
 </tbody>
 </table>

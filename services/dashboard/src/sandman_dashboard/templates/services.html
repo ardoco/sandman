@@ -1,7 +1,13 @@
 {% extends "base.html" %}
 {% block title %}Services{% endblock %}
 {% block body %}
-<h1>Services</h1>
+<div class="page-head">
+  <div>
+    <h1>Services</h1>
+    <p class="page-desc">Live health, activity, and runtime metadata across SANDMAN services and infrastructure.</p>
+  </div>
+  <span class="live-indicator"><span class="live-dot" aria-hidden="true"></span>Auto-refresh every 5 s</span>
+</div>
 <div id="services" hx-get="/fragments/services" hx-trigger="every 5s" hx-swap="innerHTML">
 {% include "_services.html" %}
 </div>

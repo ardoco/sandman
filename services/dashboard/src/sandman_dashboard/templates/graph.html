@@ -2,28 +2,33 @@
 {% block title %}Knowledge graph{% endblock %}
 {% block head %}<link rel="stylesheet" href="/static/graph.css">{% endblock %}
 {% block body %}
-<h1>Knowledge graph</h1>
+<div class="canvas-head">
+  <h1>Knowledge graph</h1>
+  <div id="status" role="status"></div>
+</div>
 <div id="graph-app" data-csrf="{{ csrf }}">
   <div id="workspace">
   <aside id="controls" class="stack">
-    <label>Project
-      <select id="project">
-        <option value="">All projects</option>
-        {% for p in projects %}<option value="{{ p.id }}">{{ p.id }}{% if p.name %} ({{ p.name }}){% endif %}</option>{% endfor %}
-      </select>
-    </label>
+    <div class="card">
+      <label>Project
+        <select id="project">
+          <option value="">All projects</option>
+          {% for p in projects %}<option value="{{ p.id }}">{{ p.id }}{% if p.name %} ({{ p.name }}){% endif %}</option>{% endfor %}
+        </select>
+      </label>
+    </div>
     <details class="card" open>
       <summary>Start from a label</summary>
-      <select id="start-label">
+      <select id="start-label" aria-label="Starting node label">
         <option value="">Choose a label</option>
         {% for l in labels %}<option value="{{ l }}">{{ l }}</option>{% endfor %}
       </select>
-      <button id="start" type="button">Load</button>
+      <div class="row ctrl-actions"><button id="start" type="button">Load</button></div>
     </details>
-    <details class="card">
+    <details class="card" open>
       <summary>Search by key, name or id</summary>
-      <input id="search-text" type="search" maxlength="200">
-      <button id="search" type="button">Search</button>
+      <input id="search-text" type="search" maxlength="200" placeholder="Search nodes..." aria-label="Search nodes">
+      <div class="row ctrl-actions"><button id="search" type="button">Search</button></div>
     </details>
     <details class="card">
       <summary>Filter labels</summary>
@@ -35,22 +40,44 @@
     </details>
     <details class="card">
       <summary>Path between two nodes</summary>
-      <div>From: <span id="path-source">-</span></div>
-      <div>To: <span id="path-target">-</span></div>
+      <div class="muted">From: <span id="path-source">-</span></div>
+      <div class="muted">To: <span id="path-target">-</span></div>
       <label>Max hops <input id="path-hops" type="number" min="1" max="12" value="6"></label>
-      <button id="path" type="button">Find path</button>
+      <div class="row ctrl-actions"><button id="path" type="button">Find path</button></div>
+    </details>
+    <details class="card" open>
+      <summary>Legend</summary>
+      <ul id="legend" aria-label="Node status legend">
+        <li><span class="legend-dot legend-dot-open"></span>Open / reopened finding</li>
+        <li><span class="legend-dot legend-dot-candidate"></span>Candidate link or node</li>
+        <li><span class="legend-dot legend-dot-rejected"></span>Rejected status</li>
+        <li><span class="legend-dot legend-dot-path"></span>Shortest path highlight</li>
+        <li><span class="legend-dot legend-dot-found"></span>Search match</li>
+      </ul>
+      <div id="legend-labels-wrap" hidden>
+        <div class="legend-subhead">Loaded labels</div>
+        <ul id="legend-labels"></ul>
+      </div>
     </details>
     <details class="card">
       <summary>Export visible subgraph</summary>
-      <button id="export-png" type="button" class="secondary">PNG</button>
-      <button id="export-json" type="button" class="secondary">JSON</button>
-      <button id="clear" type="button" class="secondary">Clear</button>
+      <div class="row ctrl-actions">
+        <button id="export-png" type="button" class="secondary">PNG</button>
+        <button id="export-json" type="button" class="secondary">JSON</button>
+        <button id="clear" type="button" class="secondary">Clear</button>
+      </div>
     </details>
   </aside>
   <section id="view" class="stack">
-    <div id="status" role="status"></div>
     <div id="stage">
       <div id="cy" aria-label="Knowledge graph view"></div>
+      <div id="graph-empty" class="canvas-overlay">
+        <div class="canvas-overlay-card">
+          <h2>Explore the knowledge graph</h2>
+          <p>Pick a starting label or search by key, name, or id on the left. Click a node to inspect properties; double-click to expand its neighbors.</p>
+        </div>
+      </div>
+      <div id="graph-loading" class="canvas-loading" hidden>Loading graph...</div>
       <div id="toolbar" class="row" role="toolbar" aria-label="Graph tools">
         <button id="toggle-controls" type="button" class="secondary" aria-label="Show or hide the controls" title="Show or hide the controls">Controls</button>
         <button id="zoom-in" type="button" class="secondary" aria-label="Zoom in" title="Zoom in">+</button>
@@ -63,8 +90,12 @@
     </div>
   </section>
   <aside id="properties" class="card" hidden>
-    <h2>Properties</h2><div id="props-empty" class="muted">Select a node or edge.</div><dl id="props" class="kv"></dl>
-    <div class="row">
+    <h2>Properties</h2>
+    <div id="props-empty" class="muted">Select a node or edge.</div>
+    <dl id="props" class="kv"></dl>
+    <p id="props-hint" class="props-hint" hidden>Double-click a node or click Expand neighbors to load connected nodes.</p>
+    <div class="row props-actions">
+      <button id="expand-node" type="button" hidden>Expand neighbors</button>
       <button id="set-source" type="button" class="secondary" hidden>Use as path start</button>
       <button id="set-target" type="button" class="secondary" hidden>Use as path end</button>
     </div>
@@ -75,8 +106,10 @@
   <summary>Read-only Cypher</summary>
   <form id="cypher-form">
     <textarea id="cypher" rows="4" maxlength="20000" spellcheck="false" aria-label="Cypher statement" placeholder="MATCH (n:Project) RETURN n"></textarea>
-    <button type="submit">Run</button>
-    <button id="cypher-add" type="button" class="secondary" hidden>Add returned nodes to the graph</button>
+    <div class="row">
+      <button type="submit">Run</button>
+      <button id="cypher-add" type="button" class="secondary" hidden>Add returned nodes to the graph</button>
+    </div>
   </form>
   <div id="cypher-status" role="status"></div>
   <div id="cypher-result"></div>

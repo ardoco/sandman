@@ -1,29 +1,36 @@
 {% extends "base.html" %}
 {% block title %}Resources{% endblock %}
 {% block body %}
-<h1>Resources</h1>
+<div class="page-head">
+  <div>
+    <h1>Resources</h1>
+    <p class="page-desc">Resident memory for Traverse and working-set usage across Docker Compose containers.</p>
+  </div>
+</div>
 <h2>Traverse</h2>
-{% if traverse is none %}<p>n/a</p>{% else %}
+{% if traverse is none %}<p class="muted">n/a</p>{% else %}
+<div class="scroll">
 <table>
 <thead><tr><th>Resident</th><th>Limit (--memory-limit)</th><th>Resident / limit</th></tr></thead>
-<tbody><tr {% if traverse.ratio is not none and traverse.ratio >= 0.8 %}class="warn"{% endif %}>
+<tbody><tr{% if traverse.ratio is not none and traverse.ratio >= 0.8 %} class="warn"{% endif %}>
   <td>{{ traverse.resident | mib }}</td><td>{{ traverse.limit or "n/a" }}</td>
   <td>{{ traverse.ratio | percent if traverse.ratio is not none else "n/a" }}</td>
 </tr></tbody>
 </table>
+</div>
 {% endif %}
 <h2>Containers</h2>
 {% if usage is none %}
-<p>Compose profile <code>resources</code> not active (cAdvisor not reachable).</p>
+<div class="card empty-state"><p>Compose profile <code>resources</code> not active (cAdvisor not reachable).</p></div>
 {% elif not usage %}
-<p>cAdvisor is running but reports no Compose containers: not available on this host (see docs/notes/cadvisor.md).</p>
+<div class="card empty-state"><p>cAdvisor is running but reports no Compose containers: not available on this host (see docs/notes/cadvisor.md).</p></div>
 {% else %}
 <div class="scroll">
 <table>
 <thead><tr><th>Service</th><th>Memory (working set)</th><th>Memory limit</th><th>Share of limit</th><th>CPU (cores)</th></tr></thead>
 <tbody>
 {% for u in usage %}
-<tr {% if u.warn %}class="warn"{% endif %}>
+<tr{% if u.warn %} class="warn"{% endif %}>
   <td>{{ u.service }}</td>
   <td>{{ u.memory | mib }}</td><td>{{ u.limit | mib }}</td>
   <td>{{ u.ratio | percent if u.ratio is not none else "n/a" }}</td>

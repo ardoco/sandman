@@ -1,6 +1,6 @@
-{% if not configured %}<p>No NATS connection configured.</p>
+{% if not configured %}<div class="card empty-state"><p>No NATS connection configured.</p></div>
 {% else %}
-{% if not connected %}<div class="msg error">Not connected to NATS; showing the last known events.</div>{% endif %}
+{% if not connected %}<div class="msg error" role="alert">Not connected to NATS; showing the last known events.</div>{% endif %}
 <dl class="inline">
   <dt>Stream</dt><dd>{{ nats.get("stream", {}).get("messages") | num }} messages, {{ nats.get("stream", {}).get("bytes") | num }} bytes</dd>
   <dt>Orchestrator consumer</dt><dd>pending {{ nats.get("consumer", {}).get("pending") | num }}, ack pending {{ nats.get("consumer", {}).get("ackPending") | num }}, redelivered {{ nats.get("consumer", {}).get("redelivered") | num }}</dd>
@@ -11,11 +11,11 @@
 <tbody>
 {% for r in records %}
 <tr>
-  <td><a href="/events/{{ r.seq }}">{{ r.seq }}</a></td><td>{{ r.id }}</td><td>{{ r.type }}</td><td>{{ r.subject }}</td>
-  <td>{{ r.time }}</td><td>{{ r.source }}</td><td>{{ r.correlation_id }}</td>
+  <td class="mono"><a href="/events/{{ r.seq }}">{{ r.seq }}</a></td><td class="mono">{{ r.id }}</td><td class="mono">{{ r.type }}</td><td>{{ r.subject }}</td>
+  <td>{{ r.time }}</td><td>{{ r.source }}</td><td class="mono">{{ r.correlation_id }}</td>
 </tr>
 {% else %}
-<tr><td colspan="7">No events.</td></tr>
+<tr><td colspan="7" class="muted">No events.</td></tr>
 {% endfor %}
 </tbody>
 </table>

@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% block title %}Workflow{% endblock %}
 {% block body %}
-<p><a href="/workflows">All workflows</a></p>
-<h1>Workflow</h1>
+<nav class="breadcrumb" aria-label="Breadcrumb"><a href="/workflows">All workflows</a></nav>
+<div class="page-head">
+  <h1>Workflow</h1>
+</div>
 {% include "_workflow.html" %}
 {% endblock %}

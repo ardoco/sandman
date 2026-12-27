@@ -1,15 +1,44 @@
-import { t } from "../i18n";
+import { Key, t } from "../i18n";
 import { api, Ctx } from "../api";
 import { latestWorkflow, workflowActive, workflowProgress } from "../logic";
-import { autoRefresh, clear, h, showError, table } from "./dom";
+import { autoRefresh, badge, BadgeVariant, clear, emptyState, field, h, icon, select, showError, table } from "./dom";
+
+function wfBadgeVariant(status: string): BadgeVariant {
+  if (status === "SUCCEEDED") return "ok";
+  if (status === "RUNNING" || status === "PENDING") return "info";
+  if (status === "FAILED" || status === "BLOCKED") return "bad";
+  return "neutral";
+}
 
 export function renderWorkflow(wf: any): HTMLElement {
   const p = workflowProgress(wf);
-  return h("div", { class: "workflow" },
-    h("div", {}, t("workflows.line", { id: wf.id, status: wf.status, done: p.done, total: p.total })),
+  return h(
+    "div",
+    { class: "stack-sm" },
+    h(
+      "div",
+      { class: "row-between" },
+      h("strong", { class: "mono" }, String(wf.id ?? "")),
+      badge(String(wf.status ?? ""), wfBadgeVariant(String(wf.status ?? ""))),
+    ),
+    h("div", { class: "muted tabular" }, t("workflows.line", { id: wf.id, status: wf.status, done: p.done, total: p.total })),
     h("progress", { max: "100", value: String(p.percent) }),
-    h("div", { class: "muted" }, p.label),
-    ...(wf.steps ?? []).map((s: any) => h("div", { class: `step ${String(s.status).toLowerCase()}` }, `${s.status} ${s.skill} (${s.agent}) x${s.attempts}`)));
+    h("small", { class: "muted" }, p.label),
+    (wf.steps ?? []).length
+      ? h(
+        "div",
+        { class: "workflow-steps" },
+        ...(wf.steps ?? []).map((s: any) =>
+          h(
+            "div",
+            { class: "workflow-step" },
+            h("div", { class: "row" }, badge(String(s.status), wfBadgeVariant(String(s.status))), h("strong", {}, String(s.skill)), h("span", { class: "muted" }, `(${s.agent})`)),
+            h("small", { class: "muted tabular" }, t("workflows.attempts", { n: s.attempts ?? 0 })),
+          ),
+        ),
+      )
+      : null,
+  );
 }
 
 export async function latestDetail(projectId: string): Promise<any | undefined> {
@@ -18,26 +47,58 @@ export async function latestDetail(projectId: string): Promise<any | undefined> 
   return wf ? api(projectId, "GET", `/v1/workflows/${wf.id}`) : undefined;
 }
 
+const WORKFLOW_TYPES: [string, Key][] = [
+  ["full", "workflows.typeFull"],
+  ["extract", "workflows.typeExtract"],
+  ["tlr", "workflows.typeTlr"],
+  ["detect", "workflows.typeDetect"],
+];
+
 export async function renderWorkflows(root: HTMLElement, ctx: Ctx): Promise<() => void> {
   const id = ctx.project.id;
   const detail = h("div", {});
-  const body = h("div", {});
+  const body = h("div", { class: "stack" });
   const more = h("div", {});
-  const types = ["full", "extract", "tlr", "detect"];
-  const type = h("select", {}, ...types.map((t) => h("option", { value: t }, t)));
+  const type = select(WORKFLOW_TYPES.map(([v, k]) => [v, t(k)]), "full");
   const msg = h("div", {});
   let items: any[] = [];
   let cursor: string | undefined;
   let selected: string | undefined;
   let pages = 1;
-  clear(root, h("div", { class: "row" }, type, h("button", { onclick: async () => {
-    clear(msg);
-    try {
-      const wf = await api(id, "POST", `/v1/projects/${id}/workflows`, undefined, { type: type.value });
-      selected = wf.id;
-      refresh.kick();
-    } catch (e) { showError(msg, e); }
-  } }, t("workflows.run")), h("button", { class: "secondary", onclick: () => refresh.kick() }, t("common.refresh"))), msg, body, more, detail);
+
+  const runBtn = h("button", {
+    type: "button",
+    onclick: async () => {
+      clear(msg);
+      runBtn.disabled = true;
+      try {
+        const wf = await api(id, "POST", `/v1/projects/${id}/workflows`, undefined, { type: type.value });
+        selected = wf.id;
+        refresh.kick();
+      } catch (e) { showError(msg, e); }
+      runBtn.disabled = false;
+    },
+  }, icon("play"), t("workflows.run"));
+
+  const triggerCard = h(
+    "div",
+    { class: "card row-end" },
+    field(t("workflows.typeLabel"), type),
+    runBtn,
+  );
+
+  clear(
+    root,
+    h(
+      "div",
+      { class: "page-header" },
+      h("div", { class: "page-header-text" }, h("h1", {}, t("workflows.title")), h("p", { class: "page-subtitle" }, t("workflows.subtitle"))),
+      h("button", { type: "button", class: "secondary btn-sm", onclick: () => refresh.kick() }, icon("refresh"), t("common.refresh")),
+    ),
+    triggerCard,
+    msg,
+    h("div", { class: "master-detail" }, h("div", { class: "stack" }, body, more), detail),
+  );
 
   async function load(): Promise<boolean> {
     try {
@@ -49,25 +110,60 @@ export async function renderWorkflows(root: HTMLElement, ctx: Ctx): Promise<() =
         items = [...items, ...list.items];
         cursor = list.nextCursor;
       }
+      if (!selected && items.length) selected = items[0].id;
       draw();
       const current = selected ? items.find((w) => w.id === selected) : undefined;
-      if (selected) clear(detail, renderWorkflow(await api(id, "GET", `/v1/workflows/${selected}`)));
+      if (selected) {
+        const wf = await api(id, "GET", `/v1/workflows/${selected}`);
+        clear(detail, h("div", { class: "inspector-panel" }, h("h3", {}, t("workflows.stepsTitle")), renderWorkflow(wf)));
+      } else {
+        clear(detail, h("div", { class: "inspector-panel muted" }, t("workflows.selectHint")));
+      }
       return items.some((w) => workflowActive(w.status)) || (!!current && workflowActive(current.status));
-    } catch (e) { clear(body, more); showError(body, e); return false; }
+    } catch (e) {
+      clear(body, more);
+      showError(body, e, () => refresh.kick());
+      return false;
+    }
   }
+
   function draw(): void {
-    clear(body, items.length
-      ? table([t("workflows.colId"), t("common.status"), t("workflows.colTrigger"), t("workflows.colCreated")], items.map((w) => [w.id, w.status, w.trigger?.kind, w.createdAt]), (i) => { selected = items[i].id; refresh.kick(); })
-      : h("p", { class: "muted" }, t("workflows.none")));
-    clear(more, cursor ? h("button", { class: "secondary", onclick: async () => {
-      const next = await api(id, "GET", `/v1/projects/${id}/workflows`, { limit: "20", cursor }).catch((e) => { showError(msg, e); return undefined; });
-      if (!next) return;
-      items = [...items, ...next.items];
-      cursor = next.nextCursor;
-      pages += 1;
-      draw();
-    } }, t("common.loadMore")) : null);
+    const selIdx = items.findIndex((w) => w.id === selected);
+    clear(
+      body,
+      items.length
+        ? table(
+          [t("workflows.colId"), t("common.status"), t("workflows.colTrigger"), t("workflows.colCreated")],
+          items.map((w) => [
+            h("span", { class: "mono" }, String(w.id ?? "")),
+            badge(String(w.status ?? ""), wfBadgeVariant(String(w.status ?? ""))),
+            String(w.trigger?.kind ?? "—"),
+            h("span", { class: "muted tabular" }, String(w.createdAt ?? "")),
+          ]),
+          (i) => { selected = items[i].id; refresh.kick(); },
+          selIdx,
+        )
+        : emptyState("workflows", t("workflows.emptyTitle"), t("workflows.emptyDesc")),
+    );
+    clear(
+      more,
+      cursor
+        ? h("button", {
+          type: "button",
+          class: "secondary",
+          onclick: async () => {
+            const next = await api(id, "GET", `/v1/projects/${id}/workflows`, { limit: "20", cursor }).catch((e) => { showError(msg, e); return undefined; });
+            if (!next) return;
+            items = [...items, ...next.items];
+            cursor = next.nextCursor;
+            pages += 1;
+            draw();
+          },
+        }, t("common.loadMore"))
+        : null,
+    );
   }
+
   const refresh = autoRefresh(load);
   return refresh;
 }

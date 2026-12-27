@@ -1,6 +1,7 @@
 import { invoke } from "@tauri-apps/api/core";
 import { localizeError } from "./i18n";
 import { ConnectResult, KeyKind, loginMessage, problemMessage, tokenMessage } from "./logic";
+import { isPreviewMode, mockCmd } from "./previewMock";
 
 export interface Project {
   id: string;
@@ -49,6 +50,7 @@ export class ApiError extends Error {
 }
 
 export async function cmd<T>(name: string, args: Record<string, unknown> = {}): Promise<T> {
+  if (isPreviewMode()) return mockCmd<T>(name, args);
   try {
     return await invoke<T>(name, args);
   } catch (e) {
@@ -96,6 +98,8 @@ export interface Ctx {
   project: Project;
   go: (tab: string) => void;
   onLanguage?: () => void;
+  startStack?: () => Promise<void>;
+  onStackChange?: (cb: (s: StackState | null) => void) => () => void;
 }
 
 export const hasToken = (projectId: string) => cmd<boolean>("has_token", { projectId });

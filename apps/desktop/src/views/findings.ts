@@ -1,64 +1,235 @@
-import { t } from "../i18n";
+import { Key, t } from "../i18n";
 import { api, ApiError, Ctx } from "../api";
 import { needsCause } from "../logic";
-import { clear, field, fmt, h, jsonView, select, showError, table } from "./dom";
+import { badge, BadgeVariant, clear, collapsible, emptyState, field, fmt, h, icon, jsonView, select, showError, table } from "./dom";
 
-const STATUSES = ["OPEN,REOPENED", "", "OPEN", "DEFERRED", "ACCEPTED", "REJECTED", "RESOLVED", "REOPENED"];
-const SEVERITIES = ["", "info", "warning", "error"];
-const CAUSES = ["extraction-error", "link-error", "detector-error", "artifact-inconsistency", "planned-change", "intentional"];
+const STATUS_OPTIONS: [string, Key][] = [
+  ["OPEN,REOPENED", "findings.openAndReopened"],
+  ["", "findings.allStatuses"],
+  ["OPEN", "findings.status.OPEN"],
+  ["REOPENED", "findings.status.REOPENED"],
+  ["DEFERRED", "findings.status.DEFERRED"],
+  ["ACCEPTED", "findings.status.ACCEPTED"],
+  ["REJECTED", "findings.status.REJECTED"],
+  ["RESOLVED", "findings.status.RESOLVED"],
+];
+
+const SEVERITY_OPTIONS: [string, Key][] = [
+  ["", "common.any"],
+  ["error", "findings.severity.error"],
+  ["warning", "findings.severity.warning"],
+  ["info", "findings.severity.info"],
+];
+
+const CAUSES = ["artifact-inconsistency", "extraction-error", "link-error", "detector-error", "planned-change", "intentional"] as const;
 const PAGE = "100";
+
+function severityVariant(sev: string): BadgeVariant {
+  const s = sev.toLowerCase();
+  if (s === "error") return "bad";
+  if (s === "warning") return "warn";
+  if (s === "info") return "info";
+  return "neutral";
+}
+
+function statusVariant(st: string): BadgeVariant {
+  if (st === "OPEN" || st === "REOPENED") return "warn";
+  if (st === "RESOLVED" || st === "ACCEPTED") return "ok";
+  return "neutral";
+}
+
+function severityLabel(sev: string): string {
+  const k = `findings.severity.${sev.toLowerCase()}` as Key;
+  return ["error", "warning", "info"].includes(sev.toLowerCase()) ? t(k) : sev;
+}
+
+function statusLabel(st: string): string {
+  const valid = ["OPEN", "REOPENED", "ACCEPTED", "REJECTED", "DEFERRED", "RESOLVED"];
+  return valid.includes(st) ? t(`findings.status.${st}` as Key) : st;
+}
+
+function transitionLabel(to: string): string {
+  const valid = ["OPEN", "REOPENED", "ACCEPTED", "REJECTED", "DEFERRED", "RESOLVED"];
+  return valid.includes(to) ? t(`findings.transition.${to}` as Key) : to;
+}
 
 export async function renderFindings(root: HTMLElement, ctx: Ctx): Promise<void> {
   const id = ctx.project.id;
-  const status = select(STATUSES, "OPEN,REOPENED");
-  const severity = select(SEVERITIES);
-  const list = h("div", {});
+  const status = select(STATUS_OPTIONS.map(([v, k]) => [v, t(k)]), "OPEN,REOPENED");
+  const severity = select(SEVERITY_OPTIONS.map(([v, k]) => [v, t(k)]), "");
+
+  const list = h("div", { class: "stack" });
   const more = h("div", {});
-  const detail = h("div", {});
+  const inspector = h("aside", { class: "inspector-panel" });
+
   let items: any[] = [];
   let cursor: string | undefined;
-  clear(root, h("div", { class: "row" }, field(t("common.status"), status), field(t("common.severity"), severity), h("button", { onclick: () => load(true) }, t("common.apply"))), list, more, detail);
+  let selectedId: string | undefined;
+
+  const filterBar = h(
+    "div",
+    { class: "card row-end" },
+    field(t("common.status"), status),
+    field(t("common.severity"), severity),
+    h("button", { type: "button", onclick: () => void load(true) }, icon("filter"), t("common.apply")),
+  );
+
+  status.addEventListener("change", () => void load(true));
+  severity.addEventListener("change", () => void load(true));
+
+  clear(
+    root,
+    h(
+      "div",
+      { class: "page-header" },
+      h("div", { class: "page-header-text" }, h("h1", {}, t("findings.title")), h("p", { class: "page-subtitle" }, t("findings.subtitle"))),
+      h("button", { type: "button", class: "secondary btn-sm", onclick: () => void load(true) }, icon("refresh"), t("common.refresh")),
+    ),
+    filterBar,
+    h("div", { class: "master-detail" }, h("div", { class: "stack" }, list, more), inspector),
+  );
+
+  function renderInspectorEmpty(): void {
+    clear(inspector, emptyState("findings", t("findings.selectPrompt"), t("findings.selectPromptDesc")));
+  }
+
+  function renderTable(): void {
+    if (!items.length) {
+      clear(list, emptyState("findings", t("findings.none"), t("findings.noneDesc")));
+      return;
+    }
+    const selIdx = items.findIndex((i) => i.id === selectedId);
+    clear(
+      list,
+      table(
+        [t("common.severity"), t("common.status"), t("common.type"), t("common.title")],
+        items.map((i) => [
+          badge(severityLabel(String(i.severity)), severityVariant(String(i.severity))),
+          badge(statusLabel(String(i.status)), statusVariant(String(i.status))),
+          h("span", { class: "mono muted" }, fmt(i.type)),
+          h("strong", {}, fmt(i.title)),
+        ]),
+        (n) => {
+          selectedId = items[n].id;
+          renderTable();
+          void show(selectedId!);
+        },
+        selIdx,
+      ),
+    );
+  }
 
   async function load(reset: boolean): Promise<void> {
     try {
       const r = await api(id, "GET", `/v1/projects/${id}/inconsistencies`, {
-        status: status.value, severity: severity.value, limit: PAGE, cursor: reset ? undefined : cursor });
+        status: status.value,
+        severity: severity.value,
+        limit: PAGE,
+        cursor: reset ? undefined : cursor,
+      });
       items = reset ? r.items : [...items, ...r.items];
       cursor = r.nextCursor;
-      clear(list, items.length
-        ? table([t("common.severity"), t("common.status"), t("common.type"), t("common.title")], items.map((i) => [i.severity, i.status, i.type, i.title]), (n) => show(items[n].id))
-        : h("p", { class: "muted" }, t("findings.none")));
-      clear(more, cursor ? h("button", { class: "secondary", onclick: () => load(false) }, t("common.loadMore")) : null);
-    } catch (e) { clear(list, more); showError(list, e); }
+      if (reset) {
+        if (selectedId && !items.some((i) => i.id === selectedId)) selectedId = undefined;
+        if (!selectedId && items.length) selectedId = items[0].id;
+      }
+      renderTable();
+      clear(more, cursor ? h("button", { type: "button", class: "secondary", onclick: () => void load(false) }, t("common.loadMore")) : null);
+      if (selectedId) void show(selectedId);
+      else renderInspectorEmpty();
+    } catch (e) {
+      clear(list, more);
+      showError(list, e, () => void load(true));
+    }
   }
 
   async function show(fid: string): Promise<void> {
+    clear(inspector, h("p", { class: "muted" }, t("findings.loading")));
     try {
       const d = await api(id, "GET", `/v1/inconsistencies/${fid}`);
-      const reason = h("input", { type: "text", placeholder: t("findings.reasonPlaceholder") });
-      const cause = select(CAUSES);
+      const reason = h("input", { type: "text", class: "flex-1", placeholder: t("findings.reasonPlaceholder") });
+      const cause = select(CAUSES.map((c): [string, string] => [c, t(`findings.cause.${c}` as Key)]), CAUSES[0]);
       const msg = h("div", {});
-      const buttons = (d.allowedTransitions as string[]).map((to) => h("button", { class: "secondary", onclick: async () => {
-        clear(msg);
-        if (needsCause(to) && !reason.value.trim()) { showError(msg, t("findings.reasonRequired", { to })); return; }
-        try {
-          await api(id, "POST", `/v1/inconsistencies/${fid}/transitions`, undefined, {
-            to, expectedStatus: d.status, reason: reason.value.trim() || undefined, cause: needsCause(to) ? cause.value : undefined });
-          await load(true);
-          await show(fid);
-        } catch (e) {
-          showError(msg, e);
-          if (e instanceof ApiError && e.status === 409) msg.append(h("button", { onclick: () => show(fid) }, t("findings.reload")));
-        }
-      } }, to));
-      clear(detail, h("h3", {}, d.title), h("p", {}, `${d.severity} · ${d.status} · ${d.type} · ${d.detector}`), h("p", {}, d.description),
-        ...(d.involved ?? []).map((v: any) => h("div", { class: "involved" }, `${v.role}: ${fmt(v.element?.name ?? v.traceLink?.id)}`,
-          v.element ? h("pre", {}, `${v.element.artifactPath}${v.element.startLine ? ":" + v.element.startLine : ""}\n${v.element.excerpt ?? ""}`) : null)),
-        d.evidence ? jsonView(d.evidence) : null,
-        d.history?.length ? h("details", {}, h("summary", {}, t("findings.history", { n: d.history.length })),
-          ...d.history.map((e: any) => h("div", { class: "muted" }, `${e.at} ${e.actor}: ${fmt(e.from)} to ${e.to}${e.cause ? " [" + e.cause + "]" : ""}${e.reason ? " - " + e.reason : ""}`))) : null,
-        h("div", { class: "row" }, reason, cause, ...buttons), msg);
-    } catch (e) { clear(detail); showError(detail, e); }
+
+      const buttons = (d.allowedTransitions as string[]).map((to) => h("button", {
+        type: "button",
+        class: to === "RESOLVED" || to === "ACCEPTED" ? "btn-sm" : "secondary btn-sm",
+        onclick: async () => {
+          clear(msg);
+          if (needsCause(to) && !reason.value.trim()) {
+            showError(msg, t("findings.reasonRequired", { to: transitionLabel(to) }));
+            reason.focus();
+            return;
+          }
+          try {
+            await api(id, "POST", `/v1/inconsistencies/${fid}/transitions`, undefined, {
+              to,
+              expectedStatus: d.status,
+              reason: reason.value.trim() || undefined,
+              cause: needsCause(to) ? cause.value : undefined,
+            });
+            await load(true);
+            await show(fid);
+          } catch (e) {
+            showError(msg, e, e instanceof ApiError && e.status === 409 ? () => void show(fid) : undefined);
+          }
+        },
+      }, transitionLabel(to)));
+
+      const involvedEls = (d.involved ?? []).map((v: any) =>
+        h(
+          "div",
+          { class: "involved-item stack-sm" },
+          h("div", { class: "row-between" }, h("strong", {}, fmt(v.element?.name ?? v.traceLink?.id)), badge(fmt(v.role), "neutral")),
+          v.element
+            ? h("pre", {}, `${v.element.artifactPath}${v.element.startLine ? ":" + v.element.startLine : ""}${v.element.excerpt ? `\n${v.element.excerpt}` : ""}`)
+            : null,
+        ),
+      );
+
+      clear(
+        inspector,
+        h(
+          "div",
+          { class: "stack-sm" },
+          h(
+            "div",
+            { class: "row" },
+            badge(severityLabel(String(d.severity)), severityVariant(String(d.severity))),
+            badge(statusLabel(String(d.status)), statusVariant(String(d.status))),
+            h("span", { class: "muted mono" }, `${fmt(d.type)} · ${fmt(d.detector)}`),
+          ),
+          h("h3", {}, fmt(d.title)),
+          d.description ? h("p", {}, fmt(d.description)) : null,
+        ),
+        involvedEls.length ? h("div", { class: "stack-sm" }, h("h4", {}, t("findings.involved")), ...involvedEls) : null,
+        d.evidence ? collapsible(t("findings.evidence"), jsonView(d.evidence), false) : null,
+        d.history?.length
+          ? collapsible(
+            t("findings.history", { n: d.history.length }),
+            d.history.map((e: any) =>
+              h("div", { class: "muted" }, `${e.at} · ${e.actor}: ${fmt(e.from) || "—"} → ${e.to}${e.cause ? ` [${e.cause}]` : ""}${e.reason ? ` — ${e.reason}` : ""}`),
+            ),
+            false,
+          )
+          : null,
+        buttons.length
+          ? h(
+            "div",
+            { class: "section-divider stack" },
+            h("h4", {}, t("findings.actions")),
+            field(t("findings.causeLabel"), cause),
+            field(t("common.reason"), reason),
+            h("div", { class: "row" }, ...buttons),
+            msg,
+          )
+          : null,
+      );
+    } catch (e) {
+      clear(inspector);
+      showError(inspector, e, () => void show(fid));
+    }
   }
+
   await load(true);
 }

@@ -97,7 +97,8 @@ class TransitionTableTest {
     List<Map<String, Object>> changes() {
         return kg.read(
                 "MATCH (:Inconsistency {id: $id})-[:HAS_STATUS_CHANGE]->(c) "
-                        + "RETURN c.from AS from, c.to AS to, c.actor AS actor, c.reason AS reason ORDER BY c.at, id(c)",
+                        + "RETURN c.from AS from, c.to AS to, c.actor AS actor, c.reason AS reason "
+                        + "ORDER BY c.at, coalesce(c.seq, 0)",
                 Map.of("id", id));
     }
 

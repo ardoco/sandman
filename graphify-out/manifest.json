@@ -432,9 +432,9 @@
     "semantic_hash": "08e8027f267dced617349b1e83afee73"
   },
   "contracts/kg/schema.yaml": {
-    "mtime": 1798408145.4386106,
-    "seen": 1798408859.894547,
-    "ast_hash": "d232e0584fad7120a36102e0d46838cc",
+    "mtime": 1798411383.4203553,
+    "seen": 1798411540.689263,
+    "ast_hash": "2c925a006dc14ca65833f7879fa1b28e",
     "semantic_hash": ""
   },
   "contracts/knowledge.schema.json": {
@@ -2796,9 +2796,9 @@
     "semantic_hash": "381bff72dd29f547ec4be4e73f85f670"
   },
   "services/inconsistency-agent/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/inconsistency/DetectionService.java": {
-    "mtime": 1794517226.8960695,
-    "seen": 1794517238.996664,
-    "ast_hash": "69f4282fd06c547be28b2b165ce8901d",
+    "mtime": 1798411382.7582977,
+    "seen": 1798411540.6895628,
+    "ast_hash": "f0f983626c8acdac35f2b9d5e1cc1233",
     "semantic_hash": ""
   },
   "services/inconsistency-agent/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/inconsistency/DetectorRegistry.java": {
@@ -2850,10 +2850,10 @@
     "semantic_hash": "4295212683ca6e8455568b63e3d2657d"
   },
   "services/inconsistency-agent/src/main/java/edu/kit/kastel/mcse/ardoco/sandman/inconsistency/TriageService.java": {
-    "mtime": 1792421181.7823644,
-    "seen": 1794312116.36616,
-    "ast_hash": "ab1eaa0e00cbe37c2e3ddf42811b18f8",
-    "semantic_hash": "ab1eaa0e00cbe37c2e3ddf42811b18f8"
+    "mtime": 1798411382.5219643,
+    "seen": 1798411540.689569,
+    "ast_hash": "2c211bb27c2be07a1935477425c3fd72",
+    "semantic_hash": ""
   },
   "services/inconsistency-agent/src/test/java/edu/kit/kastel/mcse/ardoco/rulefixture/LangChain4jOutsideArdocoPackage.java": {
     "mtime": 1792421181.7824817,
@@ -2880,10 +2880,10 @@
     "semantic_hash": "33b256cb1f54d1a8b61eb4dd8844d834"
   },
   "services/inconsistency-agent/src/test/java/edu/kit/kastel/mcse/ardoco/sandman/inconsistency/DetectionScenarioTest.java": {
-    "mtime": 1791657384.1766016,
-    "seen": 1794312116.3661618,
-    "ast_hash": "1b2e3602ddfbc1fa33234a585727c764",
-    "semantic_hash": "1b2e3602ddfbc1fa33234a585727c764"
+    "mtime": 1798411383.2016966,
+    "seen": 1798411540.689573,
+    "ast_hash": "67ea7aaa19a045136b87a88e74d66d23",
+    "semantic_hash": ""
   },
   "services/inconsistency-agent/src/test/java/edu/kit/kastel/mcse/ardoco/sandman/inconsistency/DetectorRegistryTest.java": {
     "mtime": 1794517226.8964975,
@@ -2964,10 +2964,10 @@
     "semantic_hash": "b8046faa55219ce552a05a3932131b39"
   },
   "services/inconsistency-agent/src/test/java/edu/kit/kastel/mcse/ardoco/sandman/inconsistency/TransitionTableTest.java": {
-    "mtime": 1791657384.1773317,
-    "seen": 1794312116.366169,
-    "ast_hash": "15c95517b97aa354008df3467bd5fa9f",
-    "semantic_hash": "15c95517b97aa354008df3467bd5fa9f"
+    "mtime": 1798411382.9803507,
+    "seen": 1798411540.689583,
+    "ast_hash": "b31ec62e14771f3e95187c139d1f0a55",
+    "semantic_hash": ""
   },
   "services/inconsistency-agent/src/test/java/edu/kit/kastel/mcse/ardoco/sandman/inconsistency/WholeProjectTest.java": {
     "mtime": 1794517226.8966343,

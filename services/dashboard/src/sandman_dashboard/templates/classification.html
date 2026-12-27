@@ -18,7 +18,11 @@
     </label>
     <button type="submit">Load</button>
   </form>
-  <div id="cl-status" role="status">{% if not selected %}Choose a project to review its artifact classification.{% endif %}</div>
+  <div id="cl-status" role="status"></div>
+  <section id="cl-empty" class="card empty-state"{% if selected %} hidden{% endif %}>
+    <h2>Select a project to review classifications</h2>
+    <p>Choose a project above and click Load to inspect heuristic classifications, review flagged files, and export managed rules for <code>sandman.yaml</code>.</p>
+  </section>
   <section id="cl-summary" class="card stack" hidden></section>
   <div id="cl-filters" class="filters" hidden>
     <label>Show
@@ -44,7 +48,7 @@
       <button id="cl-diff-btn" type="button" class="secondary">Show diff</button>
       <button id="cl-copy" type="button">Copy</button>
       <button id="cl-download" type="button" class="secondary">Download sandman.yaml</button>
-      <button id="cl-write" type="button" hidden>Write to file...</button>
+      <button id="cl-write" type="button" class="secondary" hidden>Write to file...</button>
     </div>
     <div id="cl-confirm" class="confirm-panel stack" hidden>
       <p><strong>Confirm overwrite:</strong> this replaces the managed block in the chosen file. Review the diff below before writing.</p>

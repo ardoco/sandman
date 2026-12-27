@@ -242,11 +242,20 @@
     if (cy.zoom() > 1.5) { cy.zoom({ level: 1.5, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } }); }
   });
   $("zoom-reset").addEventListener("click", function () { cy.zoom(1); cy.center(); });
-  $("toggle-controls").addEventListener("click", function () { $("controls").hidden = !$("controls").hidden; cy.resize(); });
+  $("toggle-controls").addEventListener("click", function () {
+    var ctrl = $("controls");
+    ctrl.hidden = !ctrl.hidden;
+    $("toggle-controls").setAttribute("aria-expanded", String(!ctrl.hidden));
+    cy.resize();
+  });
   $("fullscreen").addEventListener("click", function () {
     if (document.fullscreenElement) { document.exitFullscreen(); } else if ($("workspace").requestFullscreen) { $("workspace").requestFullscreen(); }
   });
-  document.addEventListener("fullscreenchange", function () { cy.resize(); cy.fit(undefined, 40); });
+  document.addEventListener("fullscreenchange", function () {
+    $("fullscreen").setAttribute("aria-pressed", String(Boolean(document.fullscreenElement)));
+    cy.resize();
+    cy.fit(undefined, 40);
+  });
   window.addEventListener("resize", function () { cy.resize(); });
   scheme.addEventListener("change", function () {
     readTheme();

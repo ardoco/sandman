@@ -45,7 +45,7 @@
       <label>Max hops <input id="path-hops" type="number" min="1" max="12" value="6"></label>
       <div class="row ctrl-actions"><button id="path" type="button">Find path</button></div>
     </details>
-    <details class="card" open>
+    <details class="card">
       <summary>Legend</summary>
       <ul id="legend" aria-label="Node status legend">
         <li><span class="legend-dot legend-dot-open"></span>Open / reopened finding</li>
@@ -79,13 +79,13 @@
       </div>
       <div id="graph-loading" class="canvas-loading" hidden>Loading graph...</div>
       <div id="toolbar" class="row" role="toolbar" aria-label="Graph tools">
-        <button id="toggle-controls" type="button" class="secondary" aria-label="Show or hide the controls" title="Show or hide the controls">Controls</button>
+        <button id="toggle-controls" type="button" class="secondary" aria-expanded="true" aria-controls="controls" aria-label="Show or hide the controls" title="Show or hide the controls">Controls</button>
         <button id="zoom-in" type="button" class="secondary" aria-label="Zoom in" title="Zoom in">+</button>
         <button id="zoom-out" type="button" class="secondary" aria-label="Zoom out" title="Zoom out">&minus;</button>
         <button id="zoom-fit" type="button" class="secondary" title="Fit the whole graph">Fit</button>
         <button id="zoom-selected" type="button" class="secondary" title="Zoom to the selection">Selection</button>
         <button id="zoom-reset" type="button" class="secondary" title="Reset zoom to 100 %">1:1</button>
-        <button id="fullscreen" type="button" class="secondary" aria-label="Toggle fullscreen" title="Toggle fullscreen">Fullscreen</button>
+        <button id="fullscreen" type="button" class="secondary" aria-pressed="false" aria-label="Toggle fullscreen" title="Toggle fullscreen">Fullscreen</button>
       </div>
     </div>
   </section>

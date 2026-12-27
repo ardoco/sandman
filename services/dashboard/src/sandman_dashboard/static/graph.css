@@ -6,6 +6,12 @@ main:has(#tv-app) {
   padding: 1rem 1.25rem 1.5rem;
 }
 
+.app-content:has(#graph-app) #alerts,
+.app-content:has(#tv-app) #alerts {
+  max-width: none;
+  padding: 0 1.25rem;
+}
+
 .canvas-head {
   display: flex;
   flex-wrap: wrap;
@@ -48,6 +54,10 @@ main:has(#tv-app) {
 
 #controls details.card {
   padding: 0.6rem 0.8rem;
+}
+
+#controls .card > label {
+  margin: 0;
 }
 
 #controls summary,
@@ -127,8 +137,8 @@ main:has(#tv-app) {
 
 #stage {
   position: relative;
-  height: calc(100vh - 11rem);
-  min-height: 30rem;
+  height: calc(100vh - 12.5rem);
+  min-height: 26rem;
 }
 
 #workspace:fullscreen #stage {
@@ -142,7 +152,9 @@ main:has(#tv-app) {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface);
+  background-color: var(--surface);
+  background-image: radial-gradient(color-mix(in srgb, var(--border-strong) 45%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
   overscroll-behavior: contain;
 }
 
@@ -160,8 +172,17 @@ main:has(#tv-app) {
 }
 
 #toolbar button {
-  padding: 0.2rem 0.55rem;
+  min-height: 2rem;
+  min-width: 2rem;
+  padding: 0.3rem 0.6rem;
   font-size: 0.82rem;
+}
+
+#toolbar button[aria-expanded="true"],
+#toolbar button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* Canvas empty & loading overlays */
@@ -396,6 +417,8 @@ main:has(#tv-app) {
 }
 
 #tv-toolbar button {
+  min-height: 2rem;
+  min-width: 2rem;
   padding: 0.3rem 0.65rem;
   font-size: 0.83rem;
 }
@@ -524,6 +547,16 @@ main:has(#tv-app) {
 }
 
 @media (max-width: 60rem) {
+  .app-content:has(#graph-app) #alerts,
+  .app-content:has(#tv-app) #alerts {
+    padding: 0 1rem;
+  }
+
+  main:has(#graph-app),
+  main:has(#tv-app) {
+    padding: 0.85rem 1rem 1.25rem;
+  }
+
   #workspace,
   #tv-workspace {
     flex-direction: column;

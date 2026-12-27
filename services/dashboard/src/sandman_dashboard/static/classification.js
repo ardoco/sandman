@@ -306,6 +306,8 @@
       var sel = $("cl-kind");
       Object.keys(d.kinds).forEach(function (k) { var o = el("option", k); o.value = k; sel.appendChild(o); });
       drawSummary();
+      var emptyEl = $("cl-empty");
+      if (emptyEl) { emptyEl.hidden = true; }
       $("cl-filters").hidden = false;
       $("cl-tree-wrap").hidden = false;
       $("cl-block").hidden = false;

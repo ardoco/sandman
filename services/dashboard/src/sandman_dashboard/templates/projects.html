@@ -34,14 +34,14 @@
     <span class="kpi-label">Active trace links</span>
     <span class="kpi-value">{{ ns.links | num }}</span>
   </div>
-  <div class="kpi-card {{ 'kpi-warn' if ns.findings > 0 else 'kpi-ok' }}">
+  <div class="kpi-card {{ 'kpi-warn' if ns.findings > 0 else 'kpi-ok' if ns.artifacts > 0 else '' }}">
     <span class="kpi-label">Inconsistencies</span>
     <span class="kpi-value">{{ ns.findings | num }}</span>
   </div>
 </div>
 {% endif %}
 <div class="scroll">
-<table>
+<table class="projects-table">
 <thead><tr><th>Project</th><th>Name</th><th>Artifacts (current / deleted)</th><th>Versions</th><th>Elements</th><th>Active links</th><th>Inconsistencies</th><th>Last ingestion</th></tr></thead>
 <tbody>
 {% for p, s in rows %}
@@ -52,7 +52,7 @@
   <td>{{ s.elements_total | num }}</td>
   <td>{{ s.links_total | num }}</td>
   <td>{{ s.inconsistencies_total | num }}</td>
-  <td>{% if s.ingestion is none %}n/a{% elif s.ingestion %}#{{ s.ingestion.seq }} {{ s.ingestion.createdAt }}{% else %}none{% endif %}</td>
+  <td>{% if s.ingestion is none %}n/a{% elif s.ingestion %}#{{ s.ingestion.seq }} {{ s.ingestion.createdAt }}{% else %}<span class="muted">none</span>{% endif %}</td>
 </tr>
 {% else %}
 <tr><td colspan="8" class="muted">No projects.</td></tr>

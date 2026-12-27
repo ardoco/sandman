@@ -7,18 +7,18 @@
 <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "[45]..", "swap": false, "error": true}]}'>
 <link rel="stylesheet" href="/static/dashboard.css">
 <script src="/static/htmx.min.js"></script>
+<script src="/static/nav.js" defer></script>
 {% block head %}{% endblock %}
 </head>
 <body class="{{ 'app-body' if user else 'anon-body' }}">
 <a class="skip-link" href="#main-content">Skip to main content</a>
 {% if user %}
 <div class="app-shell">
-  <input type="checkbox" id="nav-toggle" class="sr-only nav-toggle-input">
   <header class="topbar">
     <a class="brand" href="/">SANDMAN</a>
-    <label for="nav-toggle" class="nav-toggle-btn">Menu</label>
+    <button type="button" id="nav-toggle-btn" class="nav-toggle-btn" aria-expanded="false" aria-controls="sidebar">Menu</button>
   </header>
-  <aside class="sidebar" aria-label="Sidebar">
+  <aside id="sidebar" class="sidebar" aria-label="Sidebar">
     <div class="sidebar-brand">
       <a class="brand" href="/">SANDMAN</a>
       <span class="brand-sub">Admin dashboard</span>

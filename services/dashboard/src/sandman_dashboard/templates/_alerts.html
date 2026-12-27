@@ -1,11 +1,20 @@
 {% if alerts %}
-<details class="alerts-bar" open role="alert">
+{% if alerts | length == 1 %}
+{% set a = alerts[0] %}
+<div class="alerts-bar alerts-bar-single" aria-label="Active alert">
+  <span class="alerts-count">1 active alert</span>
+  <span class="alerts-sep" aria-hidden="true">&middot;</span>
+  <a class="alerts-single-link" href="{{ a.href }}">{{ a.message }}</a>
+</div>
+{% else %}
+<details class="alerts-bar" open aria-label="Active alerts">
   <summary>
-    <span class="alerts-count">{{ alerts | length }} active alert{{ "" if alerts | length == 1 else "s" }}</span>
-    <span class="alerts-hint">Details</span>
+    <span class="alerts-count">{{ alerts | length }} active alerts</span>
+    <span class="alerts-chevron" aria-hidden="true"></span>
   </summary>
   <ul class="alerts">
   {% for a in alerts %}<li><a href="{{ a.href }}">{{ a.message }}</a></li>
   {% endfor %}</ul>
 </details>
+{% endif %}
 {% endif %}

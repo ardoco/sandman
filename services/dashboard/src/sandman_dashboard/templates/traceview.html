@@ -4,7 +4,7 @@
 {% block body %}
 <div class="canvas-head">
   <h1>Trace viewer</h1>
-  <div id="tv-status" role="status">{% if message %}{{ message }}{% elif not selected %}Choose a project.{% endif %}</div>
+  <div id="tv-status" role="status">{% if message %}{{ message }}{% endif %}</div>
 </div>
 <div id="tv-app" data-project="{{ selected or '' }}">
   <div id="tv-toolbar" role="toolbar" aria-label="Trace viewer tools">
@@ -25,7 +25,7 @@
       <button id="tv-zoom-in" type="button" class="secondary" aria-label="Zoom in" title="Zoom in" disabled>+</button>
       <button id="tv-zoom-out" type="button" class="secondary" aria-label="Zoom out" title="Zoom out" disabled>&minus;</button>
       <button id="tv-fit" type="button" class="secondary" title="Fit visible graph" disabled>Fit</button>
-      <button id="tv-toggle-legend" type="button" class="secondary" aria-expanded="true" aria-controls="tv-legend">Legend</button>
+      <button id="tv-toggle-legend" type="button" class="secondary" aria-expanded="false" aria-controls="tv-legend">Legend</button>
     </div>
   </div>
   <div id="tv-filters" class="card" hidden>
@@ -44,7 +44,7 @@
       <label class="chip"><input id="tv-linked" type="checkbox"> only linked or flagged</label>
     </div>
   </div>
-  <div id="tv-legend" aria-label="Trace viewer legend">
+  <div id="tv-legend" aria-label="Trace viewer legend" hidden>
     <div class="tv-legend-group">
       <span class="tv-legend-title">Columns:</span>
       <span class="tv-legend-item"><span class="legend-dot legend-col-req"></span>Requirements</span>

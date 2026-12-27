@@ -154,6 +154,7 @@
     clearPlots();
     var theme = readTheme();
     var axisFont = "11px system-ui, -apple-system, sans-serif";
+    var emptyCount = 0;
 
     CHARTS.forEach(function (chart) {
       var holder = document.getElementById(chart.id);
@@ -161,6 +162,7 @@
       holder.className = "chart";
       var merged = merge(chart, data);
       if (merged.names.length === 0) {
+        emptyCount += 1;
         drawEmpty(holder, chart.title);
         return;
       }
@@ -211,6 +213,17 @@
       entries.push({ holder: holder, plot: plot });
     });
 
+    var statusEl = document.getElementById("history-status");
+    if (statusEl) {
+      if (emptyCount === CHARTS.length) {
+        statusEl.className = "msg";
+        statusEl.textContent = "No samples collected in this range yet. Samples are recorded every 30 s.";
+      } else {
+        statusEl.className = "";
+        statusEl.textContent = "";
+      }
+    }
+
     if (typeof ResizeObserver !== "undefined" && entries.length) {
       resizeObserver = new ResizeObserver(function () {
         if (rafResize) { cancelAnimationFrame(rafResize); }
@@ -239,6 +252,10 @@
     lastData = data;
     drawAll(data);
   }).catch(function (e) {
-    document.getElementById("history-status").textContent = e.message;
+    var statusEl = document.getElementById("history-status");
+    if (statusEl) {
+      statusEl.className = "msg error";
+      statusEl.textContent = e.message;
+    }
   });
 })();

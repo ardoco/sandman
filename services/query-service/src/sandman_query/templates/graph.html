@@ -51,8 +51,8 @@
       <details class="card">
         <summary>Path between two nodes</summary>
         <div class="stack">
-          <div>From: <strong id="path-source">-</strong></div>
-          <div>To: <strong id="path-target">-</strong></div>
+          <div>From: <strong id="path-source">—</strong></div>
+          <div>To: <strong id="path-target">—</strong></div>
           <label>Max hops <input id="path-hops" type="number" min="1" max="6" value="6"></label>
           <button id="path" type="button">Find path</button>
         </div>
@@ -82,30 +82,32 @@
     </aside>
 
     <section id="view" class="stack">
-      <div id="status" role="status"></div>
       <div id="stage">
         <div id="cy" aria-label="Knowledge graph view"></div>
-        <div id="graph-empty" class="graph-empty">
+        <div id="graph-empty" class="graph-empty" hidden>
           <div class="graph-empty-inner">
-            <h2>Explore the knowledge graph</h2>
-            <p>Choose an artifact, filter by node labels, or search by name in the left panel, then click <strong>Load</strong> to start exploring.</p>
-            <button id="empty-load" type="button">Load nodes</button>
+            <h2>No nodes loaded</h2>
+            <p>Adjust filters in the left panel or load default project nodes to explore the graph.</p>
+            <button id="empty-load" type="button" class="secondary">Load project nodes</button>
           </div>
         </div>
         <div id="toolbar" class="row" role="toolbar" aria-label="Graph tools">
-          <button id="toggle-controls" type="button" class="secondary" aria-label="Show or hide the controls" title="Show or hide the controls">Controls</button>
+          <button id="toggle-controls" type="button" class="secondary" aria-pressed="true" aria-label="Show or hide the controls" title="Show or hide the controls">Controls</button>
+          <span class="toolbar-sep" aria-hidden="true"></span>
           <button id="zoom-in" type="button" class="secondary" aria-label="Zoom in" title="Zoom in">+</button>
           <button id="zoom-out" type="button" class="secondary" aria-label="Zoom out" title="Zoom out">&minus;</button>
           <button id="zoom-fit" type="button" class="secondary" title="Fit the whole graph">Fit</button>
           <button id="zoom-selected" type="button" class="secondary" title="Zoom to the selection">Selection</button>
           <button id="zoom-reset" type="button" class="secondary" title="Reset zoom to 100 %">1:1</button>
-          <button id="toggle-props" type="button" class="secondary" aria-label="Show or hide properties" title="Show or hide properties">Info</button>
-          <button id="fullscreen" type="button" class="secondary" aria-label="Toggle fullscreen" title="Toggle fullscreen">Fullscreen</button>
+          <span class="toolbar-sep" aria-hidden="true"></span>
+          <button id="toggle-props" type="button" class="secondary" aria-pressed="false" aria-label="Show or hide properties" title="Show or hide properties">Info</button>
+          <button id="fullscreen" type="button" class="secondary" aria-pressed="false" aria-label="Toggle fullscreen" title="Toggle fullscreen">Fullscreen</button>
         </div>
         <details id="legend-box">
           <summary>Legend</summary>
           <ul id="legend"></ul>
         </details>
+        <div id="status" role="status"></div>
       </div>
     </section>
 

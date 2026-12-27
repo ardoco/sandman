@@ -6,7 +6,7 @@
 
 <div class="page-head">
   <div>
-    <h1>Ask about {{ project }}</h1>
+    <h1>Ask about <span class="mono">{{ project }}</span></h1>
     <p class="page-subtitle">Query the knowledge graph in natural language to inspect requirements, components, links, and findings.</p>
   </div>
 </div>
@@ -31,14 +31,27 @@
         <button>Ask</button>
       </div>
     </form>
-    {% if intent_list %}
-    <details class="disclosure">
-      <summary>Built-in intents (answered without an LLM)</summary>
-      <ul class="intent-list">
-        {% for intent in intent_list %}<li>{{ intent }}</li>{% endfor %}
-      </ul>
-    </details>
-    {% endif %}
+  </div>
+
+  <div class="card">
+    <h2>Quick questions</h2>
+    <p class="muted">Run a starter query in one click — built-in intents answer directly without an LLM.</p>
+    <div class="quick-prompts">
+      {% for q in [
+        "Show open inconsistencies",
+        "Show untraced requirements",
+        "Show components without documentation",
+        "Which requirements are linked to code components?",
+        "What are the main architecture components and their trace links?"
+      ] %}
+      <form method="post" action="/console/projects/{{ project }}/ask" class="inline-form">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <input type="hidden" name="question" value="{{ q }}">
+        <input type="hidden" name="strategy" value="auto">
+        <button class="secondary sm prompt-btn">{{ q }}</button>
+      </form>
+      {% endfor %}
+    </div>
   </div>
 
   {% if result %}
@@ -99,7 +112,7 @@
     <div class="scroll">
       <table>
         <thead>
-          <tr>{% for c in result.columns %}<th>{{ c }}</th>{% endfor %}</tr>
+          <tr>{% for c in result.columns %}<th scope="col">{{ c }}</th>{% endfor %}</tr>
         </thead>
         <tbody>
         {% for row in rows %}

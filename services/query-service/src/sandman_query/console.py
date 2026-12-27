@@ -13,6 +13,7 @@ import zipfile
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 from typing import Any, BinaryIO
+from urllib.parse import parse_qsl, urlencode
 
 import jinja2
 from fastapi import APIRouter, Depends, Request
@@ -31,6 +32,28 @@ TEMPLATES = jinja2.Environment(
     loader=jinja2.FileSystemLoader(Path(__file__).parent / "templates"),
     autoescape=jinja2.select_autoescape(["html"]),
 )
+SEVERITY_ORDER = {
+    "critical": 0,
+    "error": 1,
+    "high": 2,
+    "warning": 3,
+    "medium": 4,
+    "low": 5,
+    "info": 6,
+}
+LINK_FILTER_KEYS = ("artifactId", "approach", "status", "minConfidence")
+ISO_UTC_TS = re.compile(r"^(\d{4}-\d{2}-\d{2})T(\d{2}:\d{2})(?::\d{2}(?:\.\d+)?)?(?:Z|\+00:00)$")
+
+
+def fmt_ts(value: Any) -> str:
+    """Format ISO-8601 UTC timestamps as 'YYYY-MM-DD HH:MM UTC' without breaking non-UTC values."""
+    if not value or not isinstance(value, str):
+        return "—"
+    m = ISO_UTC_TS.match(value.strip())
+    return f"{m.group(1)} {m.group(2)} UTC" if m else value
+
+
+TEMPLATES.filters["fmt_ts"] = fmt_ts
 LOGIN_CSRF = "sandman_login_csrf"
 STATUSES = ["OPEN", "REOPENED", "DEFERRED", "ACCEPTED", "REJECTED", "RESOLVED"]
 REASON_REQUIRED = {"ACCEPTED", "REJECTED", "DEFERRED"}
@@ -330,12 +353,11 @@ def build_router(svc: Service) -> APIRouter:
         data = parse(await svc.list_inconsistencies(ctx.who, project, query))
         previous = store.last_visits(ctx.username).get(project)
         store.touch_visit(ctx.username, project)
-        order = {"error": 0, "warning": 1, "info": 2}
         items = data["items"]
         if f["sort"] == "updated":
             items.sort(key=lambda i: i["updatedAt"], reverse=True)
         else:
-            items.sort(key=lambda i: order.get(i["severity"], 3))
+            items.sort(key=lambda i: SEVERITY_ORDER.get((i.get("severity") or "").lower(), 7))
         for i in items:
             i["is_new"] = bool(previous and i["updatedAt"] > previous and i["status"] in ("OPEN", "REOPENED"))
         cursor = data.get("nextCursor")
@@ -350,7 +372,9 @@ def build_router(svc: Service) -> APIRouter:
         ev = await svc.evidence(d["projectId"], d)
         enabled = svc.nl.config["suggestions"]["enabled"]
         sug = svc.store.list_suggestions(iid)[:1] if enabled else []
-        can_suggest = enabled and can and d["severity"] != "info" and d["status"] in ("OPEN", "REOPENED")
+        can_suggest = (
+            enabled and can and (d.get("severity") or "").lower() != "info" and d["status"] in ("OPEN", "REOPENED")
+        )
         return render(
             ctx,
             "inconsistency.html",
@@ -407,15 +431,26 @@ def build_router(svc: Service) -> APIRouter:
 
     async def links_page(ctx: Ctx, project: str, query: Any, status: int = 200, **extra: Any) -> HTMLResponse:
         readable(ctx, "exportTraceLinks", project)
-        f = {k: query.get(k, "") for k in ("artifactId", "approach", "status", "minConfidence")}
+        f = {k: query.get(k, "") for k in LINK_FILTER_KEYS}
         try:
             minimum = float(f["minConfidence"] or 0)
         except ValueError:
             minimum = 0.0
         pairs = link_pairs(await svc.link_rows(project, f["approach"], f["artifactId"]))
         pairs = [p for p in pairs if (not f["status"] or p["status"] == f["status"]) and p["confidence"] >= minimum]
-        return render(ctx, "links.html", status, project=project, pairs=pairs, f=f, statuses=LINK_STATUSES,
-                      can_review=ctx.who.level(project) >= LEVEL["triager"], **extra)  # fmt: skip
+        return_query = urlencode([(k, f[k]) for k in LINK_FILTER_KEYS if f[k]])
+        return render(
+            ctx,
+            "links.html",
+            status,
+            project=project,
+            pairs=pairs,
+            f=f,
+            return_query=return_query,
+            statuses=LINK_STATUSES,
+            can_review=ctx.who.level(project) >= LEVEL["triager"],
+            **extra,
+        )
 
     @router.get("/projects/{project}/links")
     async def links(project: str, request: Request, ctx: Ctx = Session) -> HTMLResponse:
@@ -425,19 +460,26 @@ def build_router(svc: Service) -> APIRouter:
     async def review_link(project: str, lid: str, request: Request, ctx: Ctx = Session) -> Response:
         data = await form(request, ctx)
         readable(ctx, "reviewTraceLink", project)
+        raw_return = text(data, "returnQuery")
+        safe_params = [(k, v) for k, v in parse_qsl(raw_return) if k in LINK_FILTER_KEYS and v]
+        safe_query = dict(safe_params)
+        safe_qs = urlencode(safe_params)
         body = {"status": text(data, "status")}
         if reason := text(data, "reason"):
             body["reason"] = reason
         if body["status"] == "rejected" and "reason" not in body:
-            return await links_page(ctx, project, {}, 400, message="A reason is required to reject a link.", error=True)
+            return await links_page(
+                ctx, project, safe_query, 400, message="A reason is required to reject a link.", error=True
+            )
         if not re.fullmatch(r"[a-z]+_[0-9a-f]{32}", lid):
             raise HTTPException(404, "not found")
         resp = await svc.review_link(ctx.who, project, lid, json.dumps(body).encode())
         if resp.status_code == 200:
-            return redirect(f"/console/projects/{project}/links")
+            dest = f"/console/projects/{project}/links"
+            return redirect(f"{dest}?{safe_qs}" if safe_qs else dest)
         problem = json.loads(resp.body) if resp.body else {}
         message = problem.get("detail") or problem.get("title") or "The review failed."
-        return await links_page(ctx, project, {}, resp.status_code, message=message, error=True)
+        return await links_page(ctx, project, safe_query, resp.status_code, message=message, error=True)
 
     # -------------------------------------------------------------- upload
 
@@ -625,7 +667,7 @@ def build_router(svc: Service) -> APIRouter:
         data = await form(request, ctx)
         name, pw = text(data, "username"), str(data.get("password", ""))
         if not valid_username(name) or len(pw) < 12:
-            return await admin_page(ctx, 400, message="User name or password (12+ characters) invalid.", error=True)
+            return await admin_page(ctx, 400, message="Username or password (12+ characters) invalid.", error=True)
         try:
             await asyncio.to_thread(store.create_user, name, pw, ["admin"] if data.get("admin") == "true" else [])
         except Exists:

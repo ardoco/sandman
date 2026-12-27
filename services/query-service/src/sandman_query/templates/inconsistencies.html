@@ -5,11 +5,14 @@
 {% include "_project_nav.html" %}
 
 <div class="page-head">
-  <div>
+  <div class="head-title-row">
     <h1>Findings</h1>
     {% if counts %}
     <div class="count-list">
-      {% for status, n in counts.items() %}<span class="count-chip">{{ status }}: {{ n }}</span>{% endfor %}
+      {% for status, n in counts.items() %}
+        {% set chip_cls = "bad" if status == "OPEN" else "ok" if status in ("ACCEPTED", "RESOLVED") else "warn" if status in ("DEFERRED", "REOPENED") else "" %}
+        <span class="count-chip{% if chip_cls %} {{ chip_cls }}{% endif %}">{{ status }}: {{ n }}</span>
+      {% endfor %}
     </div>
     {% endif %}
   </div>
@@ -56,28 +59,29 @@
   <table>
     <thead>
       <tr>
-        <th>Title</th>
-        <th>Type</th>
-        <th>Severity</th>
-        <th>Status</th>
-        <th>Detector</th>
-        <th>Updated</th>
+        <th scope="col" class="col-title">Title</th>
+        <th scope="col">Type</th>
+        <th scope="col">Severity</th>
+        <th scope="col">Status</th>
+        <th scope="col">Detector</th>
+        <th scope="col">Updated</th>
       </tr>
     </thead>
     <tbody>
     {% for i in items %}
-      {% set sev_cls = "bad" if i.severity in ("error", "critical", "high") else "warn" if i.severity in ("warning", "medium") else "info" %}
+      {% set sev = (i.severity or '') | lower %}
+      {% set sev_cls = "bad" if sev in ("error", "critical", "high") else "warn" if sev in ("warning", "medium") else "info" %}
       {% set st_cls = "ok" if i.status in ("RESOLVED", "ACCEPTED") else "warn" if i.status in ("DEFERRED", "REOPENED") else "bad" if i.status == "OPEN" else "" %}
       <tr{% if i.is_new %} class="new"{% endif %}>
-        <td>
-          <a href="/console/inconsistencies/{{ i.id }}"><strong>{{ i.title }}</strong></a>
+        <td class="col-title">
+          <a class="table-title-link" href="/console/inconsistencies/{{ i.id }}">{{ i.title }}</a>
           {% if i.is_new %} <span class="badge info">New</span>{% endif %}
         </td>
         <td class="mono">{{ i.type }}</td>
         <td><span class="badge {{ sev_cls }}">{{ i.severity }}</span></td>
         <td><span class="badge{% if st_cls %} {{ st_cls }}{% endif %}">{{ i.status }}</span></td>
-        <td>{{ i.detector }}</td>
-        <td class="num muted">{{ i.updatedAt }}</td>
+        <td class="mono nowrap">{{ i.detector }}</td>
+        <td class="num muted nowrap"><time datetime="{{ i.updatedAt }}" title="{{ i.updatedAt }}">{{ i.updatedAt | fmt_ts }}</time></td>
       </tr>
     {% else %}
       <tr><td colspan="6" class="muted">No findings match the current filters.</td></tr>

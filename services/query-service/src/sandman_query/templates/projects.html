@@ -9,37 +9,68 @@
 </div>
 
 {% if projects %}
+{% set totals = namespace(open=0, new=0, findings=0) %}
+{% for p in projects %}
+  {% set totals.new = totals.new + (p.new or 0) %}
+  {% for status, n in p.counts.items() %}
+    {% set totals.findings = totals.findings + n %}
+    {% if status in ("OPEN", "REOPENED") %}{% set totals.open = totals.open + n %}{% endif %}
+  {% endfor %}
+{% endfor %}
+<div class="kpi-strip">
+  <div class="kpi">
+    <span class="kpi-label">Projects</span>
+    <span class="kpi-value">{{ projects | length }}</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Open findings</span>
+    <span class="kpi-value">{{ totals.open }}</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">New since last visit</span>
+    <span class="kpi-value">{{ totals.new }}</span>
+  </div>
+  <div class="kpi">
+    <span class="kpi-label">Total findings</span>
+    <span class="kpi-value">{{ totals.findings }}</span>
+  </div>
+</div>
+
 <div class="scroll">
   <table>
     <thead>
       <tr>
-        <th>Project</th>
-        <th>Role</th>
-        <th>Inconsistencies by status</th>
-        <th>New / reopened</th>
-        <th>Last workflow</th>
-        <th>Actions</th>
+        <th scope="col">Project</th>
+        <th scope="col">Role</th>
+        <th scope="col">Findings by status</th>
+        <th scope="col">New / reopened</th>
+        <th scope="col">Last workflow</th>
+        <th scope="col">Actions</th>
       </tr>
     </thead>
     <tbody>
     {% for p in projects %}
       <tr>
         <td>
-          <a href="/console/projects/{{ p.id }}/inconsistencies"><strong>{{ p.name }}</strong></a>
-          <span class="muted mono">({{ p.id }})</span>
+          <a class="table-title-link" href="/console/projects/{{ p.id }}/inconsistencies">{{ p.name }}</a>
+          <div class="muted mono project-id-sub">{{ p.id }}</div>
         </td>
         <td><span class="role-pill">{{ p.role }}</span></td>
         <td>
           {% if p.counts %}
           <div class="count-list">
-            {% for status, n in p.counts.items() %}<span class="count-chip">{{ status }}: {{ n }}</span>{% endfor %}
+            {% for status, n in p.counts.items() %}
+              {% set chip_cls = "bad" if status == "OPEN" else "ok" if status in ("ACCEPTED", "RESOLVED") else "warn" if status in ("DEFERRED", "REOPENED") else "" %}
+              <span class="count-chip{% if chip_cls %} {{ chip_cls }}{% endif %}">{{ status }}: {{ n }}</span>
+            {% endfor %}
           </div>
-          {% else %}<span class="muted">-</span>{% endif %}
+          {% else %}<span class="muted">—</span>{% endif %}
         </td>
-        <td class="num">{% if p.new %}<span class="badge">{{ p.new }}</span>{% else %}<span class="muted">-</span>{% endif %}</td>
-        <td>{% if p.workflow %}<span class="status-{{ p.workflow }}">{{ p.workflow }}</span>{% else %}<span class="muted">-</span>{% endif %}</td>
+        <td class="num">{% if p.new %}<span class="badge">{{ p.new }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
+        <td>{% if p.workflow %}<span class="status-{{ p.workflow }}">{{ p.workflow }}</span>{% else %}<span class="muted">—</span>{% endif %}</td>
         <td>
           <div class="cell-actions">
+            <a href="/console/projects/{{ p.id }}/inconsistencies">Findings</a>
             <a href="/console/projects/{{ p.id }}/links">Links</a>
             <a href="/console/projects/{{ p.id }}/ask">Ask</a>
             <a href="/console/projects/{{ p.id }}/graph" hx-boost="false">Graph</a>

@@ -1,4 +1,28 @@
 /* Knowledge Graph Explorer — Drafting Slate & Blueprint Cobalt */
+:root {
+  --hue-0: #2563eb;
+  --hue-1: #0d9488;
+  --hue-2: #7c3aed;
+  --hue-3: #d97706;
+  --hue-4: #059669;
+  --hue-5: #db2777;
+  --hue-6: #0284c7;
+  --hue-7: #65a30d;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hue-0: #60a5fa;
+    --hue-1: #2dd4bf;
+    --hue-2: #a78bfa;
+    --hue-3: #fbbf24;
+    --hue-4: #34d399;
+    --hue-5: #f472b6;
+    --hue-6: #38bdf8;
+    --hue-7: #a3e635;
+  }
+}
+
 main:has(#graph-app) {
   max-width: none;
   margin-top: 1rem;
@@ -21,7 +45,7 @@ main:has(#graph-app) {
   flex: 0 0 17.5rem;
   min-width: 0;
   align-self: flex-start;
-  max-height: calc(100vh - 9rem);
+  max-height: calc(100vh - 17rem);
   overflow: auto;
   gap: 0.5rem;
 }
@@ -92,29 +116,50 @@ main:has(#graph-app) {
 #view {
   flex: 1 1 0;
   min-width: 0;
-  gap: 0.4rem;
+  gap: 0;
 }
 
 #status {
-  min-height: 1.4rem;
-  font-size: 0.86rem;
+  position: absolute;
+  right: 0.65rem;
+  bottom: 0.65rem;
+  z-index: 3;
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  font-size: 0.8rem;
   font-variant-numeric: tabular-nums;
   color: var(--muted);
+  max-width: calc(100% - 14rem);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-#status.error,
+#status:empty {
+  display: none;
+}
+
+#status.error {
+  color: var(--bad);
+  background: var(--bad-bg);
+  border-color: color-mix(in srgb, var(--bad) 40%, var(--border));
+}
+
 #cypher-status.error {
   color: var(--bad);
 }
 
 #stage {
   position: relative;
-  height: calc(100vh - 14.5rem);
-  min-height: 30rem;
+  height: calc(100vh - 17rem);
+  min-height: 24rem;
 }
 
 #workspace:fullscreen #stage {
-  height: calc(100vh - 4rem);
+  height: calc(100vh - 2rem);
 }
 
 #cy {
@@ -123,7 +168,9 @@ main:has(#graph-app) {
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--surface);
+  background-color: var(--surface);
+  background-image: radial-gradient(color-mix(in srgb, var(--border-strong) 55%, transparent) 1px, transparent 1px);
+  background-size: 20px 20px;
   overscroll-behavior: contain;
 }
 
@@ -183,6 +230,21 @@ main:has(#graph-app) {
   font-size: 0.8rem;
 }
 
+#toolbar button[aria-pressed="true"] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.toolbar-sep {
+  display: inline-block;
+  width: 1px;
+  height: 1.2rem;
+  margin: 0 0.15rem;
+  background: var(--border);
+  align-self: center;
+}
+
 /* Always-accessible floating legend */
 #legend-box {
   position: absolute;
@@ -236,6 +298,14 @@ main:has(#graph-app) {
 #legend i.dot-layer-test { background: var(--layer-test); }
 #legend i.dot-bad { background: var(--bad); }
 #legend i.dot-info { background: var(--info); }
+#legend i.dot-hue-0 { background: var(--hue-0); }
+#legend i.dot-hue-1 { background: var(--hue-1); }
+#legend i.dot-hue-2 { background: var(--hue-2); }
+#legend i.dot-hue-3 { background: var(--hue-3); }
+#legend i.dot-hue-4 { background: var(--hue-4); }
+#legend i.dot-hue-5 { background: var(--hue-5); }
+#legend i.dot-hue-6 { background: var(--hue-6); }
+#legend i.dot-hue-7 { background: var(--hue-7); }
 
 #legend .legend-note {
   margin-top: 0.3rem;
@@ -249,7 +319,7 @@ main:has(#graph-app) {
   flex: 0 0 19rem;
   min-width: 0;
   align-self: flex-start;
-  max-height: calc(100vh - 9rem);
+  max-height: calc(100vh - 17rem);
   overflow: auto;
 }
 

@@ -15,13 +15,13 @@
     <table>
       <thead>
         <tr>
-          <th>Name</th>
-          <th>Project</th>
-          <th>Max role</th>
-          <th>Created</th>
-          <th>Expires</th>
-          <th>Last used</th>
-          <th>Actions</th>
+          <th scope="col">Name</th>
+          <th scope="col">Project</th>
+          <th scope="col">Max role</th>
+          <th scope="col">Created</th>
+          <th scope="col">Expires</th>
+          <th scope="col">Last used</th>
+          <th scope="col">Actions</th>
         </tr>
       </thead>
       <tbody>
@@ -30,13 +30,13 @@
           <td><strong>{{ t.name }}</strong></td>
           <td class="mono">{{ t.projectId or "any" }}</td>
           <td>{{ t.maxRole or "no cap" }}</td>
-          <td class="num">{{ t.createdAt }}</td>
-          <td class="num">{{ t.expiresAt or "-" }}</td>
-          <td class="num">{{ t.lastUsedAt or "never" }}</td>
+          <td class="num nowrap"><time datetime="{{ t.createdAt }}" title="{{ t.createdAt }}">{{ t.createdAt | fmt_ts }}</time></td>
+          <td class="num nowrap">{% if t.expiresAt %}<time datetime="{{ t.expiresAt }}" title="{{ t.expiresAt }}">{{ t.expiresAt | fmt_ts }}</time>{% else %}<span class="muted">—</span>{% endif %}</td>
+          <td class="num nowrap">{% if t.lastUsedAt %}<time datetime="{{ t.lastUsedAt }}" title="{{ t.lastUsedAt }}">{{ t.lastUsedAt | fmt_ts }}</time>{% else %}<span class="muted">never</span>{% endif %}</td>
           <td>
             <form method="post" action="/console/tokens/{{ t.id }}/revoke" class="inline-form">
               <input type="hidden" name="csrf" value="{{ csrf }}">
-              <button class="danger sm">Revoke</button>
+              <button class="danger-outline sm">Revoke</button>
             </form>
           </td>
         </tr>

@@ -36,12 +36,12 @@
     <table>
       <thead>
         <tr>
-          <th>Workflow ID</th>
-          <th>Trigger</th>
-          <th>Ingestion</th>
-          <th>Status</th>
-          <th>Created</th>
-          <th>Updated</th>
+          <th scope="col">Workflow ID</th>
+          <th scope="col">Trigger</th>
+          <th scope="col">Ingestion</th>
+          <th scope="col">Status</th>
+          <th scope="col">Created</th>
+          <th scope="col">Updated</th>
         </tr>
       </thead>
       <tbody>
@@ -54,12 +54,12 @@
             {% if ing_id %}
               <a href="/console/projects/{{ project }}/ingestions/{{ ing_id }}/impact">{{ ing_id }}</a>
             {% else %}
-              <span class="muted">-</span>
+              <span class="muted">—</span>
             {% endif %}
           </td>
           <td><span class="status-{{ w.status }}">{{ w.status }}</span></td>
-          <td class="num muted">{{ w.createdAt }}</td>
-          <td class="num muted">{{ w.updatedAt }}</td>
+          <td class="num muted nowrap"><time datetime="{{ w.createdAt }}" title="{{ w.createdAt }}">{{ w.createdAt | fmt_ts }}</time></td>
+          <td class="num muted nowrap"><time datetime="{{ w.updatedAt }}" title="{{ w.updatedAt }}">{{ w.updatedAt | fmt_ts }}</time></td>
         </tr>
       {% else %}
         <tr><td colspan="6" class="muted">No workflows have been run yet.</td></tr>

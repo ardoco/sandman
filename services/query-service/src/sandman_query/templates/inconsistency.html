@@ -4,7 +4,8 @@
 {% set project_tab = "findings" %}
 {% include "_project_nav.html" %}
 
-{% set sev_cls = "bad" if d.severity in ("error", "critical", "high") else "warn" if d.severity in ("warning", "medium") else "info" %}
+{% set sev = (d.severity or '') | lower %}
+{% set sev_cls = "bad" if sev in ("error", "critical", "high") else "warn" if sev in ("warning", "medium") else "info" %}
 {% set st_cls = "ok" if d.status in ("RESOLVED", "ACCEPTED") else "warn" if d.status in ("DEFERRED", "REOPENED") else "bad" if d.status == "OPEN" else "" %}
 
 <div class="stack">
@@ -26,7 +27,7 @@
       <div class="kv-item"><dt>Status</dt><dd>{{ d.status }}</dd></div>
       <div class="kv-item"><dt>Severity</dt><dd>{{ d.severity }}</dd></div>
       <div class="kv-item"><dt>Type</dt><dd class="mono">{{ d.type }}</dd></div>
-      <div class="kv-item"><dt>Detector</dt><dd>{{ d.detector }}{% if d.detectorVersion %} <span class="muted">{{ d.detectorVersion }}</span>{% endif %}</dd></div>
+      <div class="kv-item"><dt>Detector</dt><dd class="mono nowrap">{{ d.detector }}{% if d.detectorVersion %} <span class="muted">{{ d.detectorVersion }}</span>{% endif %}</dd></div>
       {% if d.confidence is defined %}<div class="kv-item"><dt>Confidence</dt><dd class="num">{{ d.confidence }}</dd></div>{% endif %}
       <div class="kv-item"><dt>Verification</dt><dd>{{ d.verification or "none" }}</dd></div>
     </dl>
@@ -54,7 +55,7 @@
     </div>
     <p class="muted">AI suggestion, not verified. It changes nothing.</p>
     {% if suggestion %}
-    <p class="muted num">{{ suggestion.createdAt }} · {{ suggestion.actor }} · model <span class="mono">{{ suggestion.resolvedModel }}</span> · prompt <span class="mono">{{ suggestion.promptHash[:12] }}</span></p>
+    <p class="muted num"><time class="nowrap" datetime="{{ suggestion.createdAt }}" title="{{ suggestion.createdAt }}">{{ suggestion.createdAt | fmt_ts }}</time> · {{ suggestion.actor }} · model <span class="mono">{{ suggestion.resolvedModel }}</span> · prompt <span class="mono">{{ suggestion.promptHash[:12] }}</span></p>
     {% for w in suggestion.warnings %}<p class="msg info">{{ w }}</p>{% endfor %}
     <h3>Resolution suggestions</h3>
     <ul>{% for i in suggestion.suggestions %}<li>{{ i.text }} <small class="mono muted">{{ i.evidenceIds | join(", ") }}</small></li>{% else %}<li class="muted">None.</li>{% endfor %}</ul>
@@ -69,7 +70,7 @@
     <div class="scroll">
       <table>
         <thead>
-          <tr><th>Role</th><th>What</th><th>Location</th><th>Excerpt</th></tr>
+          <tr><th scope="col">Role</th><th scope="col">What</th><th scope="col">Location</th><th scope="col">Excerpt</th></tr>
         </thead>
         <tbody>
         {% for x in d.involved %}
@@ -101,7 +102,7 @@
       {% for h in d.history %}
         <li class="step">
           <strong>{{ h.from or "(new)" }} -&gt; {{ h.to }}</strong>
-          <span class="muted num">{{ h.at }}, {{ h.actor }}</span>
+          <span class="muted num"><time class="nowrap" datetime="{{ h.at }}" title="{{ h.at }}">{{ h.at | fmt_ts }}</time>, {{ h.actor }}</span>
           {% if h.cause %}<br><span class="badge">{{ h.cause }}</span>{% endif %}
           {% if h.reason %}<br>{{ h.reason }}{% endif %}
         </li>

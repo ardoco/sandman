@@ -14,18 +14,18 @@
     <table>
       <thead>
         <tr>
-          <th>User</th>
-          <th>Global roles</th>
-          <th>Status</th>
-          <th>Project memberships</th>
-          <th>Actions</th>
+          <th scope="col">User</th>
+          <th scope="col">Global roles</th>
+          <th scope="col">Status</th>
+          <th scope="col">Project memberships</th>
+          <th scope="col">Actions</th>
         </tr>
       </thead>
       <tbody>
       {% for u in users %}
         <tr>
           <td><strong class="mono">{{ u.username }}</strong></td>
-          <td>{% if u.globalRoles %}{% for r in u.globalRoles %}<span class="badge info">{{ r }}</span> {% endfor %}{% else %}<span class="muted">-</span>{% endif %}</td>
+          <td>{% if u.globalRoles %}{% for r in u.globalRoles %}<span class="badge info">{{ r }}</span> {% endfor %}{% else %}<span class="muted">—</span>{% endif %}</td>
           <td>{% if u.disabled %}<span class="badge bad">disabled</span>{% else %}<span class="badge ok">active</span>{% endif %}</td>
           <td>
             <div class="member-list">
@@ -36,7 +36,7 @@
                 <input type="hidden" name="project" value="{{ m.projectId }}">
                 <span class="mono">{{ m.projectId }}</span>
                 <span class="role-pill">{{ m.role }}</span>
-                <button class="danger sm">Remove</button>
+                <button class="danger-outline sm">Remove</button>
               </form>
             {% else %}
               <span class="muted">None</span>
@@ -45,16 +45,23 @@
           </td>
           <td>
             <div class="admin-actions">
+              {% if u.username == user %}
+              <span class="muted session-tag">(current session)</span>
+              {% else %}
               <form method="post" action="/console/admin/users/{{ u.username }}/disabled" class="inline-form">
                 <input type="hidden" name="csrf" value="{{ csrf }}">
                 <input type="hidden" name="disabled" value="{{ 'false' if u.disabled else 'true' }}">
-                <button class="{{ 'secondary' if u.disabled else 'danger' }} sm">{{ "Enable" if u.disabled else "Disable" }}</button>
+                <button class="{{ 'ok-outline' if u.disabled else 'danger-outline' }} sm">{{ "Enable" if u.disabled else "Disable" }}</button>
               </form>
-              <form method="post" action="/console/admin/users/{{ u.username }}/password" class="admin-pw-form">
-                <input type="hidden" name="csrf" value="{{ csrf }}">
-                <input name="password" type="password" minlength="12" placeholder="New password (12+ chars)" aria-label="New password for {{ u.username }}" required>
-                <button class="secondary sm">Reset password</button>
-              </form>
+              {% endif %}
+              <details class="inline-disclosure">
+                <summary>Reset password</summary>
+                <form method="post" action="/console/admin/users/{{ u.username }}/password" class="admin-pw-form">
+                  <input type="hidden" name="csrf" value="{{ csrf }}">
+                  <input name="password" type="password" minlength="12" placeholder="New password (12+ chars)" aria-label="New password for {{ u.username }}" required>
+                  <button class="secondary sm">Save</button>
+                </form>
+              </details>
             </div>
           </td>
         </tr>
@@ -68,12 +75,12 @@
       <h2>Create user</h2>
       <form method="post" action="/console/admin/users">
         <input type="hidden" name="csrf" value="{{ csrf }}">
-        <label>User name
+        <label>Username
           <input name="username" pattern="[A-Za-z0-9._@\-]{2,64}" placeholder="e.g. jane.doe" required>
           <span class="hint">2–64 characters: letters, digits, <code>. _ @ -</code>.</span>
         </label>
         <label>Initial password
-          <input name="password" type="password" minlength="12" required>
+          <input name="password" type="password" minlength="12" placeholder="At least 12 characters" required>
           <span class="hint">At least 12 characters; the user must change it at first login.</span>
         </label>
         <label class="check-label">
@@ -98,9 +105,9 @@
         </label>
         <label>Role
           <select name="role">
-            <option value="viewer">viewer — read findings, links, graph, ask</option>
-            <option value="triager">triager — review links and transition findings</option>
-            <option value="maintainer">maintainer — upload artifacts and run workflows</option>
+            <option value="viewer">viewer (read-only)</option>
+            <option value="triager">triager (review links &amp; findings)</option>
+            <option value="maintainer">maintainer (upload &amp; workflows)</option>
           </select>
         </label>
         <div class="row">

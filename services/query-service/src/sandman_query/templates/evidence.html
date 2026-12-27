@@ -37,12 +37,12 @@
 <div class="scroll">
   <table class="table">
     <thead>
-      <tr><th>Approach</th><th>Type</th><th>Confidence</th><th>Status</th><th>Active</th><th>Source</th><th>Target</th></tr>
+      <tr><th scope="col">Approach</th><th scope="col">Type</th><th scope="col">Confidence</th><th scope="col">Status</th><th scope="col">Active</th><th scope="col">Source</th><th scope="col">Target</th></tr>
     </thead>
     <tbody>
     {% for l in ev["links"] %}
       <tr>
-        <td>{{ l.approach }}</td>
+        <td class="mono nowrap">{{ l.approach }}</td>
         <td>{{ l.linkType }}</td>
         <td class="num">{{ l.confidence }}</td>
         <td><span class="badge {{ 'ok' if l.status == 'confirmed' else 'bad' if l.status == 'rejected' else 'warn' }}">{{ l.status }}</span></td>
@@ -61,7 +61,7 @@
 <div class="card">
   <h2>Detection</h2>
   {% set runs = ev["runs"] %}
-  <dl class="kv">
+  <dl class="kv detection-kv">
     <dt>First detected</dt><dd>{{ runs[0].at if runs else d.createdAt }}{% if runs and runs[0].tool %} <span class="muted">({{ runs[0].tool }} {{ runs[0].toolVersion or "" }})</span>{% endif %}</dd>
     <dt>Last detected</dt><dd>{{ runs[-1].at if runs else d.updatedAt }}{% if runs and runs[-1].tool %} <span class="muted">({{ runs[-1].tool }} {{ runs[-1].toolVersion or "" }})</span>{% endif %}</dd>
     <dt>Detections</dt><dd>{{ runs | length }}</dd>

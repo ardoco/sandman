@@ -1,9 +1,9 @@
 <div class="project-nav">
-  <div class="breadcrumb" aria-label="Breadcrumb">
+  <nav class="breadcrumb" aria-label="Breadcrumb">
     <a href="/console/projects">Projects</a>
     <span class="sep" aria-hidden="true">/</span>
     <span class="current-project">{{ project }}</span>
-  </div>
+  </nav>
   <nav class="tabs" aria-label="Project sections">
     <a href="/console/projects/{{ project }}/inconsistencies"{% if project_tab == "findings" %} aria-current="page"{% endif %}>Findings</a>
     <a href="/console/projects/{{ project }}/links"{% if project_tab == "links" %} aria-current="page"{% endif %}>Trace links</a>

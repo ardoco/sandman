@@ -594,3 +594,88 @@ async def test_console_accessibility_navigation_and_ui_improvements(env: Env) ->
     wf_html = (await env.http.get("/console/projects/alpha/workflows")).text
     assert f"/console/projects/alpha/ingestions/{ING}/impact" in wf_html
     assert "status-COMPLETED" in wf_html
+
+
+async def test_console_iteration2_polish_and_defect_fixes(env: Env) -> None:
+    from test_console_graph import stub
+
+    stub(env)
+    env.owner.items = [
+        {
+            "id": INC_ID,
+            "projectId": "alpha",
+            "type": "missing-doc",
+            "severity": "MEDIUM",
+            "title": "Medium finding",
+            "status": "OPEN",
+            "detector": "ardoco-id",
+            "createdAt": "2026-10-06T12:05:00Z",
+            "updatedAt": "2026-10-06T12:05:00Z",
+        },
+        {
+            "id": "inc_" + "2" * 32,
+            "projectId": "alpha",
+            "type": "missing-impl",
+            "severity": "HIGH",
+            "title": "High finding",
+            "status": "RESOLVED",
+            "detector": "ardoco-id",
+            "createdAt": "2026-10-06T12:00:00Z",
+            "updatedAt": "2026-10-06T12:00:00Z",
+        },
+    ]
+    env.owner.detail_patch = {"severity": "HIGH", "status": "OPEN"}
+    csrf = await logged_in(env, "mia", {"alpha": "maintainer"}, admin=True)
+
+    # Case-insensitive severity sorting & badges + formatted UTC timestamps + nowrap detector
+    findings = (await env.http.get("/console/projects/alpha/inconsistencies")).text
+    assert findings.index("High finding") < findings.index("Medium finding")
+    assert '<span class="badge bad">HIGH</span>' in findings
+    assert '<span class="badge warn">MEDIUM</span>' in findings
+    assert 'datetime="2026-10-06T12:05:00Z"' in findings and "2026-10-06 12:05 UTC" in findings
+    assert 'class="mono nowrap">ardoco-id</td>' in findings
+    assert '<nav class="breadcrumb" aria-label="Breadcrumb">' in findings
+
+    detail = (await env.http.get(f"/console/inconsistencies/{INC_ID}")).text
+    assert '<span class="badge bad">HIGH</span>' in detail
+
+    # Projects KPI strip, unified Findings terminology, no extra class="badge" when new == 0
+    projects = (await env.http.get("/console/projects")).text
+    assert "Findings by status" in projects and 'class="kpi-strip"' in projects
+    assert 'href="/console/projects/alpha/inconsistencies">Findings</a>' in projects
+
+    # Admin self-disable guard & inline password disclosure
+    admin = (await env.http.get("/console/admin")).text
+    assert "(current session)" in admin
+    assert 'class="inline-disclosure"' in admin
+    assert "Username" in admin and "User name" not in admin
+
+    # Links accessibility, disabled state buttons, and filter preservation on POST
+    env.reader.link_rows = [link_row(LINK_ID, "lissa", 0.85, status="confirmed")]
+    links_html = (await env.http.get("/console/projects/alpha/links?status=confirmed&minConfidence=0.5")).text
+    assert 'title="Number of approaches agreeing on this pair">Agreement</th>' in links_html
+    assert 'aria-label="Review reason for REQ-1 to MediaCache"' in links_html
+    assert 'name="status" value="confirmed" disabled' in links_html
+    assert "Showing 1 trace link pair." in links_html
+    assert 'name="returnQuery" value="status=confirmed&amp;minConfidence=0.5"' in links_html
+    reviewed = await post(
+        env,
+        f"/console/projects/alpha/links/{LINK_ID}/review",
+        csrf,
+        status="candidate",
+        returnQuery="status=confirmed&minConfidence=0.5&evil=1",
+    )
+    assert reviewed.status_code == 303
+    assert reviewed.headers["location"] == "/console/projects/alpha/links?status=confirmed&minConfidence=0.5"
+
+    # Ask quick questions starter prompts & Upload onboarding strip
+    ask_html = (await env.http.get("/console/projects/alpha/ask")).text
+    assert "Quick questions" in ask_html and "Show open inconsistencies" in ask_html
+    upload_html = (await env.http.get("/console/projects/alpha/upload")).text
+    assert 'class="steps-strip"' in upload_html
+
+    # Graph aria-pressed toggles & zero DOM inline styles in graph.js
+    graph_html = (await env.http.get("/console/projects/alpha/graph")).text
+    assert 'aria-pressed="true"' in graph_html and 'class="toolbar-sep"' in graph_html
+    graph_js = (Path(__file__).parents[1] / "src" / "sandman_query" / "static" / "graph.js").read_text(encoding="utf-8")
+    assert ".style." not in graph_js

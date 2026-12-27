@@ -12,6 +12,21 @@
 </div>
 
 <div class="stack">
+  <ol class="steps-strip" aria-label="Upload steps">
+    <li>
+      <span class="step-num" aria-hidden="true">1</span>
+      <div class="step-body"><strong>Archive artifacts</strong><span>Bundle requirements, docs, models &amp; code (<code>.tar.gz</code> / <code>.zip</code>).</span></div>
+    </li>
+    <li>
+      <span class="step-num" aria-hidden="true">2</span>
+      <div class="step-body"><strong>Upload snapshot</strong><span>Select full snapshot or partial delta and upload below.</span></div>
+    </li>
+    <li>
+      <span class="step-num" aria-hidden="true">3</span>
+      <div class="step-body"><strong>Track analysis</strong><span>Monitor extraction &amp; findings in <a href="/console/projects/{{ project }}/workflows">Workflows</a>.</span></div>
+    </li>
+  </ol>
+
   {% if result %}
   <div class="card">
     <h2>Upload completed</h2>

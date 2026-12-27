@@ -34,7 +34,7 @@
   {% endif %}
 </header>
 <main id="main-content">
-{% if message %}<div class="msg{% if error %} error{% endif %}" role="alert" aria-live="polite">{{ message }}</div>{% endif %}
+{% if message %}<div class="msg{% if error %} error{% endif %}" role="{{ 'alert' if error else 'status' }}">{{ message }}</div>{% endif %}
 {% block body %}{% endblock %}
 </main>
 </body>

@@ -43,25 +43,25 @@
   <table>
     <thead>
       <tr>
-        <th>Source</th>
-        <th>Target</th>
-        <th>Approaches &amp; rationale</th>
-        <th>Best confidence</th>
-        <th>Agree</th>
-        <th>Status</th>
-        <th>Reviewer</th>
-        {% if can_review %}<th>Review</th>{% endif %}
+        <th scope="col" class="col-elem">Source</th>
+        <th scope="col" class="col-elem">Target</th>
+        <th scope="col">Approaches &amp; rationale</th>
+        <th scope="col">Best confidence</th>
+        <th scope="col" title="Number of approaches agreeing on this pair">Agreement</th>
+        <th scope="col">Status</th>
+        <th scope="col">Reviewer</th>
+        {% if can_review %}<th scope="col">Review</th>{% endif %}
       </tr>
     </thead>
     <tbody>
     {% for p in pairs %}
       {% set st_cls = "ok" if p.status == "confirmed" else "bad" if p.status == "rejected" else "warn" %}
       <tr>
-        <td>
+        <td class="col-elem">
           <strong>{{ p.source.name }}</strong>
           {% if p.source.excerpt %}<br><small class="muted">{{ p.source.excerpt }}</small>{% endif %}
         </td>
-        <td>
+        <td class="col-elem">
           <strong>{{ p.target.name }}</strong>
           {% if p.target.excerpt %}<br><small class="muted">{{ p.target.excerpt }}</small>{% endif %}
         </td>
@@ -82,17 +82,18 @@
         <td class="num">{{ "%.2f" | format(p.confidence) }}</td>
         <td class="num">{{ p.approaches | length }}</td>
         <td><span class="badge {{ st_cls }}">{{ p.status }}</span></td>
-        <td class="muted">{{ p.reviewer or "-" }}</td>
+        <td class="muted">{{ p.reviewer or "—" }}</td>
         {% if can_review %}
         <td>
           {% if p.reviewable %}
           <form method="post" action="/console/projects/{{ project }}/links/{{ p.reviewable }}/review" class="review-form">
             <input type="hidden" name="csrf" value="{{ csrf }}">
-            <input class="review-reason" name="reason" maxlength="2000" placeholder="Reason (required to reject)…">
+            <input type="hidden" name="returnQuery" value="{{ return_query }}">
+            <input class="review-reason" name="reason" maxlength="2000" placeholder="Reason (required to reject)…" aria-label="Review reason for {{ p.source.name }} to {{ p.target.name }}">
             <div class="review-actions">
-              <button class="ok sm" name="status" value="confirmed">Confirm</button>
-              <button class="danger sm" name="status" value="rejected">Reject</button>
-              <button class="secondary sm" name="status" value="candidate">Reset</button>
+              <button class="ok-outline sm" name="status" value="confirmed"{% if p.status == "confirmed" %} disabled{% endif %}>Confirm</button>
+              <button class="danger-outline sm" name="status" value="rejected"{% if p.status == "rejected" %} disabled{% endif %}>Reject</button>
+              <button class="secondary sm" name="status" value="candidate"{% if p.status == "candidate" %} disabled{% endif %}>Reset</button>
             </div>
           </form>
           {% else %}
@@ -106,5 +107,9 @@
     {% endfor %}
     </tbody>
   </table>
+</div>
+
+<div class="pagination">
+  <span class="num">Showing {{ pairs | length }} trace link pair{{ "" if pairs | length == 1 else "s" }}.</span>
 </div>
 {% endblock %}

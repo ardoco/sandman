@@ -3,18 +3,27 @@
 {% block body %}
 <div class="auth card">
   <div class="auth-head">
+    <div class="auth-emblem" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="7" height="7" rx="1.2"/>
+        <rect x="14" y="3" width="7" height="7" rx="1.2"/>
+        <rect x="8.5" y="14" width="7" height="7" rx="1.2"/>
+        <path d="M10 6.5h4M6.5 10v2.5a1.5 1.5 0 0 0 1.5 1.5h4M17.5 10v2.5a1.5 1.5 0 0 1-1.5 1.5h-4"/>
+      </svg>
+    </div>
     <h1>Sign in to SANDMAN</h1>
-    <p>Enter your account credentials to inspect projects, trace links, and findings.</p>
+    <p>Architecture consistency &amp; traceability console</p>
   </div>
   <form method="post" action="/console/login">
     <input type="hidden" name="csrf" value="{{ csrf }}">
-    <label>User name
-      <input name="username" autocomplete="username" required autofocus>
+    <label>Username
+      <input name="username" autocomplete="username" placeholder="e.g. jane.doe" required autofocus>
     </label>
     <label>Password
-      <input name="password" type="password" autocomplete="current-password" required>
+      <input name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required>
     </label>
     <button class="btn-block">Sign in</button>
   </form>
+  <p class="auth-note muted">Need an account or project access? Contact your SANDMAN administrator.</p>
 </div>
 {% endblock %}

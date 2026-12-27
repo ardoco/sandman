@@ -1,7 +1,7 @@
 import { cmd, Ctx, hasToken, saveToken, SettingsInput, SettingsView } from "../api";
 import { t } from "../i18n";
 import { dashboardUrl } from "../logic";
-import { badge, clear, collapsible, field, h, icon, select, showError, toast } from "./dom";
+import { clear, collapsible, field, h, icon, select, showError, toast } from "./dom";
 import { keyField } from "./keyfield";
 import { secretsBox } from "./secrets";
 
@@ -11,9 +11,11 @@ export async function renderSettings(root: HTMLElement, ctx: Ctx): Promise<void>
   const cli = h("input", { type: "text", class: "mono", value: p.cliCommand ?? "", placeholder: t("settings.cliPlaceholder") });
   const msg = h("div", {});
   const openExt = (u: string) => cmd("open_external", { url: u }).catch((e) => showError(msg, e));
+  const saveBtn = h("button", { type: "submit" }, icon("check"), t("common.save"));
 
   const save = async (extra?: () => Promise<void>) => {
     clear(msg);
+    saveBtn.disabled = true;
     try {
       if (token.value) {
         const r = await saveToken(p.id, token.value.trim());
@@ -23,18 +25,17 @@ export async function renderSettings(root: HTMLElement, ctx: Ctx): Promise<void>
       await cmd("save_project", { project: { ...p, cliCommand: cli.value || undefined } });
       await extra?.();
       toast(t("common.saved"), "ok");
-    } catch (e) { showError(msg, e); }
+    } catch (e) {
+      showError(msg, e);
+    } finally {
+      saveBtn.disabled = false;
+    }
   };
 
   const connectionCard = h(
     "section",
     { class: "card stack" },
-    h(
-      "div",
-      { class: "row-between" },
-      h("h3", {}, t("settings.connection")),
-      badge(t(`mode.${p.mode}`), p.mode === "local" ? "info" : "neutral"),
-    ),
+    h("h3", {}, t("settings.connection")),
     h("p", { class: "muted mono" }, t("settings.projectLine", { mode: t(`mode.${p.mode}`), url: p.url })),
     field(t("common.token"), token, t("common.keychainHint")),
     field(t("settings.cliCommand"), cli),
@@ -95,12 +96,20 @@ export async function renderSettings(root: HTMLElement, ctx: Ctx): Promise<void>
     ),
   );
 
-  clear(
-    root,
+  const form = h(
+    "form",
+    {
+      class: "stack",
+      onsubmit: (ev: Event) => {
+        ev.preventDefault();
+        void save(keys);
+      },
+    },
     connectionCard,
     ...localSections,
     msg,
-    h("div", { class: "row" }, h("button", { type: "button", onclick: () => void save(keys) }, icon("check"), t("common.save"))),
-    linksCard,
+    h("div", { class: "row" }, saveBtn),
   );
+
+  clear(root, form, linksCard);
 }

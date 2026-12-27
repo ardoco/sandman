@@ -85,19 +85,99 @@ export function clear(el: Element, ...children: Child[]): void {
   el.replaceChildren(...children.filter((c): c is Node | string => c !== null && c !== undefined && c !== false).map((c) => (typeof c === "string" ? document.createTextNode(c) : c)));
 }
 
+export function trapFocus(container: HTMLElement): () => void {
+  const selector = 'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
+  const getFocusable = () =>
+    [...container.querySelectorAll<HTMLElement>(selector)].filter((el) => !el.closest("[hidden]") && el.tabIndex !== -1);
+  const onKeyDown = (ev: KeyboardEvent) => {
+    if (ev.key !== "Tab") return;
+    const focusables = getFocusable();
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+    if (ev.shiftKey) {
+      if (!active || active === first || !container.contains(active)) {
+        ev.preventDefault();
+        last.focus();
+      }
+    } else if (!active || active === last || !container.contains(active)) {
+      ev.preventDefault();
+      first.focus();
+    }
+  };
+  container.addEventListener("keydown", onKeyDown);
+  return () => container.removeEventListener("keydown", onKeyDown);
+}
+
+export function bindSlashFocus(input: HTMLInputElement): () => void {
+  const onKey = (ev: KeyboardEvent) => {
+    if (
+      ev.key === "/" &&
+      !ev.ctrlKey &&
+      !ev.metaKey &&
+      !ev.altKey &&
+      !(ev.target instanceof HTMLInputElement) &&
+      !(ev.target instanceof HTMLTextAreaElement) &&
+      !(ev.target instanceof HTMLSelectElement) &&
+      !(ev.target instanceof HTMLElement && ev.target.isContentEditable) &&
+      !document.querySelector(".modal")
+    ) {
+      ev.preventDefault();
+      input.focus();
+      input.select();
+    }
+  };
+  document.addEventListener("keydown", onKey);
+  return () => document.removeEventListener("keydown", onKey);
+}
+
+export function isMacPlatform(): boolean {
+  return typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+}
+
 export function table(headers: string[], rows: Child[][], onRow?: (i: number) => void, selectedIndex?: number): HTMLDivElement {
+  const rowEls: HTMLTableRowElement[] = [];
+  const tbody = h(
+    "tbody",
+    {},
+    ...rows.map((r, i) => {
+      const cls = [onRow ? "click" : "", selectedIndex === i ? "selected" : ""].filter(Boolean).join(" ");
+      const tr = h(
+        "tr",
+        {
+          ...(cls ? { class: cls } : {}),
+          ...(onRow
+            ? {
+              tabindex: "0",
+              "aria-selected": selectedIndex === i ? "true" : "false",
+              onclick: () => onRow(i),
+              onkeydown: (ev: KeyboardEvent) => {
+                if (ev.key === "Enter" || ev.key === " ") {
+                  ev.preventDefault();
+                  onRow(i);
+                } else if (ev.key === "ArrowDown") {
+                  ev.preventDefault();
+                  rowEls[i + 1]?.focus();
+                } else if (ev.key === "ArrowUp") {
+                  ev.preventDefault();
+                  rowEls[i - 1]?.focus();
+                }
+              },
+            }
+            : {}),
+        },
+        ...r.map((c) => h("td", {}, c)),
+      );
+      rowEls.push(tr);
+      return tr;
+    }),
+  );
   const tbl = h(
     "table",
     {},
     h("thead", {}, h("tr", {}, ...headers.map((hd) => h("th", {}, hd)))),
-    h(
-      "tbody",
-      {},
-      ...rows.map((r, i) => {
-        const cls = [onRow ? "click" : "", selectedIndex === i ? "selected" : ""].filter(Boolean).join(" ");
-        return h("tr", { ...(cls ? { class: cls } : {}), ...(onRow ? { onclick: () => onRow(i) } : {}) }, ...r.map((c) => h("td", {}, c)));
-      }),
-    ),
+    tbody,
   );
   return h("div", { class: "table-wrap" }, tbl);
 }
@@ -204,7 +284,9 @@ export function confirmDialog(
   return new Promise((resolve) => {
     const prev = document.activeElement as HTMLElement | null;
     const titleId = `dlg-${Math.random().toString(36).slice(2, 9)}`;
+    let untrap: (() => void) | undefined;
     const finish = (val: boolean) => {
+      untrap?.();
       document.removeEventListener("keydown", onKey);
       backdrop.remove();
       prev?.focus?.();
@@ -223,6 +305,7 @@ export function confirmDialog(
       h("div", { class: "dialog-actions" }, cancelBtn, okBtn),
     );
     const backdrop = h("div", { class: "modal", onclick: () => finish(false) }, dlg);
+    untrap = trapFocus(dlg);
     document.addEventListener("keydown", onKey);
     document.body.append(backdrop);
     (danger ? cancelBtn : okBtn).focus();
@@ -240,7 +323,9 @@ export function promptDialog(
     const prev = document.activeElement as HTMLElement | null;
     const titleId = `dlg-${Math.random().toString(36).slice(2, 9)}`;
     const input = h("input", { type: "text", value: initialValue });
+    let untrap: (() => void) | undefined;
     const finish = (val: string | null) => {
+      untrap?.();
       document.removeEventListener("keydown", onKey);
       backdrop.remove();
       prev?.focus?.();
@@ -267,6 +352,7 @@ export function promptDialog(
       form,
     );
     const backdrop = h("div", { class: "modal", onclick: () => finish(null) }, dlg);
+    untrap = trapFocus(dlg);
     document.addEventListener("keydown", onKey);
     document.body.append(backdrop);
     input.focus();

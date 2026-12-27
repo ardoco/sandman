@@ -2,7 +2,7 @@ import { formatNumber, Key, t } from "../i18n";
 import { cmd, Ctx } from "../api";
 import { CLASS_KINDS, classView, ClassFilter, ClassScan, ClassView, editList, initialOpen, setEdit, unreviewedMessage } from "../logic";
 import { isPreviewMode } from "../previewMock";
-import { badge, clear, collapsible, emptyState, h, icon, select, showError, toast } from "./dom";
+import { badge, bindSlashFocus, clear, collapsible, emptyState, h, icon, select, showError, toast } from "./dom";
 
 export const shared: { dir: string } = { dir: "" };
 
@@ -11,7 +11,7 @@ interface Preview { block: string; diff: string; written: boolean; warnings: str
 const KIND_COLOR: Record<string, string> = {
   requirements: "var(--layer-req)",
   "architecture-doc": "var(--layer-arch)",
-  "architecture-model": "var(--layer-arch)",
+  "architecture-model": "var(--layer-arch-model)",
   documentation: "var(--layer-doc)",
   code: "var(--layer-code)",
   test: "var(--layer-test)",
@@ -40,8 +40,10 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
   const distSlot = h("div", {});
   const tree = h("div", { class: "ctree", role: "tree" });
   const yamlSlot = h("div", {});
-  const stickySlot = h("div", {});
+  const stickySlot = h("div", { class: "sticky-bar", hidden: true });
   const search = h("input", { type: "search", class: "wide", placeholder: t("class.search") });
+
+  let setFilter: (next: ClassFilter) => void = () => undefined;
 
   const choose = async () => {
     const p = await cmd<string | null>("pick_folder");
@@ -56,6 +58,7 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
       clear(distSlot);
       clear(yamlSlot);
       clear(stickySlot);
+      stickySlot.hidden = true;
       clear(
         tree,
         emptyState(
@@ -72,9 +75,11 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
       edits = new Map();
       open = initialOpen(scan!.rows);
       preview = undefined;
+      stickySlot.hidden = false;
       draw();
     } catch (e) {
       scan = undefined;
+      stickySlot.hidden = true;
       clear(tree);
       clear(distSlot);
       showError(msg, e, () => void load());
@@ -158,7 +163,12 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
       },
       toggle,
       icon(r.type === "dir" ? "folder" : "file"),
-      h("span", { class: "cpath" }, r.type === "dir" ? `${r.name}/` : r.name),
+      h(
+        "span",
+        { class: "cpath-wrap" },
+        h("span", { class: "cpath" }, r.type === "dir" ? `${r.name}/` : r.name),
+        r.reason ? h("span", { class: "crow-reason" }, r.reason) : null,
+      ),
       r.stillWeak ? badge(t("class.needsReviewBadge"), "warn") : null,
       who ? h("span", { class: "muted" }, who) : null,
       r.type === "dir" ? h("span", { class: "muted tabular" }, t(r.files === 1 ? "class.filesOne" : "class.filesMany", { n: formatNumber(r.files) })) : null,
@@ -171,17 +181,38 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
   function draw(): void {
     if (!scan) return;
     const left = scan.files.filter((f) => f.weak && ![...edits.keys()].some((e) => f.path === e || f.path.startsWith(`${e}/`)));
+    const hasUnreviewed = scan.review.weak > 0 && left.length > 0 && !scan.review.reviewed;
     clear(
       head,
-      h(
-        "div",
-        { class: "muted" },
-        t("class.head", {
-          count: formatNumber(scan.fileCount),
-          version: scan.classifierVersion,
-          review: scan.review.weak === 0 ? t("class.reviewNothing") : left.length === 0 ? t("class.reviewHandled") : scan.review.reviewed ? t("class.reviewDone") : unreviewedMessage(left),
-        }),
-      ),
+      hasUnreviewed
+        ? h(
+          "div",
+          { class: "alert alert-warn", role: "status" },
+          icon("findings"),
+          h(
+            "div",
+            { class: "alert-body" },
+            t("class.head", {
+              count: formatNumber(scan.fileCount),
+              version: scan.classifierVersion,
+              review: unreviewedMessage(left),
+            }),
+          ),
+          h(
+            "div",
+            { class: "alert-actions" },
+            h("button", { type: "button", class: "secondary btn-sm", onclick: () => setFilter("weak") }, t("class.showUnreviewed")),
+          ),
+        )
+        : h(
+          "div",
+          { class: "muted" },
+          t("class.head", {
+            count: formatNumber(scan.fileCount),
+            version: scan.classifierVersion,
+            review: scan.review.weak === 0 ? t("class.reviewNothing") : left.length === 0 ? t("class.reviewHandled") : t("class.reviewDone"),
+          }),
+        ),
       ...scan.warnings.map((w) => h("div", { class: "alert alert-warn" }, icon("findings"), h("div", { class: "alert-body" }, w))),
     );
     drawDistribution();
@@ -206,19 +237,16 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
       ),
     );
 
+    const unsavedLabel = n === 1 ? t("class.unsavedChangesOne") : t("class.unsavedChangesMany", { count: formatNumber(n) });
     clear(
       stickySlot,
+      n > 0 ? badge(unsavedLabel, "info") : h("span", { class: "muted" }, t("class.noChanges")),
       h(
         "div",
-        { class: "sticky-bar" },
-        n > 0 ? badge(t("class.unsavedChanges", { count: formatNumber(n) }), "info") : h("span", { class: "muted" }, t("class.noChanges")),
-        h(
-          "div",
-          { class: "row" },
-          h("button", { type: "button", class: "secondary", disabled: !n, onclick: () => { edits = new Map(); preview = undefined; draw(); } }, t("class.reset")),
-          h("button", { type: "button", class: "secondary", disabled: !n, onclick: () => void save(false) }, t("common.save")),
-          h("button", { type: "button", disabled: !n, onclick: () => void save(true) }, t("class.saveGo"), icon("arrow-right")),
-        ),
+        { class: "row" },
+        h("button", { type: "button", class: "secondary", disabled: !n, onclick: () => { edits = new Map(); preview = undefined; draw(); } }, t("class.reset")),
+        h("button", { type: "button", class: "secondary", disabled: !n, onclick: () => void save(false) }, t("common.save")),
+        h("button", { type: "button", disabled: !n, onclick: () => void save(true) }, t("class.saveGo"), icon("arrow-right")),
       ),
     );
   }
@@ -241,8 +269,7 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
     try {
       const r = await call(true);
       toast(t(r.written ? "class.savedYaml" : "class.nothingToWrite"), r.written ? "ok" : "info");
-      if (isPreviewMode() && !shared.dir) shared.dir = "/Users/dev/repos/mediastore";
-  await load();
+      await load();
       if (next) ctx.go("Ingest");
     } catch (e) { showError(msg, e); }
   }
@@ -263,13 +290,7 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
     else if (ev.key === "Enter") { ev.preventDefault(); el.querySelector("select")?.focus(); }
   });
 
-  const onSlash = (ev: KeyboardEvent) => {
-    if (ev.key === "/" && !(ev.target instanceof HTMLInputElement) && !(ev.target instanceof HTMLTextAreaElement) && !(ev.target instanceof HTMLSelectElement)) {
-      ev.preventDefault();
-      search.focus();
-    }
-  };
-  document.addEventListener("keydown", onSlash);
+  const unbindSlash = bindSlashFocus(search);
 
   const filterButtons: [ClassFilter, HTMLButtonElement][] = (
     [
@@ -281,14 +302,22 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
     val,
     h("button", {
       type: "button",
+      role: "tab",
+      "aria-selected": val === filter ? "true" : "false",
       class: val === filter ? "active" : "",
-      onclick: () => {
-        filter = val;
-        filterButtons.forEach(([v, btn]) => btn.classList.toggle("active", v === filter));
-        draw();
-      },
+      onclick: () => setFilter(val),
     }, t(key)),
   ]);
+
+  setFilter = (next: ClassFilter) => {
+    filter = next;
+    filterButtons.forEach(([v, btn]) => {
+      const active = v === filter;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", active ? "true" : "false");
+    });
+    draw();
+  };
 
   const toolbar = h(
     "div",
@@ -323,5 +352,5 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
 
   if (isPreviewMode() && !shared.dir) shared.dir = "/Users/dev/repos/mediastore";
   await load();
-  return () => { clearTimeout(timer); document.removeEventListener("keydown", onSlash); };
+  return () => { clearTimeout(timer); unbindSlash(); };
 }

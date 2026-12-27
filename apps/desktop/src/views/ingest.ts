@@ -2,7 +2,7 @@ import { t } from "../i18n";
 import { api, cmd, Ctx } from "../api";
 import { listenEvent } from "../events";
 import { classSummary, ClassScan, lastLines, needsReview, unreviewedMessage, workflowActive } from "../logic";
-import { autoRefresh, badge, clear, collapsible, field, h, icon, select, showError } from "./dom";
+import { autoRefresh, badge, clear, collapsible, field, h, icon, select, showError, trapFocus } from "./dom";
 import { shared } from "./classification";
 import { renderWorkflow } from "./workflows";
 
@@ -12,6 +12,7 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
   const id = ctx.project.id;
   let paths: string[] = [];
   let what = "folder";
+  let running = false;
   let followed: string | undefined;
   let stopFollow: (() => void) | undefined;
 
@@ -27,11 +28,29 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
   const progress = h("div", {});
   const msg = h("div", {});
   const summary = h("div", {});
+  const pickHint = h("small", { class: "muted" }, t("ingest.pickFirst"));
+  const pickFolderBtn = h("button", {
+    type: "button",
+    class: "btn-sm",
+    onclick: async () => { const p = await cmd<string | null>("pick_folder"); if (p) set([p], "folder"); },
+  }, icon("folder"), t("common.pickFolder"));
+  const pickFilesBtn = h("button", {
+    type: "button",
+    class: "secondary btn-sm",
+    onclick: async () => { const p = await cmd<string[]>("pick_files"); if (p.length) set(p, "files"); },
+  }, icon("file"), t("ingest.pickFiles"));
 
   const cli = () => ctx.project.cliCommand?.trim() || "uv run --project <checkout> sandman";
   const refreshPreview = () => {
     const m = paths.length === 1 && what === "folder" ? mode.value : paths.length ? "partial" : mode.value;
     clear(preview, `${cli()} ingest --project ${id} --mode ${m}${revision.value ? ` --revision=${revision.value}` : ""} -- ${paths.length === 1 ? paths[0] : "<staged files>"}`);
+  };
+
+  const syncSelectionState = () => {
+    const hasSelection = paths.length > 0;
+    pickFolderBtn.className = hasSelection ? "secondary btn-sm" : "btn-sm";
+    run.disabled = running || !hasSelection;
+    pickHint.hidden = hasSelection;
   };
 
   const set = (p: string[], kind: string) => {
@@ -42,6 +61,7 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
       h("div", { class: "row" }, badge(kind === "folder" ? t("ingest.pickedFolder") : t("ingest.pickedFiles", { count: p.length }), "info")),
       h("pre", {}, p.join("\n")),
     );
+    syncSelectionState();
     refreshPreview();
     void showSummary();
   };
@@ -82,7 +102,9 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
     return new Promise((resolve) => {
       const prev = document.activeElement as HTMLElement | null;
       const titleId = "dlg-ingest-review";
+      let untrap: (() => void) | undefined;
       const done = (v: "review" | "anyway" | "cancel") => {
+        untrap?.();
         document.removeEventListener("keydown", onEsc);
         backdrop.remove();
         prev?.focus?.();
@@ -106,6 +128,7 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
         ),
       );
       const backdrop = h("div", { class: "modal", onclick: () => done("cancel") }, dlg);
+      untrap = trapFocus(dlg);
       document.addEventListener("keydown", onEsc);
       document.body.append(backdrop);
       reviewBtn.focus();
@@ -118,6 +141,7 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
   const cancel = h("button", { type: "button", class: "secondary", hidden: true, onclick: () => void cmd("ingest_cancel", { projectId: id }) }, t("common.cancel"));
   const run = h("button", {
     type: "button",
+    disabled: true,
     onclick: async () => {
       clear(msg);
       if (!paths.length) return showError(msg, t("ingest.pickFirst"));
@@ -132,7 +156,8 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
         }
       } catch (e) { return showError(msg, e); }
 
-      run.disabled = true;
+      running = true;
+      syncSelectionState();
       clear(run, icon("ingest"), t("ingest.running"));
       cancel.hidden = false;
       clear(log);
@@ -147,15 +172,17 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
           showError(msg, t("ingest.cliFailed", { code, lines: lastLines((log.textContent ?? "").split("\n").filter(Boolean)) }));
         } else {
           log.append(`\n${t("common.done")}\n`);
+          workflowCard.hidden = false;
           follow(before);
         }
       } catch (e) {
         logDetails.open = true;
         showError(msg, e);
       }
-      run.disabled = false;
+      running = false;
       clear(run, icon("ingest"), t("ingest.run"));
       cancel.hidden = true;
+      syncSelectionState();
     },
   }, icon("ingest"), t("ingest.run"));
 
@@ -167,6 +194,7 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
   function follow(before: string | undefined): void {
     let tries = 0;
     followed = undefined;
+    workflowCard.hidden = false;
     stopFollow = autoRefresh(async () => {
       if (!followed) {
         const now = await latestId();
@@ -179,37 +207,32 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
     }, 2000);
   }
 
-  const sourceCard = h(
+  const mainCard = h(
     "section",
     { class: "card stack" },
     h(
       "div",
       { class: "row-between" },
       h("h3", {}, t("ingest.sourceTitle")),
-      h(
-        "div",
-        { class: "row" },
-        h("button", { type: "button", class: "secondary btn-sm", onclick: async () => { const p = await cmd<string | null>("pick_folder"); if (p) set([p], "folder"); } }, icon("folder"), t("common.pickFolder")),
-        h("button", { type: "button", class: "secondary btn-sm", onclick: async () => { const p = await cmd<string[]>("pick_files"); if (p.length) set(p, "files"); } }, icon("file"), t("ingest.pickFiles")),
-      ),
+      h("div", { class: "row" }, pickFolderBtn, pickFilesBtn),
     ),
     chosen,
     summary,
-  );
-
-  const optionsCard = h(
-    "section",
-    { class: "card stack" },
-    h("h3", {}, t("ingest.optionsTitle")),
-    field(t("ingest.mode"), mode, t("ingest.modeHint")),
-    field(t("ingest.revision"), revision),
-    h("div", { class: "row" }, run, cancel),
-    msg,
+    h(
+      "div",
+      { class: "section-divider stack" },
+      h("h3", {}, t("ingest.optionsTitle")),
+      field(t("ingest.mode"), mode, t("ingest.modeHint")),
+      field(t("ingest.revision"), revision),
+      h("div", { class: "row" }, run, cancel, pickHint),
+      h("small", { class: "muted" }, t("ingest.startsAfter")),
+      msg,
+    ),
   );
 
   const workflowCard = h(
     "section",
-    { class: "card stack" },
+    { class: "card stack", hidden: true },
     h("h3", {}, t("ingest.workflow")),
     progress,
   );
@@ -221,13 +244,17 @@ export async function renderIngest(root: HTMLElement, ctx: Ctx): Promise<() => v
       { class: "page-header" },
       h("div", { class: "page-header-text" }, h("h1", {}, t("ingest.title")), h("p", { class: "page-subtitle" }, t("ingest.subtitle"))),
     ),
-    sourceCard,
-    optionsCard,
-    collapsible(t("ingest.command"), preview, false),
-    logDetails,
-    workflowCard,
+    h(
+      "div",
+      { class: "form-shell" },
+      mainCard,
+      collapsible(t("ingest.command"), preview, false),
+      logDetails,
+      workflowCard,
+    ),
   );
 
+  syncSelectionState();
   refreshPreview();
   const un = await listenEvent<string>("ingest-log", (line) => {
     log.append(line + "\n");

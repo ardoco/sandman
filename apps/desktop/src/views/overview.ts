@@ -1,8 +1,8 @@
 import { formatNumber, t } from "../i18n";
-import { api, cmd, Ctx, hasToken, saveToken, StackState } from "../api";
+import { api, cmd, Ctx, cypher, hasToken, saveToken, StackState } from "../api";
 import { stackLabel, totalFindings, workflowActive, workflowProgress } from "../logic";
-import { autoRefresh, badge, BadgeVariant, clear, h, icon, IconName, showError, toast } from "./dom";
-import { latestDetail, renderWorkflow } from "./workflows";
+import { autoRefresh, badge, BadgeVariant, clear, h, icon, IconName, isMacPlatform, showError, toast } from "./dom";
+import { latestDetail, renderWorkflow, workflowStatusLabel } from "./workflows";
 
 function wfBadgeVariant(status: string): BadgeVariant {
   if (status === "SUCCEEDED") return "ok";
@@ -141,12 +141,28 @@ function setupChecklist(ctx: Ctx, initialStack: StackState | null, onSaved: () =
   return { el, stop: unsub };
 }
 
-function quickAction(ic: IconName, title: string, desc: string, onclick: () => void): HTMLButtonElement {
+function formatSeverityBreakdown(counts: Record<string, number>): string {
+  const parts: string[] = [];
+  const err = counts.error ?? 0;
+  const warn = counts.warning ?? 0;
+  const info = counts.info ?? 0;
+  if (err > 0) parts.push(err === 1 ? t("overview.sevErrorOne") : t("overview.sevErrorMany", { n: formatNumber(err) }));
+  if (warn > 0) parts.push(warn === 1 ? t("overview.sevWarningOne") : t("overview.sevWarningMany", { n: formatNumber(warn) }));
+  if (info > 0) parts.push(info === 1 ? t("overview.sevInfoOne") : t("overview.sevInfoMany", { n: formatNumber(info) }));
+  return parts.length ? parts.join(" · ") : t("overview.allClear");
+}
+
+function quickAction(ic: IconName, title: string, desc: string, shortcut: string, onclick: () => void): HTMLButtonElement {
   return h(
     "button",
     { type: "button", class: "action-card", onclick },
     h("div", { class: "action-card-icon" }, icon(ic)),
-    h("div", { class: "action-card-text" }, h("span", { class: "action-card-title" }, title), h("span", { class: "action-card-desc" }, desc)),
+    h(
+      "div",
+      { class: "action-card-text" },
+      h("div", { class: "action-card-head" }, h("span", { class: "action-card-title" }, title), h("span", { class: "kbd-hint" }, shortcut)),
+      h("span", { class: "action-card-desc" }, desc),
+    ),
   );
 }
 
@@ -170,6 +186,7 @@ export async function renderOverview(root: HTMLElement, ctx: Ctx, stack: StackSt
   const kpiSlot = h("div", {});
   const workflowSlot = h("div", {});
   const errSlot = h("div", {});
+  const modSymbol = isMacPlatform() ? "⌘" : "Ctrl+";
 
   const quickActions = h(
     "section",
@@ -178,10 +195,10 @@ export async function renderOverview(root: HTMLElement, ctx: Ctx, stack: StackSt
     h(
       "div",
       { class: "action-grid" },
-      quickAction("ingest", t("overview.actionIngest"), t("overview.actionIngestDesc"), () => ctx.go("Ingest")),
-      quickAction("findings", t("overview.actionFindings"), t("overview.actionFindingsDesc"), () => ctx.go("Findings")),
-      quickAction("traceview", t("overview.actionTrace"), t("overview.actionTraceDesc"), () => ctx.go("Trace viewer")),
-      quickAction("ask", t("overview.actionAsk"), t("overview.actionAskDesc"), () => ctx.go("Ask")),
+      quickAction("ingest", t("overview.actionIngest"), t("overview.actionIngestDesc"), `${modSymbol}2`, () => ctx.go("Ingest")),
+      quickAction("findings", t("overview.actionFindings"), t("overview.actionFindingsDesc"), `${modSymbol}4`, () => ctx.go("Findings")),
+      quickAction("traceview", t("overview.actionTrace"), t("overview.actionTraceDesc"), `${modSymbol}6`, () => ctx.go("Trace viewer")),
+      quickAction("ask", t("overview.actionAsk"), t("overview.actionAskDesc"), `${modSymbol}7`, () => ctx.go("Ask")),
     ),
   );
 
@@ -202,12 +219,29 @@ export async function renderOverview(root: HTMLElement, ctx: Ctx, stack: StackSt
   async function load(): Promise<boolean> {
     clear(errSlot);
     try {
-      const f = await api(p.id, "GET", `/v1/projects/${p.id}/inconsistencies`, { limit: "1" });
+      const [f, wf, linkRes] = await Promise.all([
+        api(p.id, "GET", `/v1/projects/${p.id}/inconsistencies`, { limit: "1" }),
+        latestDetail(p.id),
+        cypher(p.id, "MATCH (l:TraceLink {projectId: $projectId, active: true}) RETURN l.status AS status, count(l) AS count", {}, 10).catch(() => null),
+      ]);
       const counts: Record<string, number> = f.counts ?? {};
       const total = totalFindings(counts);
-      const critical = (counts.error ?? 0) + (counts.warning ?? 0);
-      const wf = await latestDetail(p.id);
       const wfProg = wf ? workflowProgress(wf) : null;
+
+      let confirmedLinks = 0;
+      let candidateLinks = 0;
+      let totalLinks = 0;
+      if (linkRes?.rows) {
+        for (const row of linkRes.rows) {
+          const st = String(row[0] ?? "");
+          const cnt = Number(row[1] ?? 0);
+          if (!Number.isNaN(cnt)) {
+            if (st === "confirmed") confirmedLinks += cnt;
+            else if (st === "candidate") candidateLinks += cnt;
+            if (st !== "rejected") totalLinks += cnt;
+          }
+        }
+      }
 
       clear(
         kpiSlot,
@@ -215,25 +249,25 @@ export async function renderOverview(root: HTMLElement, ctx: Ctx, stack: StackSt
           "div",
           { class: "kpi-grid" },
           h(
-            "div",
-            { class: "kpi-card" },
-            h("span", { class: "kpi-label" }, t("overview.kpiFindings")),
+            "button",
+            { type: "button", class: "kpi-card", onclick: () => ctx.go("Findings") },
+            h("div", { class: "kpi-card-head" }, h("span", { class: "kpi-label" }, t("overview.kpiFindings")), icon("arrow-right")),
             h("span", { class: "kpi-value" }, formatNumber(total)),
-            h("span", { class: "kpi-sub" }, total === 0 ? t("overview.allClear") : Object.entries(counts).map(([k, v]) => `${k}: ${v}`).join(" · ")),
+            h("span", { class: "kpi-sub" }, formatSeverityBreakdown(counts)),
           ),
           h(
-            "div",
-            { class: "kpi-card" },
-            h("span", { class: "kpi-label" }, t("overview.kpiCritical")),
-            h("span", { class: "kpi-value" }, formatNumber(critical)),
-            h("span", { class: "kpi-sub" }, critical > 0 ? badge(t("overview.openCount", { n: formatNumber(critical) }), counts.error ? "bad" : "warn") : badge(t("overview.allClear"), "ok")),
+            "button",
+            { type: "button", class: "kpi-card", onclick: () => ctx.go("Trace links") },
+            h("div", { class: "kpi-card-head" }, h("span", { class: "kpi-label" }, t("overview.kpiLinks")), icon("arrow-right")),
+            h("span", { class: "kpi-value" }, formatNumber(totalLinks)),
+            h("span", { class: "kpi-sub" }, totalLinks > 0 ? t("overview.linksBreakdown", { confirmed: formatNumber(confirmedLinks), candidate: formatNumber(candidateLinks) }) : t("overview.noLinksYet")),
           ),
           h(
-            "div",
-            { class: "kpi-card" },
-            h("span", { class: "kpi-label" }, t("overview.kpiWorkflow")),
-            h("div", { class: "row" }, wf ? badge(wf.status, wfBadgeVariant(wf.status)) : h("span", { class: "kpi-value" }, "—")),
-            h("span", { class: "kpi-sub" }, wf && wfProg ? t("workflows.line", { id: wf.id, status: wf.status, done: wfProg.done, total: wfProg.total }) : t("overview.noWorkflowYet")),
+            "button",
+            { type: "button", class: "kpi-card", onclick: () => ctx.go("Workflows") },
+            h("div", { class: "kpi-card-head" }, h("span", { class: "kpi-label" }, t("overview.kpiWorkflow")), icon("arrow-right")),
+            h("div", { class: "row" }, wf ? badge(workflowStatusLabel(String(wf.status)), wfBadgeVariant(String(wf.status))) : h("span", { class: "kpi-value" }, "—")),
+            h("span", { class: "kpi-sub mono" }, wf && wfProg ? `${wf.id} · ${t("workflows.stepsCount", { done: wfProg.done, total: wfProg.total })}` : t("overview.noWorkflowYet")),
           ),
         ),
       );

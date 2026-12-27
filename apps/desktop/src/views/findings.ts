@@ -1,7 +1,7 @@
-import { Key, t } from "../i18n";
+import { formatNumber, Key, t } from "../i18n";
 import { api, ApiError, Ctx } from "../api";
 import { needsCause } from "../logic";
-import { badge, BadgeVariant, clear, collapsible, emptyState, field, fmt, h, icon, jsonView, select, showError, table } from "./dom";
+import { badge, BadgeVariant, bindSlashFocus, clear, collapsible, emptyState, field, fmt, h, icon, jsonView, select, showError, table } from "./dom";
 
 const STATUS_OPTIONS: [string, Key][] = [
   ["OPEN,REOPENED", "findings.openAndReopened"],
@@ -33,7 +33,7 @@ function severityVariant(sev: string): BadgeVariant {
 }
 
 function statusVariant(st: string): BadgeVariant {
-  if (st === "OPEN" || st === "REOPENED") return "warn";
+  if (st === "REOPENED") return "info";
   if (st === "RESOLVED" || st === "ACCEPTED") return "ok";
   return "neutral";
 }
@@ -53,14 +53,23 @@ function transitionLabel(to: string): string {
   return valid.includes(to) ? t(`findings.transition.${to}` as Key) : to;
 }
 
-export async function renderFindings(root: HTMLElement, ctx: Ctx): Promise<void> {
+export async function renderFindings(root: HTMLElement, ctx: Ctx): Promise<() => void> {
   const id = ctx.project.id;
   const status = select(STATUS_OPTIONS.map(([v, k]) => [v, t(k)]), "OPEN,REOPENED");
+  status.setAttribute("aria-label", t("common.status"));
   const severity = select(SEVERITY_OPTIONS.map(([v, k]) => [v, t(k)]), "");
+  severity.setAttribute("aria-label", t("common.severity"));
+  const quickSearch = h("input", {
+    type: "search",
+    class: "filter-toolbar-search",
+    placeholder: t("findings.searchPlaceholder"),
+    "aria-label": t("findings.searchPlaceholder"),
+  });
+  const countSlot = h("span", { class: "filter-toolbar-count" });
 
   const list = h("div", { class: "stack" });
   const more = h("div", {});
-  const inspector = h("aside", { class: "inspector-panel" });
+  const inspector = h("aside", { class: "inspector-panel inspector-split" });
 
   let items: any[] = [];
   let cursor: string | undefined;
@@ -68,14 +77,17 @@ export async function renderFindings(root: HTMLElement, ctx: Ctx): Promise<void>
 
   const filterBar = h(
     "div",
-    { class: "card row-end" },
-    field(t("common.status"), status),
-    field(t("common.severity"), severity),
-    h("button", { type: "button", onclick: () => void load(true) }, icon("filter"), t("common.apply")),
+    { class: "filter-toolbar" },
+    status,
+    severity,
+    quickSearch,
+    countSlot,
   );
 
   status.addEventListener("change", () => void load(true));
   severity.addEventListener("change", () => void load(true));
+  quickSearch.addEventListener("input", () => renderTable());
+  const unbindSlash = bindSlashFocus(quickSearch);
 
   clear(
     root,
@@ -90,27 +102,44 @@ export async function renderFindings(root: HTMLElement, ctx: Ctx): Promise<void>
   );
 
   function renderInspectorEmpty(): void {
-    clear(inspector, emptyState("findings", t("findings.selectPrompt"), t("findings.selectPromptDesc")));
+    clear(inspector, h("div", { class: "inspector-body" }, emptyState("findings", t("findings.selectPrompt"), t("findings.selectPromptDesc"))));
+  }
+
+  function filteredItems(): any[] {
+    const q = quickSearch.value.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((i) =>
+      `${fmt(i.title)} ${fmt(i.type)} ${fmt(i.severity)} ${fmt(i.status)}`.toLowerCase().includes(q),
+    );
   }
 
   function renderTable(): void {
-    if (!items.length) {
+    const visible = filteredItems();
+    const q = quickSearch.value.trim();
+    const countText = q
+      ? t("findings.countFiltered", { shown: formatNumber(visible.length), total: formatNumber(items.length) })
+      : items.length === 1
+        ? t("findings.countOne")
+        : t("findings.countMany", { n: formatNumber(items.length) });
+    clear(countSlot, badge(countText, "neutral"));
+
+    if (!visible.length) {
       clear(list, emptyState("findings", t("findings.none"), t("findings.noneDesc")));
       return;
     }
-    const selIdx = items.findIndex((i) => i.id === selectedId);
+    const selIdx = visible.findIndex((i) => i.id === selectedId);
     clear(
       list,
       table(
         [t("common.severity"), t("common.status"), t("common.type"), t("common.title")],
-        items.map((i) => [
+        visible.map((i) => [
           badge(severityLabel(String(i.severity)), severityVariant(String(i.severity))),
           badge(statusLabel(String(i.status)), statusVariant(String(i.status))),
-          h("span", { class: "mono muted" }, fmt(i.type)),
+          h("span", { class: "mono muted nowrap" }, fmt(i.type)),
           h("strong", {}, fmt(i.title)),
         ]),
         (n) => {
-          selectedId = items[n].id;
+          selectedId = visible[n].id;
           renderTable();
           void show(selectedId!);
         },
@@ -144,7 +173,7 @@ export async function renderFindings(root: HTMLElement, ctx: Ctx): Promise<void>
   }
 
   async function show(fid: string): Promise<void> {
-    clear(inspector, h("p", { class: "muted" }, t("findings.loading")));
+    clear(inspector, h("div", { class: "inspector-body" }, h("p", { class: "muted" }, t("findings.loading"))));
     try {
       const d = await api(id, "GET", `/v1/inconsistencies/${fid}`);
       const reason = h("input", { type: "text", class: "flex-1", placeholder: t("findings.reasonPlaceholder") });
@@ -176,19 +205,20 @@ export async function renderFindings(root: HTMLElement, ctx: Ctx): Promise<void>
         },
       }, transitionLabel(to)));
 
-      const involvedEls = (d.involved ?? []).map((v: any) =>
-        h(
+      const involvedEls = (d.involved ?? []).map((v: any) => {
+        const loc = v.element ? `${v.element.artifactPath ?? ""}${v.element.startLine ? `:${v.element.startLine}` : ""}` : "";
+        return h(
           "div",
           { class: "involved-item stack-sm" },
           h("div", { class: "row-between" }, h("strong", {}, fmt(v.element?.name ?? v.traceLink?.id)), badge(fmt(v.role), "neutral")),
-          v.element
-            ? h("pre", {}, `${v.element.artifactPath}${v.element.startLine ? ":" + v.element.startLine : ""}${v.element.excerpt ? `\n${v.element.excerpt}` : ""}`)
-            : null,
-        ),
-      );
+          loc ? h("div", { class: "involved-path", title: loc }, loc) : null,
+          v.element?.excerpt ? h("pre", {}, String(v.element.excerpt)) : null,
+        );
+      });
 
-      clear(
-        inspector,
+      const bodyEl = h(
+        "div",
+        { class: "inspector-body" },
         h(
           "div",
           { class: "stack-sm" },
@@ -213,23 +243,28 @@ export async function renderFindings(root: HTMLElement, ctx: Ctx): Promise<void>
             false,
           )
           : null,
-        buttons.length
-          ? h(
-            "div",
-            { class: "section-divider stack" },
-            h("h4", {}, t("findings.actions")),
-            field(t("findings.causeLabel"), cause),
-            field(t("common.reason"), reason),
-            h("div", { class: "row" }, ...buttons),
-            msg,
-          )
-          : null,
       );
+
+      const footerEl = buttons.length
+        ? h(
+          "div",
+          { class: "inspector-footer" },
+          h("h4", {}, t("findings.actions")),
+          field(t("findings.causeLabel"), cause),
+          field(t("common.reason"), reason),
+          h("div", { class: "row" }, ...buttons),
+          msg,
+        )
+        : null;
+
+      clear(inspector, bodyEl, footerEl);
     } catch (e) {
-      clear(inspector);
-      showError(inspector, e, () => void show(fid));
+      const errWrap = h("div", { class: "inspector-body" });
+      showError(errWrap, e, () => void show(fid));
+      clear(inspector, errWrap);
     }
   }
 
   await load(true);
+  return () => unbindSlash();
 }

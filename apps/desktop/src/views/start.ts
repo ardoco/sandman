@@ -26,8 +26,8 @@ export async function renderStart(root: HTMLElement, open: (p: Project) => void)
     Token: field(t("common.token"), connectToken, t("start.tokenHint")),
   };
 
-  const tabPass = h("button", { type: "button", onclick: () => setMode("password") }, t("start.modePassword"));
-  const tabTok = h("button", { type: "button", onclick: () => setMode("token") }, t("start.modeToken"));
+  const tabPass = h("button", { type: "button", role: "tab", onclick: () => setMode("password") }, t("start.modePassword"));
+  const tabTok = h("button", { type: "button", role: "tab", onclick: () => setMode("token") }, t("start.modeToken"));
   const modeSwitch = h("div", { class: "segmented", role: "tablist" }, tabPass, tabTok);
 
   const setMode = (m: LoginMode) => {
@@ -37,6 +37,8 @@ export async function renderStart(root: HTMLElement, open: (p: Project) => void)
     for (const [name, el] of Object.entries(fields)) el.hidden = !shown.includes(name);
     tabPass.classList.toggle("active", loginMode === "password");
     tabTok.classList.toggle("active", loginMode === "token");
+    tabPass.setAttribute("aria-selected", loginMode === "password" ? "true" : "false");
+    tabTok.setAttribute("aria-selected", loginMode === "token" ? "true" : "false");
   };
   setMode(loginMode);
 
@@ -98,12 +100,7 @@ export async function renderStart(root: HTMLElement, open: (p: Project) => void)
       h("h3", {}, t("start.localTitle")),
       h("p", { class: "muted" }, t("start.localSubtitle")),
     ),
-    h(
-      "div",
-      { class: "row" },
-      localBtn,
-      h("button", { type: "button", class: "ghost", onclick: () => void wizard(root, open, () => void renderStart(root, open)) }, icon("plus"), t("start.newProject")),
-    ),
+    h("div", { class: "row" }, localBtn),
   );
 
   async function load(): Promise<void> {
@@ -184,12 +181,9 @@ export async function renderStart(root: HTMLElement, open: (p: Project) => void)
           "div",
           {
             class: "project-card",
-            tabindex: "0",
-            role: "button",
-            onclick: () => open(p),
-            onkeydown: (ev: KeyboardEvent) => {
-              if (ev.target !== card) return;
-              if (ev.key === "Enter" || ev.key === " ") { ev.preventDefault(); open(p); }
+            onclick: (ev: Event) => {
+              if ((ev.target as HTMLElement | null)?.closest("button, input, a")) return;
+              open(p);
             },
           },
           h(
@@ -201,19 +195,19 @@ export async function renderStart(root: HTMLElement, open: (p: Project) => void)
               h(
                 "div",
                 { class: "project-card-title" },
-                h("strong", {}, p.name),
+                h("button", { type: "button", class: "project-title-btn", onclick: () => open(p) }, p.name),
                 badge(t(`mode.${p.mode}`), p.mode === "local" ? "info" : "neutral"),
-                needsTok ? badge(t("start.tokenMissing"), "warn") : badge(t("start.tokenSet"), "ok"),
+                needsTok ? badge(t("start.tokenMissing"), "warn") : badge(t("start.tokenSet"), "neutral"),
               ),
               h("div", { class: "project-card-meta mono" }, subtitle),
             ),
             h(
               "div",
-              { class: "project-card-actions", onclick: (e: Event) => e.stopPropagation() },
+              { class: "project-card-actions" },
               needsTok
                 ? h("button", { type: "button", class: "secondary btn-sm", onclick: toggleTokenForm }, t("start.tokenNeeded"))
                 : null,
-              h("button", { type: "button", class: "btn-sm", onclick: () => open(p) }, t("start.open")),
+              h("button", { type: "button", class: "secondary btn-sm", onclick: () => open(p) }, t("start.open")),
               h("button", {
                 type: "button",
                 class: "ghost icon-btn",

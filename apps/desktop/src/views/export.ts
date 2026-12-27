@@ -109,8 +109,6 @@ export async function renderExport(root: HTMLElement, ctx: Ctx): Promise<void> {
       { class: "page-header" },
       h("div", { class: "page-header-text" }, h("h1", {}, t("export.title")), h("p", { class: "page-subtitle" }, t("export.subtitle"))),
     ),
-    errSlot,
-    block("tracelinks"),
-    block("findings"),
+    h("div", { class: "form-shell" }, errSlot, block("tracelinks"), block("findings")),
   );
 }

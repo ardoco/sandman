@@ -1,7 +1,9 @@
-import { Key, t } from "../i18n";
+import { formatNumber, Key, t } from "../i18n";
 import { api, Ctx, cypher } from "../api";
 import { reviewable } from "../logic";
-import { badge, BadgeVariant, clear, emptyState, field, fmt, h, icon, select, showError, table, toast } from "./dom";
+import { badge, BadgeVariant, bindSlashFocus, clear, emptyState, fmt, h, icon, select, showError, table, toast } from "./dom";
+
+const APPROACHES_QUERY = "MATCH (l:TraceLink {projectId: $projectId, active: true}) RETURN DISTINCT l.approach AS approach ORDER BY approach";
 
 const LINK_STATUSES = ["candidate", "confirmed", "rejected"] as const;
 const STEP = 200;
@@ -27,28 +29,44 @@ function formatConfidence(raw: unknown): string {
   return Number.isNaN(n) ? "—" : n.toFixed(2);
 }
 
-export async function renderLinks(root: HTMLElement, ctx: Ctx): Promise<void> {
+export async function renderLinks(root: HTMLElement, ctx: Ctx): Promise<() => void> {
   const id = ctx.project.id;
   const status = select([
     ["", t("links.allStatuses")],
     ...LINK_STATUSES.map((s): [string, string] => [s, t(`common.${s}` as Key)]),
   ], "");
-  const approach = h("input", { type: "text", placeholder: t("links.approachPlaceholder") });
+  status.setAttribute("aria-label", t("common.status"));
+
+  const approach = select([["", t("links.allApproaches")]], "");
+  approach.setAttribute("aria-label", t("common.approach"));
+
+  const quickSearch = h("input", {
+    type: "search",
+    class: "filter-toolbar-search",
+    placeholder: t("links.searchPlaceholder"),
+    "aria-label": t("links.searchPlaceholder"),
+  });
+  const countSlot = h("span", { class: "filter-toolbar-count" });
+
   const list = h("div", { class: "stack" });
   const more = h("div", {});
   const msg = h("div", {});
   let limit = STEP;
+  let allRows: unknown[][] = [];
 
   const apply = () => { limit = STEP; void load(); };
   status.addEventListener("change", apply);
-  approach.addEventListener("keydown", (e) => { if (e.key === "Enter") apply(); });
+  approach.addEventListener("change", apply);
+  quickSearch.addEventListener("input", () => drawTable());
+  const unbindSlash = bindSlashFocus(quickSearch);
 
   const filterBar = h(
     "div",
-    { class: "card row-end" },
-    field(t("common.status"), status),
-    field(t("common.approach"), approach),
-    h("button", { type: "button", onclick: apply }, icon("filter"), t("common.apply")),
+    { class: "filter-toolbar" },
+    status,
+    approach,
+    quickSearch,
+    countSlot,
   );
 
   clear(
@@ -64,6 +82,13 @@ export async function renderLinks(root: HTMLElement, ctx: Ctx): Promise<void> {
     list,
     more,
   );
+
+  void cypher(id, APPROACHES_QUERY).then((res) => {
+    const names = res.rows.map((row) => String(row[0] ?? "")).filter(Boolean);
+    const cur = approach.value;
+    clear(approach, h("option", { value: "" }, t("links.allApproaches")), ...names.map((a) => h("option", { value: a }, a)));
+    approach.value = cur;
+  }).catch(() => undefined);
 
   function reviewCell(linkId: string, approachVal: string): HTMLElement {
     if (!reviewable(approachVal)) {
@@ -134,6 +159,37 @@ export async function renderLinks(root: HTMLElement, ctx: Ctx): Promise<void> {
     return container;
   }
 
+  function drawTable(): void {
+    const q = quickSearch.value.trim().toLowerCase();
+    const visible = q
+      ? allRows.filter((row) => `${fmt(row[1])} ${fmt(row[2])} ${fmt(row[3])} ${fmt(row[5])} ${fmt(row[6])}`.toLowerCase().includes(q))
+      : allRows;
+    const countText = q
+      ? t("links.countFiltered", { shown: formatNumber(visible.length), total: formatNumber(allRows.length) })
+      : allRows.length === 1
+        ? t("links.countOne")
+        : t("links.countMany", { n: formatNumber(allRows.length) });
+    clear(countSlot, badge(countText, "neutral"));
+
+    clear(
+      list,
+      visible.length
+        ? table(
+          [t("common.status"), t("common.approach"), t("links.colType"), t("links.colConf"), t("links.colSource"), t("links.colTarget"), t("links.colActions")],
+          visible.map((row) => [
+            badge(linkStatusLabel(fmt(row[1])), linkBadgeVariant(fmt(row[1]))),
+            h("span", { class: "mono nowrap" }, fmt(row[2])),
+            h("span", { class: "mono muted nowrap" }, fmt(row[3])),
+            h("span", { class: "tabular" }, formatConfidence(row[4])),
+            fmt(row[5]),
+            fmt(row[6]),
+            reviewCell(String(row[0]), String(row[2] ?? "")),
+          ]),
+        )
+        : emptyState("links", t("links.emptyTitle"), t("links.emptyDesc")),
+    );
+  }
+
   async function load(): Promise<void> {
     clear(msg);
     const where = ["l.active = true"];
@@ -147,23 +203,8 @@ export async function renderLinks(root: HTMLElement, ctx: Ctx): Promise<void> {
         params,
         limit,
       );
-      clear(
-        list,
-        r.rows.length
-          ? table(
-            [t("common.status"), t("common.approach"), t("links.colType"), t("links.colConf"), t("links.colSource"), t("links.colTarget"), t("links.colActions")],
-            r.rows.map((row) => [
-              badge(linkStatusLabel(fmt(row[1])), linkBadgeVariant(fmt(row[1]))),
-              h("span", { class: "mono" }, fmt(row[2])),
-              h("span", { class: "mono muted" }, fmt(row[3])),
-              h("span", { class: "tabular" }, formatConfidence(row[4])),
-              fmt(row[5]),
-              fmt(row[6]),
-              reviewCell(String(row[0]), String(row[2] ?? "")),
-            ]),
-          )
-          : emptyState("links", t("links.emptyTitle"), t("links.emptyDesc")),
-      );
+      allRows = r.rows;
+      drawTable();
       clear(
         more,
         r.truncated && limit < MAX
@@ -173,10 +214,12 @@ export async function renderLinks(root: HTMLElement, ctx: Ctx): Promise<void> {
             : null,
       );
     } catch (e) {
-      clear(list, more);
+      allRows = [];
+      clear(list, more, countSlot);
       showError(list, e, () => void load());
     }
   }
 
   await load();
+  return () => unbindSlash();
 }

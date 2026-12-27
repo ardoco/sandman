@@ -1,7 +1,7 @@
-import { Key, t } from "../i18n";
+import { getLanguage, Key, t } from "../i18n";
 import { api, ApiError, Ctx } from "../api";
 import { ASK_EXAMPLES, ASK_STRATEGIES, AskForm, asOfSummary, askErrorMessage, buildAskBody, pushHistory } from "../logic";
-import { badge, clear, collapsible, emptyState, field, fmt, h, icon, select, showError, table, toast } from "./dom";
+import { badge, clear, collapsible, emptyState, field, fmt, h, icon, isMacPlatform, select, showError, table, toast } from "./dom";
 
 const histories = new Map<string, string[]>();
 
@@ -83,7 +83,7 @@ export function renderAsk(root: HTMLElement, ctx: Ctx): void {
   const pid = ctx.project.id;
   let busy = false;
 
-  const q = h("textarea", { rows: "3", placeholder: t("ask.placeholder") });
+  const q = h("textarea", { rows: "3", placeholder: t("ask.placeholder"), "aria-label": t("ask.inputLabel") });
   const submitBtn = h("button", { type: "submit" }, icon("ask"), t("ask.button"));
   const strategy = select(ASK_STRATEGIES.map((s): [string, string] => [s, t(STRATEGY_LABEL[s] ?? "ask.strategyAuto")]), "auto");
   const cypherOnly = h("input", { type: "checkbox" });
@@ -177,11 +177,17 @@ export function renderAsk(root: HTMLElement, ctx: Ctx): void {
     false,
   );
 
+  const submitShortcut = isMacPlatform()
+    ? "⌘ + Enter"
+    : getLanguage() === "de"
+      ? "Strg + Enter"
+      : "Ctrl + Enter";
+
   const queryCard = h(
     "form",
     { class: "card stack", onsubmit: (ev: Event) => { ev.preventDefault(); void go(); } },
     q,
-    h("div", { class: "row-between" }, h("small", { class: "muted" }, t("ask.submitHint")), submitBtn),
+    h("div", { class: "row-between" }, h("small", { class: "muted" }, t("ask.submitHint", { shortcut: submitShortcut })), submitBtn),
     h("div", { class: "chips" }, h("small", { class: "muted" }, t("ask.examples")), ...chips),
     hist,
   );

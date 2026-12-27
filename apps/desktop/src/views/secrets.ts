@@ -6,15 +6,9 @@ export function secretsBox(onChange?: (present: boolean) => void): { el: HTMLEle
   let checkout = "";
   const statusSlot = h("span", {});
   const btn = h("button", { type: "button", class: "btn-sm" }, icon("keys"), t("secrets.generate"));
+  const hint = h("small", {}, t("secrets.hint"));
   const msg = h("div", {});
-  const el = h(
-    "div",
-    { class: "inline-band stack-sm" },
-    h("div", { class: "row-between" }, statusSlot, btn),
-    h("small", {}, t("secrets.hint")),
-    msg,
-  );
-  el.hidden = true;
+  const el = h("div", { hidden: true });
 
   async function check(path: string): Promise<boolean> {
     checkout = path.trim();
@@ -24,9 +18,15 @@ export function secretsBox(onChange?: (present: boolean) => void): { el: HTMLEle
     }
     try {
       const s = await cmd<SecretsState>("secrets_state", { checkout });
-      clear(statusSlot, badge(t(s.present ? "secrets.present" : "secrets.missing"), s.present ? "ok" : "warn"));
-      btn.disabled = s.present;
-      btn.className = s.present ? "secondary btn-sm" : "btn-sm";
+      if (s.present) {
+        el.className = "row";
+        clear(el, badge(t("secrets.present"), "ok"));
+      } else {
+        el.className = "inline-band stack-sm";
+        clear(statusSlot, badge(t("secrets.missing"), "warn"));
+        btn.disabled = false;
+        clear(el, h("div", { class: "row-between" }, statusSlot, btn), hint, msg);
+      }
       el.hidden = false;
       onChange?.(s.present);
       return s.present;

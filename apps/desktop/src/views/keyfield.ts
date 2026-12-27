@@ -11,13 +11,21 @@ export interface KeyField {
 
 export function keyField(title: string, kind: KeyKind, input: HTMLInputElement, projectName: () => string): KeyField {
   const pick = h("select", { "aria-label": t("keyfield.fromStore") }, h("option", { value: "" }, t("keyfield.fromStore")));
-  const saveBox = h("input", { type: "checkbox", checked: true });
-  const label = h("input", { type: "text", maxlength: "100" });
+  const saveBox = h("input", { type: "checkbox", checked: false });
+  const label = h("input", { type: "text", maxlength: "100", class: "keyfield-save-label", hidden: true, "aria-label": t("keyfield.saveAs") });
   let touched = false;
   label.addEventListener("input", () => (touched = true));
   const fill = () => { if (!touched) label.value = defaultKeyLabel(projectName(), kind); };
   fill();
   input.addEventListener("focus", fill);
+  saveBox.addEventListener("change", () => {
+    label.hidden = !saveBox.checked;
+    if (saveBox.checked) {
+      fill();
+      label.focus();
+      label.select();
+    }
+  });
   void cmd<KeyInfo[]>("list_keys").then((list) => pick.append(
     ...list.filter((k) => k.kind === kind).map((k) => h("option", { value: k.id }, `${k.label} (${maskKey(kind, k.hint)})`)))).catch(() => undefined);
   pick.addEventListener("change", async () => {
@@ -26,23 +34,18 @@ export function keyField(title: string, kind: KeyKind, input: HTMLInputElement, 
     pick.value = "";
   });
 
-  const saveDetails = h(
-    "details",
-    { class: "keyfield-save" },
-    h("summary", {}, t("keyfield.saveOptions")),
-    h(
-      "div",
-      { class: "keyfield-save-inner" },
-      h("label", { class: "check-row" }, saveBox, h("span", {}, t("keyfield.saveAs"))),
-      label,
-    ),
+  const saveRow = h(
+    "div",
+    { class: "keyfield-save-row" },
+    h("label", { class: "check-row" }, saveBox, h("span", {}, t("keyfield.saveOptions"))),
+    label,
   );
 
   const el = h(
     "div",
     { class: "keyfield" },
     h("label", { class: "field" }, h("span", {}, title), h("div", { class: "keyfield-inputs" }, input, pick)),
-    saveDetails,
+    saveRow,
   );
 
   return {

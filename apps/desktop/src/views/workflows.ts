@@ -3,6 +3,12 @@ import { api, Ctx } from "../api";
 import { latestWorkflow, workflowActive, workflowProgress } from "../logic";
 import { autoRefresh, badge, BadgeVariant, clear, emptyState, field, h, icon, select, showError, table } from "./dom";
 
+const KNOWN_STATUSES = new Set(["SUCCEEDED", "RUNNING", "PENDING", "FAILED", "BLOCKED", "CANCELED"]);
+
+export function workflowStatusLabel(status: string): string {
+  return KNOWN_STATUSES.has(status) ? t(`workflows.status.${status}` as Key) : status;
+}
+
 function wfBadgeVariant(status: string): BadgeVariant {
   if (status === "SUCCEEDED") return "ok";
   if (status === "RUNNING" || status === "PENDING") return "info";
@@ -10,20 +16,25 @@ function wfBadgeVariant(status: string): BadgeVariant {
   return "neutral";
 }
 
+function formatAttempts(n: number): string {
+  return n === 1 ? t("workflows.attemptsOne") : t("workflows.attemptsMany", { n });
+}
+
 export function renderWorkflow(wf: any): HTMLElement {
   const p = workflowProgress(wf);
+  const st = String(wf.status ?? "");
+  const isActive = workflowActive(st);
   return h(
     "div",
     { class: "stack-sm" },
     h(
       "div",
       { class: "row-between" },
-      h("strong", { class: "mono" }, String(wf.id ?? "")),
-      badge(String(wf.status ?? ""), wfBadgeVariant(String(wf.status ?? ""))),
+      h("div", { class: "row" }, h("strong", { class: "mono" }, String(wf.id ?? "")), badge(workflowStatusLabel(st), wfBadgeVariant(st))),
+      h("span", { class: "muted tabular" }, t("workflows.stepsCount", { done: p.done, total: p.total })),
     ),
-    h("div", { class: "muted tabular" }, t("workflows.line", { id: wf.id, status: wf.status, done: p.done, total: p.total })),
     h("progress", { max: "100", value: String(p.percent) }),
-    h("small", { class: "muted" }, p.label),
+    isActive ? h("small", { class: "muted" }, p.label) : null,
     (wf.steps ?? []).length
       ? h(
         "div",
@@ -32,8 +43,8 @@ export function renderWorkflow(wf: any): HTMLElement {
           h(
             "div",
             { class: "workflow-step" },
-            h("div", { class: "row" }, badge(String(s.status), wfBadgeVariant(String(s.status))), h("strong", {}, String(s.skill)), h("span", { class: "muted" }, `(${s.agent})`)),
-            h("small", { class: "muted tabular" }, t("workflows.attempts", { n: s.attempts ?? 0 })),
+            h("div", { class: "row" }, badge(workflowStatusLabel(String(s.status)), wfBadgeVariant(String(s.status))), h("strong", {}, String(s.skill)), h("span", { class: "muted" }, `(${s.agent})`)),
+            h("small", { class: "muted tabular" }, formatAttempts(Number(s.attempts ?? 0))),
           ),
         ),
       )
@@ -136,7 +147,7 @@ export async function renderWorkflows(root: HTMLElement, ctx: Ctx): Promise<() =
           [t("workflows.colId"), t("common.status"), t("workflows.colTrigger"), t("workflows.colCreated")],
           items.map((w) => [
             h("span", { class: "mono" }, String(w.id ?? "")),
-            badge(String(w.status ?? ""), wfBadgeVariant(String(w.status ?? ""))),
+            badge(workflowStatusLabel(String(w.status ?? "")), wfBadgeVariant(String(w.status ?? ""))),
             String(w.trigger?.kind ?? "—"),
             h("span", { class: "muted tabular" }, String(w.createdAt ?? "")),
           ]),

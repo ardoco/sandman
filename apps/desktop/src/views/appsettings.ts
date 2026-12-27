@@ -15,7 +15,7 @@ const choice = (options: [string, string][], value: string, onchange: (v: string
 export async function renderAppSettings(root: HTMLElement, { ctx, back, tab }: Options): Promise<void> {
   const { first, projectDisabled } = settingsTabState(!!ctx);
   const seg = h("div", { class: "segmented", role: "tablist" });
-  const panel = h("div", { class: "stack" });
+  const panel = h("div", { class: "form-shell" });
   const tabs: [SettingsTab, string][] = [["general", t("settings.tabGeneral")], ["project", t("settings.tabProject")]];
   const settings: AppSettings = await loadAppSettings().catch(() => ({ ...DEFAULT_SETTINGS } as AppSettings));
 
@@ -39,14 +39,14 @@ export async function renderAppSettings(root: HTMLElement, { ctx, back, tab }: O
           return h(
             "div",
             { class: "row-between inline-band" },
-            h("span", { class: "mono" }, t("settings.systemLine", { url, count })),
+            h("span", { class: "mono" }, count === 1 ? t("settings.systemLineOne", { url }) : t("settings.systemLine", { url, count })),
             h("button", {
               type: "button",
               class: "danger-outline btn-sm",
               onclick: async () => {
                 const ok = await confirmDialog(
                   t("settings.forgetTitle"),
-                  t("settings.forgetConfirm", { url, count }),
+                  count === 1 ? t("settings.forgetConfirmOne", { url }) : t("settings.forgetConfirm", { url, count }),
                   t("settings.forget"),
                   t("common.cancel"),
                   true,
@@ -115,7 +115,11 @@ export async function renderAppSettings(root: HTMLElement, { ctx, back, tab }: O
   const show = async (next: SettingsTab) => {
     current = next;
     subtitle.textContent = next === "general" ? t("settings.generalSubtitle") : t("settings.projectSubtitle");
-    seg.querySelectorAll("button").forEach((b) => b.classList.toggle("active", b.dataset.tab === next));
+    seg.querySelectorAll("button").forEach((b) => {
+      const active = b.dataset.tab === next;
+      b.classList.toggle("active", active);
+      b.setAttribute("aria-selected", active ? "true" : "false");
+    });
     if (next === "general") return general();
     const view = h("div", { class: "stack" });
     clear(panel, view);
@@ -124,7 +128,7 @@ export async function renderAppSettings(root: HTMLElement, { ctx, back, tab }: O
 
   seg.append(...tabs.map(([id, label]) => {
     const disabled = id === "project" && projectDisabled;
-    return h("button", { type: "button", "data-tab": id, disabled, onclick: () => void show(id) }, label);
+    return h("button", { type: "button", role: "tab", "aria-selected": "false", "data-tab": id, disabled, onclick: () => void show(id) }, label);
   }));
 
   const inner = h(

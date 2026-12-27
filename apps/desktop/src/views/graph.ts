@@ -1,7 +1,7 @@
 import cytoscape from "cytoscape";
 import { Ctx, cypher } from "../api";
 import { formatNumber, t } from "../i18n";
-import { badge, clear, emptyState, h, icon, showError } from "./dom";
+import { badge, bindSlashFocus, clear, emptyState, h, icon, showError } from "./dom";
 
 function cssVar(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -12,16 +12,21 @@ export async function renderGraph(root: HTMLElement, ctx: Ctx): Promise<() => vo
   const msg = h("div", {});
   const emptyOverlay = h("div", {});
   const statsSlot = h("span", {});
-  const search = h("input", { type: "search", class: "wide", placeholder: t("graph.searchPlaceholder") });
+  const search = h("input", { type: "search", class: "canvas-search", placeholder: t("graph.searchPlaceholder"), "aria-label": t("graph.searchPlaceholder") });
   const box = h("div", { class: "graph-canvas" });
 
   const sideTitle = h("h4", {}, t("graph.inspectorTitle"));
   const sideBody = h("div", { class: "tv-side-body" }, h("p", { class: "muted" }, t("graph.selectPrompt")));
+  const closeSide = () => {
+    if (side.hidden) return;
+    side.hidden = true;
+    cy.resize();
+  };
   const sideClose = h("button", {
     type: "button",
     class: "ghost icon-btn",
     "aria-label": t("common.close"),
-    onclick: () => { side.hidden = true; cy.resize(); },
+    onclick: closeSide,
   }, icon("x"));
   const side = h(
     "aside",
@@ -38,8 +43,7 @@ export async function renderGraph(root: HTMLElement, ctx: Ctx): Promise<() => vo
     h("button", { type: "button", class: "secondary icon-btn", title: t("graph.zoomIn"), "aria-label": t("graph.zoomIn"), onclick: () => cy.zoom({ level: cy.zoom() * 1.25, renderedPosition: { x: box.clientWidth / 2, y: box.clientHeight / 2 } }) }, icon("zoom-in")),
     h("button", { type: "button", class: "secondary icon-btn", title: t("graph.zoomOut"), "aria-label": t("graph.zoomOut"), onclick: () => cy.zoom({ level: cy.zoom() * 0.8, renderedPosition: { x: box.clientWidth / 2, y: box.clientHeight / 2 } }) }, icon("zoom-out")),
     h("button", { type: "button", class: "secondary btn-sm", onclick: () => void resetGraph() }, icon("refresh"), t("graph.reset")),
-    statsSlot,
-    h("small", { class: "muted" }, t("graph.legendHint")),
+    h("div", { class: "canvas-stats-wrap" }, statsSlot, h("small", { class: "muted" }, t("graph.legendHint"))),
   );
 
   clear(root, toolbar, msg, emptyOverlay, h("div", { class: "tv-workspace" }, box, side));
@@ -47,6 +51,7 @@ export async function renderGraph(root: HTMLElement, ctx: Ctx): Promise<() => vo
   const accent = cssVar("--accent-btn", "#1d4ed8");
   const fg = cssVar("--fg", "#121826");
   const edgeColor = cssVar("--border-strong", "#94a3b8");
+  const warnColor = cssVar("--warn", "#fbbf24");
 
   const cy = cytoscape({
     container: box,
@@ -71,7 +76,7 @@ export async function renderGraph(root: HTMLElement, ctx: Ctx): Promise<() => vo
         selector: "node:selected",
         style: {
           "border-width": 3,
-          "border-color": "#fbbf24",
+          "border-color": warnColor,
           "underlay-color": accent,
           "underlay-opacity": 0.25,
           "underlay-padding": 6,
@@ -91,7 +96,7 @@ export async function renderGraph(root: HTMLElement, ctx: Ctx): Promise<() => vo
           "target-arrow-shape": "triangle",
         },
       },
-      { selector: ".search", style: { "underlay-color": "#fbbf24", "underlay-opacity": 0.7, "underlay-padding": 6 } },
+      { selector: ".search", style: { "underlay-color": warnColor, "underlay-opacity": 0.65, "underlay-padding": 6 } },
     ],
     layout: { name: "cose" },
   });
@@ -144,14 +149,15 @@ export async function renderGraph(root: HTMLElement, ctx: Ctx): Promise<() => vo
       h("div", { class: "row" }, expandBtn),
       h("h4", {}, t("graph.connections", { n: connected.length })),
       connected.length
-        ? h("ul", {}, ...connected.map((c) => h("li", {
-          class: "nav-link-item",
+        ? h("ul", {}, ...connected.map((c) => h("li", {}, h("button", {
+          type: "button",
+          class: "link-btn",
           onclick: () => {
             const target = cy.getElementById(c.otherId);
             if (target.length) cy.animate({ center: { eles: target }, duration: 200 });
             inspectNode(c.otherId);
           },
-        }, `${c.direction} ${c.type} · ${c.otherLabel}`)))
+        }, `${c.direction} ${c.type} · ${c.otherLabel}`))))
         : h("p", { class: "muted" }, t("common.none")),
     );
     if (side.hidden) {
@@ -211,6 +217,12 @@ export async function renderGraph(root: HTMLElement, ctx: Ctx): Promise<() => vo
   cy.on("tap", "node", (ev) => inspectNode(ev.target.id()));
   cy.on("dbltap", "node", (ev) => { void expand(ev.target.id()).then(() => inspectNode(ev.target.id())); });
 
+  const onEsc = (ev: KeyboardEvent) => {
+    if (ev.key === "Escape" && !side.hidden && !document.querySelector(".modal")) closeSide();
+  };
+  document.addEventListener("keydown", onEsc);
+  const unbindSlash = bindSlashFocus(search);
+
   await expand(null);
-  return () => cy.destroy();
+  return () => { document.removeEventListener("keydown", onEsc); unbindSlash(); cy.destroy(); };
 }

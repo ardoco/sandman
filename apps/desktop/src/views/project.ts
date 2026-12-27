@@ -2,7 +2,7 @@ import { cmd, Ctx, Lifecycle, Project, StackState } from "../api";
 import { listenEvent } from "../events";
 import { Key, localizeError, t } from "../i18n";
 import { lastLines, stackLabel, windowTitle } from "../logic";
-import { badge, BadgeVariant, clear, h, icon, IconName, showError, toast } from "./dom";
+import { badge, BadgeVariant, clear, h, icon, IconName, isMacPlatform, showError, toast, trapFocus } from "./dom";
 import { renderAsk } from "./ask";
 import { renderClassification } from "./classification";
 import { renderFindings } from "./findings";
@@ -72,7 +72,7 @@ function stackBadgeVariant(s: StackState | null): BadgeVariant {
 
 export async function renderProject(root: HTMLElement, project: Project, leave: () => void, initialTab?: string): Promise<void> {
   const local = project.mode === "local";
-  const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent);
+  const isMac = isMacPlatform();
   const modSymbol = isMac ? "⌘" : "Ctrl+";
 
   let stack: StackState | null = null;
@@ -85,7 +85,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   const stackSubscribers = new Set<(s: StackState | null) => void>();
 
   const shell = h("div", { class: "app-shell" });
-  const sidebarNav = h("nav", { class: "sidebar-nav" });
+  const sidebarNav = h("nav", { class: "sidebar-nav", "aria-label": t("nav.mainNavigation") });
   const sidebarFooter = h("div", { class: "sidebar-footer" });
   const collapseBtn = h("button", { type: "button", class: "ghost icon-btn" }, icon("sidebar"));
 
@@ -218,8 +218,8 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
         case "Ingest": cleanup = await renderIngest(view, ctx); break;
         case "Classification": cleanup = await renderClassification(view, ctx); break;
         case "Workflows": cleanup = await renderWorkflows(view, ctx); break;
-        case "Findings": await renderFindings(view, ctx); break;
-        case "Trace links": await renderLinks(view, ctx); break;
+        case "Findings": cleanup = await renderFindings(view, ctx); break;
+        case "Trace links": cleanup = await renderLinks(view, ctx); break;
         case "Trace viewer": cleanup = await renderTraceView(view, ctx); break;
         case "Ask": renderAsk(view, ctx); break;
         case "Graph": cleanup = await renderGraph(view, ctx); break;
@@ -240,7 +240,9 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
       const prev = document.activeElement as HTMLElement | null;
       const titleId = "dlg-stack-running";
       const command = `make -C ${project.checkout} down`;
+      let untrap: (() => void) | undefined;
       const done = (v: boolean) => {
+        untrap?.();
         document.removeEventListener("keydown", onEsc);
         backdrop.remove();
         prev?.focus?.();
@@ -276,6 +278,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
         h("div", { class: "dialog-actions" }, cancelBtn, keepBtn, stopBtn),
       );
       const backdrop = h("div", { class: "modal", onclick: () => done(false) }, dlg);
+      untrap = trapFocus(dlg);
       document.addEventListener("keydown", onEsc);
       document.body.append(backdrop);
       stopBtn.focus();
@@ -295,6 +298,8 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key in SHORTCUT_MAP) {
       e.preventDefault();
       void select(SHORTCUT_MAP[e.key]);
+    } else if (e.key === "Escape" && drawerOpen && !document.querySelector(".modal")) {
+      setDrawer(false);
     }
   };
   document.addEventListener("keydown", onKey);
@@ -326,6 +331,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
     const colLabel = t(collapsed ? "nav.expandSidebar" : "nav.collapseSidebar");
     collapseBtn.setAttribute("aria-label", colLabel);
     collapseBtn.title = colLabel;
+    sidebarNav.setAttribute("aria-label", t("nav.mainNavigation"));
     drawerHeadTitle.textContent = t("topbar.stackOutput");
     drawerCloseBtn.setAttribute("aria-label", t("common.close"));
     setDrawer(drawerOpen);

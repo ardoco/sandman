@@ -467,6 +467,14 @@ function handleApi(method: string, path: string, query: [string, string][], body
       const apps = [...new Set(mockLinks.map((l) => l.approach).filter(Boolean))].sort();
       return { status: 200, body: { columns: ["approach"], rows: apps.map((a) => [a]), truncated: false } };
     }
+    if (stmt.includes("count(l)") && stmt.includes("TraceLink")) {
+      const counts = new Map<string, number>();
+      for (const l of mockLinks) counts.set(l.status, (counts.get(l.status) ?? 0) + 1);
+      return {
+        status: 200,
+        body: { columns: ["status", "count"], rows: [...counts.entries()], truncated: false },
+      };
+    }
     if (stmt.includes("TraceLink")) {
       const byId = new Map(mockElements.map((e) => [e.id, e.name]));
       const filtered = mockLinks.filter((l) =>

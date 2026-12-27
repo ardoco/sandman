@@ -1,8 +1,8 @@
-import { Key, t } from "../i18n";
+import { formatNumber, Key, t } from "../i18n";
 import cytoscape from "cytoscape";
 import { api, Ctx } from "../api";
 import { columnLabel, columnOf, columnsLayout, COLUMNS, filterLinks, findingOpen, reviewable, worstSeverity } from "../logic";
-import { badge, BadgeVariant, clear, emptyState, h, icon, showError, toast } from "./dom";
+import { badge, BadgeVariant, bindSlashFocus, clear, emptyState, h, icon, showError, toast } from "./dom";
 
 interface El { id: string; label: string; name?: string; excerpt?: string; parentId?: string | null; artifactId?: string; artifactPath?: string; inferred?: boolean }
 interface Link { id: string; sourceId: string; targetId: string; linkType?: string; approach?: string; confidence?: number; status: string; reviewedBy?: string; rationale?: string; reviewReason?: string }
@@ -13,6 +13,7 @@ interface Detail { element: Record<string, unknown>; links: Link[]; findings: Fi
 const STATUSES = ["confirmed", "candidate", "rejected"] as const;
 const AUTO_LINKED_ONLY = 1000;
 const LAYER_VARS = ["--layer-req", "--layer-doc", "--layer-arch", "--layer-code", "--layer-test"] as const;
+const LAYER_BG_VARS = ["--layer-req-bg", "--layer-doc-bg", "--layer-arch-bg", "--layer-code-bg", "--layer-test-bg"] as const;
 
 function cssVar(name: string, fallback: string): string {
   return getComputedStyle(document.documentElement).getPropertyValue(name).trim() || fallback;
@@ -30,7 +31,8 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
   const id = ctx.project.id;
   const base = `/v1/projects/${id}/trace-view`;
 
-  const layerColors = () => LAYER_VARS.map((v, i) => cssVar(v, ["#2563eb", "#0d9488", "#7c3aed", "#d97706", "#059669"][i]));
+  const layerColors = () => LAYER_VARS.map((v, i) => cssVar(v, ["#2563eb", "#0284c7", "#7c3aed", "#d97706", "#059669"][i]));
+  const layerBgColors = () => LAYER_BG_VARS.map((v, i) => cssVar(v, ["#eff6ff", "#f0f9ff", "#f5f3ff", "#fffbeb", "#ecfdf5"][i]));
   const sevColors = (): Record<string, string> => ({
     error: cssVar("--bad", "#b91c1c"),
     warning: cssVar("--warn", "#b45309"),
@@ -39,16 +41,24 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
 
   const msg = h("div", {});
   const box = h("div", { class: "graph-canvas" });
+  const colHeaders = h("div", { class: "tv-col-headers" });
   const emptyOverlay = h("div", {});
+  const statsSlot = h("span", {});
 
   const sideTitle = h("h4", {}, t("traceview.select"));
   const sideBody = h("div", { class: "tv-side-body" }, h("p", { class: "muted" }, t("traceview.select")));
+  const closeSide = () => {
+    if (side.hidden) return;
+    side.hidden = true;
+    cy.elements().removeClass("faded");
+    cy.resize();
+  };
   const sideClose = h("button", {
     type: "button",
     class: "ghost icon-btn",
     "aria-label": t("traceview.closeInspector"),
     title: t("traceview.closeInspector"),
-    onclick: () => { side.hidden = true; cy.elements().removeClass("faded"); cy.resize(); },
+    onclick: closeSide,
   }, icon("x"));
   const side = h(
     "aside",
@@ -60,14 +70,21 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
   // Filter controls (tucked inside collapsible filter panel)
   const cols = COLUMNS.map(() => h("input", { type: "checkbox", checked: true, onchange: () => { updateFilterCount(); draw(); } }));
   const stat = STATUSES.map((s) => h("input", { type: "checkbox", checked: s !== "rejected", onchange: () => { updateFilterCount(); draw(); } }));
-  const approach = h("select", { multiple: true, size: 3, onchange: () => { updateFilterCount(); draw(); } });
+  const approachList = h("div", { class: "stack-sm" });
+  const approachBoxes = new Map<string, HTMLInputElement>();
   const conf = h("input", { type: "number", min: 0, max: 1, step: 0.1, value: "0", onchange: () => { updateFilterCount(); draw(); } });
   const openOnly = h("input", { type: "checkbox", checked: true, onchange: () => { updateFilterCount(); draw(); } });
   const onlyLinked = h("input", { type: "checkbox", onchange: () => { updateFilterCount(); draw(); } });
-  const search = h("input", { type: "search", class: "wide", placeholder: t("traceview.search"), oninput: () => mark(true) });
+  const search = h("input", {
+    type: "search",
+    class: "canvas-search",
+    placeholder: t("traceview.search"),
+    "aria-label": t("traceview.search"),
+    oninput: () => mark(true),
+  });
 
-  const filterBtn = h("button", { type: "button", class: "secondary btn-sm" }, icon("filter"), t("traceview.filters"));
-  const legendBtn = h("button", { type: "button", class: "secondary btn-sm" }, icon("layers"), t("traceview.legend"));
+  const filterBtn = h("button", { type: "button", class: "secondary btn-sm", "aria-expanded": "false" }, icon("filter"), t("traceview.filters"));
+  const legendBtn = h("button", { type: "button", class: "secondary btn-sm", "aria-pressed": "false" }, icon("layers"), t("traceview.legend"));
 
   const filterPanel = h(
     "div",
@@ -92,7 +109,7 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
       "div",
       { class: "filter-group" },
       h("span", { class: "filter-group-title" }, t("common.approach")),
-      approach,
+      approachList,
     ),
     h(
       "div",
@@ -106,7 +123,7 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
 
   const legendStrip = h(
     "div",
-    { class: "legend-strip" },
+    { class: "legend-strip", hidden: true },
     h(
       "div",
       { class: "legend-group" },
@@ -136,20 +153,31 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
   );
 
   filterBtn.onclick = () => {
-    filterPanel.hidden = !filterPanel.hidden;
-    filterBtn.classList.toggle("active", !filterPanel.hidden);
+    const open = Boolean(filterPanel.hidden);
+    filterPanel.hidden = !open;
+    filterBtn.classList.toggle("active", open);
+    filterBtn.setAttribute("aria-expanded", open ? "true" : "false");
     cy.resize();
   };
   legendBtn.onclick = () => {
-    legendStrip.hidden = !legendStrip.hidden;
+    const open = Boolean(legendStrip.hidden);
+    legendStrip.hidden = !open;
+    legendBtn.classList.toggle("active", open);
+    legendBtn.setAttribute("aria-pressed", open ? "true" : "false");
     cy.resize();
   };
+
+  function selectedApproaches(): Set<string> {
+    const chosen = new Set<string>();
+    for (const [name, cb] of approachBoxes) if (cb.checked) chosen.add(name);
+    return chosen;
+  }
 
   function updateFilterCount(): void {
     let active = 0;
     if (cols.some((c) => !c.checked)) active++;
     if (!stat[0].checked || !stat[1].checked || stat[2].checked) active++;
-    if (approach.selectedOptions.length > 0) active++;
+    if (selectedApproaches().size > 0) active++;
     if ((Number(conf.value) || 0) > 0) active++;
     if (!openOnly.checked) active++;
     if (onlyLinked.checked) active++;
@@ -165,9 +193,16 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
     h("button", { type: "button", class: "secondary icon-btn", title: t("traceview.zoomIn"), "aria-label": t("traceview.zoomIn"), onclick: () => cy.zoom({ level: cy.zoom() * 1.25, renderedPosition: { x: box.clientWidth / 2, y: box.clientHeight / 2 } }) }, icon("zoom-in")),
     h("button", { type: "button", class: "secondary icon-btn", title: t("traceview.zoomOut"), "aria-label": t("traceview.zoomOut"), onclick: () => cy.zoom({ level: cy.zoom() * 0.8, renderedPosition: { x: box.clientWidth / 2, y: box.clientHeight / 2 } }) }, icon("zoom-out")),
     legendBtn,
+    h("div", { class: "canvas-stats-wrap" }, statsSlot, h("small", { class: "muted" }, t("traceview.hint"))),
   );
 
-  clear(root, toolbar, filterPanel, legendStrip, msg, emptyOverlay, h("div", { class: "tv-workspace" }, box, side));
+  const canvasWrap = h("div", { class: "tv-canvas-wrap" }, colHeaders, box);
+  clear(root, toolbar, filterPanel, legendStrip, msg, emptyOverlay, h("div", { class: "tv-workspace" }, canvasWrap, side));
+
+  const parentBg = cssVar("--tv-parent-bg", "#f1f5f9");
+  const parentFg = cssVar("--tv-parent-fg", "#475569");
+  const parentBorder = cssVar("--tv-parent-border", "#cbd5e1");
+  const searchHighlight = cssVar("--warn", "#fbbf24");
 
   const cy = cytoscape({
     container: box,
@@ -198,11 +233,11 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
           label: "data(label)",
           "text-valign": "top",
           "font-size": 9.5,
-          "background-opacity": 0.06,
-          "background-color": "#64748b",
-          color: "#64748b",
+          "background-opacity": 0.45,
+          "background-color": "data(bg)",
+          color: "data(fg)",
           "border-width": 1,
-          "border-color": "#94a3b8",
+          "border-color": "data(border)",
           "border-style": "solid",
         },
       },
@@ -218,9 +253,10 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
           "font-size": 8.5,
         },
       },
+      { selector: "node:selected", style: { "underlay-color": cssVar("--accent", "#1d4ed8"), "underlay-opacity": 0.22, "underlay-padding": 5 } },
       { selector: "edge:selected, edge.hit", style: { label: "data(approach)" } },
       { selector: ".faded", style: { opacity: 0.14 } },
-      { selector: ".search", style: { "underlay-color": "#fbbf24", "underlay-opacity": 0.65, "underlay-padding": 5 } },
+      { selector: ".search", style: { "underlay-color": searchHighlight, "underlay-opacity": 0.55, "underlay-padding": 5 } },
     ],
   });
 
@@ -228,7 +264,7 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
   const label = (e: El, n: number) => (n ? `[${n}] ` : "") + (e.name || e.excerpt || e.id);
 
   function draw(): void {
-    const keep = new Set(Array.from(approach.selectedOptions).map((o) => o.value));
+    const keep = selectedApproaches();
     const links = filterLinks(view.links, {
       statuses: new Set(STATUSES.filter((_, i) => stat[i].checked)),
       approaches: keep,
@@ -242,9 +278,30 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
     });
 
     const colors = layerColors();
+    const bgColors = layerBgColors();
     const sev = sevColors();
-    const nodeFg = cssVar("--node-fg", "#ffffff");
+    const nodeFg = cssVar("--fg", "#121826");
     const edgeNeutral = cssVar("--border-strong", "#94a3b8");
+    const pBg = cssVar("--tv-parent-bg", parentBg);
+    const pFg = cssVar("--tv-parent-fg", parentFg);
+    const pBorder = cssVar("--tv-parent-border", parentBorder);
+
+    const colCounts = COLUMNS.map(() => 0);
+    for (const e of shown) {
+      const c = columnOf(e.label);
+      if (c >= 0) colCounts[c]++;
+    }
+    clear(
+      colHeaders,
+      ...COLUMNS.map((_, i) => {
+        if (!cols[i].checked) return null;
+        const sw = h("span", { class: "dist-swatch" });
+        sw.style.background = `var(${LAYER_VARS[i]})`;
+        const cell = h("div", { class: "tv-col-header" }, sw, columnLabel(i), h("span", { class: "muted tabular" }, `(${formatNumber(colCounts[i])})`));
+        cell.style.borderTopColor = `var(${LAYER_VARS[i]})`;
+        return cell;
+      }),
+    );
 
     if (view.elements.length === 0) {
       clear(emptyOverlay, emptyState("traceview", t("traceview.emptyTitle"), t("traceview.emptyDesc")));
@@ -254,6 +311,9 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
 
     const pos = columnsLayout(shown);
     const ids = new Set(shown.map((e) => e.id));
+    const visibleLinks = links.filter((l) => ids.has(l.sourceId) && ids.has(l.targetId));
+    clear(statsSlot, badge(t("traceview.stats", { elements: formatNumber(shown.length), links: formatNumber(visibleLinks.length) }), "neutral"));
+
     const parents = new Map<string, string>();
     for (const e of shown) if (e.artifactId) parents.set(e.artifactId, e.artifactPath ?? e.artifactId);
 
@@ -261,12 +321,13 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
       cy.elements().remove();
       cy.add([...parents].map(([aid, path]) => ({
         group: "nodes" as const,
-        data: { id: `a:${aid}`, label: path, bg: "#64748b", border: "#94a3b8", borderWidth: 1, borderStyle: "solid" },
+        data: { id: `a:${aid}`, label: path, bg: pBg, fg: pFg, border: pBorder, borderWidth: 1, borderStyle: "solid" },
       })));
       cy.add(shown.map((e) => {
         const w = worstSeverity(view.findings, e.id, openOnly.checked);
         const p = pos.get(e.id)!;
-        const bg = colors[p.column] ?? "#2563eb";
+        const layerColor = colors[p.column] ?? "#2563eb";
+        const bg = bgColors[p.column] ?? "#eff6ff";
         const hasSev = !!(w.severity && sev[w.severity]);
         return {
           group: "nodes" as const,
@@ -277,15 +338,15 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
             text: `${e.name ?? ""} ${e.excerpt ?? ""}`.toLowerCase(),
             bg,
             fg: nodeFg,
-            border: hasSev ? sev[w.severity!] : bg,
-            borderWidth: hasSev ? 3.5 : 1.5,
+            border: hasSev ? sev[w.severity!] : layerColor,
+            borderWidth: hasSev ? 3.5 : 2,
             borderStyle: e.inferred ? "dashed" : "solid",
           },
           position: { x: p.x, y: p.y },
         };
       }));
       const bad = new Set(view.findings.flatMap((f) => (findingOpen(f.status) ? f.involved.map((i) => i.id) : [])));
-      cy.add(links.filter((l) => ids.has(l.sourceId) && ids.has(l.targetId)).map((l) => ({
+      cy.add(visibleLinks.map((l) => ({
         group: "edges" as const,
         data: {
           id: l.id,
@@ -396,10 +457,11 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
       d.findings.length ? findingsList(d.findings) : h("p", { class: "muted" }, t("common.none")),
       h("h4", {}, t("traceview.neighbours")),
       d.neighbours.length
-        ? h("ul", {}, ...d.neighbours.map((n) => h("li", {
-          class: "nav-link-item",
+        ? h("ul", {}, ...d.neighbours.map((n) => h("li", {}, h("button", {
+          type: "button",
+          class: "link-btn",
           onclick: () => { const target = cy.$id(n.id); if (target.length) focus(target); void showNode(n.id); },
-        }, `${n.direction === "out" ? "→" : "←"} ${n.relation} ${n.name ?? n.id}${n.label ? ` (${n.label})` : ""}`)))
+        }, `${n.direction === "out" ? "→" : "←"} ${n.relation} ${n.name ?? n.id}${n.label ? ` (${n.label})` : ""}`))))
         : h("p", { class: "muted" }, t("common.none")),
     );
   }
@@ -416,11 +478,32 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
   cy.on("tap", "edge", (ev) => { focus(ev.target.connectedNodes().union(ev.target)); void showEdge(ev.target.id()); });
   cy.on("tap", (ev) => { if (ev.target === cy) cy.elements().removeClass("faded"); });
 
+  const onEsc = (ev: KeyboardEvent) => {
+    if (ev.key === "Escape" && !side.hidden && !document.querySelector(".modal")) closeSide();
+  };
+  document.addEventListener("keydown", onEsc);
+  const unbindSlash = bindSlashFocus(search);
+
   async function load(): Promise<void> {
     try {
       view = await api<View>(id, "GET", base);
+      const prevChecked = selectedApproaches();
+      approachBoxes.clear();
       const names = [...new Set(view.links.map((l) => l.approach ?? ""))].sort();
-      clear(approach, ...names.map((n) => h("option", { value: n }, n || t("traceview.noApproach"))));
+      clear(
+        approachList,
+        ...(names.length
+          ? names.map((n) => {
+            const cb = h("input", {
+              type: "checkbox",
+              checked: prevChecked.has(n),
+              onchange: () => { updateFilterCount(); draw(); },
+            });
+            approachBoxes.set(n, cb);
+            return h("label", { class: "check-row" }, cb, h("span", { class: "mono" }, n || t("traceview.noApproach")));
+          })
+          : [h("small", { class: "muted" }, t("traceview.noApproaches"))]),
+      );
       if (view.elements.length > AUTO_LINKED_ONLY) onlyLinked.checked = true;
       updateFilterCount();
       clear(
@@ -434,5 +517,5 @@ export async function renderTraceView(root: HTMLElement, ctx: Ctx): Promise<() =
   }
 
   await load();
-  return () => cy.destroy();
+  return () => { document.removeEventListener("keydown", onEsc); unbindSlash(); cy.destroy(); };
 }

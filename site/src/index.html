@@ -21,7 +21,7 @@ try{
 @font-face{font-family:"JetBrains Mono";font-style:normal;font-weight:100 900;font-display:swap;src:url(fonts/jetbrains-mono-latin.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD}
 
 :root{
-  --topbar-h:56px;
+  --topbar-h:54px;
   --r1:8px;--r2:12px;--r3:16px;
   --s1:4px;--s2:8px;--s3:16px;--s4:24px;
   --ease:cubic-bezier(.2,.7,.2,1);
@@ -33,6 +33,9 @@ try{
   --bg:#0d111a;
   --surface:#141a27;
   --surface-subtle:#1b2333;
+  --tab-track:#0b0f17;
+  --tab-active-bg:#212c40;
+  --telemetry-bg:#101623;
   --fg:#edf1f7;
   --muted:#96a3b8;
   --border:#263146;
@@ -44,7 +47,7 @@ try{
   --accent-soft:#18294a;
   --edge:#7c8da8;
   --sel:#1c2c4d;
-  --glass:rgba(13,17,26,.86);
+  --glass:rgba(13,17,26,.88);
   --grid-rule:rgba(96,165,250,.075);
   --shadow:0 1px 0 rgba(255,255,255,.04) inset,0 12px 32px -18px rgba(0,0,0,.65);
   --lift:drop-shadow(0 8px 14px rgba(0,0,0,.5));
@@ -69,6 +72,9 @@ try{
     --bg:#f6f7f9;
     --surface:#ffffff;
     --surface-subtle:#eef1f6;
+    --tab-track:#e8ecf3;
+    --tab-active-bg:#ffffff;
+    --telemetry-bg:#ffffff;
     --fg:#121826;
     --muted:#4b5568;
     --border:#d7dde8;
@@ -80,7 +86,7 @@ try{
     --accent-soft:#e8effe;
     --edge:#64748b;
     --sel:#e8effe;
-    --glass:rgba(246,247,249,.88);
+    --glass:rgba(246,247,249,.9);
     --grid-rule:rgba(29,78,216,.07);
     --shadow:0 1px 2px rgba(18,24,38,.05),0 10px 24px -18px rgba(18,24,38,.18);
     --lift:drop-shadow(0 6px 10px rgba(18,24,38,.14));
@@ -105,6 +111,9 @@ try{
   --bg:#f6f7f9;
   --surface:#ffffff;
   --surface-subtle:#eef1f6;
+  --tab-track:#e8ecf3;
+  --tab-active-bg:#ffffff;
+  --telemetry-bg:#ffffff;
   --fg:#121826;
   --muted:#4b5568;
   --border:#d7dde8;
@@ -116,7 +125,7 @@ try{
   --accent-soft:#e8effe;
   --edge:#64748b;
   --sel:#e8effe;
-  --glass:rgba(246,247,249,.88);
+  --glass:rgba(246,247,249,.9);
   --grid-rule:rgba(29,78,216,.07);
   --shadow:0 1px 2px rgba(18,24,38,.05),0 10px 24px -18px rgba(18,24,38,.18);
   --lift:drop-shadow(0 6px 10px rgba(18,24,38,.14));
@@ -138,9 +147,15 @@ try{
 [hidden]{display:none!important}
 html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.55 var(--sans);-webkit-font-smoothing:antialiased}
+body.modal-open{overflow:hidden}
 a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:2px}
 a:hover{text-decoration-thickness:2px}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+/* Global inline code pill styling */
+:not(pre)>code{font:500 .84em var(--mono);background:var(--surface-subtle);border:1px solid var(--border);border-radius:5px;padding:1px 5px;color:var(--fg)}
+
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
 
 .skip-link{position:fixed;top:-100px;left:16px;z-index:100;padding:8px 14px;border-radius:var(--r1);background:var(--accent-btn);color:var(--accent-fg);font-weight:600;text-decoration:none;box-shadow:var(--shadow)}
 .skip-link:focus{top:10px}
@@ -148,123 +163,157 @@ a:hover{text-decoration-thickness:2px}
 .wrap{max-width:1560px;margin:0 auto;padding:0 24px}
 
 /* Sticky Topbar */
-header.topbar{position:sticky;top:0;z-index:20;height:var(--topbar-h);background:var(--glass);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border-bottom:1px solid var(--border)}
-.topbar-inner{height:100%;display:flex;align-items:center;gap:14px}
+header.topbar{position:sticky;top:0;z-index:20;min-height:var(--topbar-h);background:var(--glass);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border-bottom:1px solid var(--border)}
+.topbar-inner{min-height:var(--topbar-h);display:flex;align-items:center;gap:12px}
 .brand{display:inline-flex;align-items:center;gap:9px;color:var(--fg);text-decoration:none;font-weight:750;letter-spacing:.1em;font-size:.86rem;flex:none}
 .brand svg{width:24px;height:24px;flex:none}
-.topnav{display:flex;align-items:center;gap:2px;margin-left:8px;overflow-x:auto;scrollbar-width:none}
+.topnav{display:flex;align-items:center;gap:2px;margin-left:6px;overflow-x:auto;scrollbar-width:none}
 .topnav::-webkit-scrollbar{display:none}
-.topnav a{color:var(--muted);text-decoration:none;font-size:.86rem;font-weight:500;padding:6px 10px;border-radius:var(--r1);white-space:nowrap;transition:color .15s,background .15s}
+.topnav a{color:var(--muted);text-decoration:none;font-size:.85rem;font-weight:500;padding:6px 10px;border-radius:var(--r1);white-space:nowrap;transition:color .15s,background .15s}
 .topnav a:hover{color:var(--fg);background:var(--surface-subtle)}
 .topbar-grow{flex:1}
 .topbar-actions{display:flex;align-items:center;gap:8px;flex:none}
-.top-btn{height:34px;padding:0 12px;border:1px solid var(--border);border-radius:var(--r1);background:var(--surface);color:var(--fg);font:500 .82rem/1 var(--sans);display:inline-flex;align-items:center;gap:7px;cursor:pointer;transition:border-color .15s,background .15s,transform .15s var(--ease)}
+.top-btn{height:34px;padding:0 11px;border:1px solid var(--border);border-radius:var(--r1);background:var(--surface);color:var(--fg);font:500 .82rem/1 var(--sans);display:inline-flex;align-items:center;gap:6px;cursor:pointer;transition:border-color .15s,background .15s,transform .15s var(--ease)}
 .top-btn:hover{border-color:var(--border-strong);background:var(--surface-subtle);transform:translateY(-1px)}
+.top-btn svg{width:14px;height:14px;color:var(--muted);flex:none}
 .top-btn kbd{font:500 11px var(--mono);color:var(--muted);background:var(--surface-subtle);border:1px solid var(--border);border-radius:4px;padding:1px 5px}
 
-/* Architectural Blueprint Hero Frame (compact so map is visible immediately) */
+/* Architectural Blueprint Hero (2-column desktop with drafting telemetry panel) */
 .hero{position:relative;border-bottom:1px solid var(--border);background-color:var(--surface);background-image:linear-gradient(to right,var(--grid-rule) 1px,transparent 1px),linear-gradient(to bottom,var(--grid-rule) 1px,transparent 1px);background-size:32px 32px;background-position:top center}
-.hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 0%,var(--bg) 100%);opacity:.48}
-.hero-inner{position:relative;z-index:1;padding:16px 24px 14px}
-.hero h1{margin:0 0 6px;max-width:46ch;font-size:clamp(1.45rem,2.2vw,1.95rem);font-weight:750;letter-spacing:-.028em;line-height:1.18;color:var(--fg);text-wrap:balance}
-.hero-lead{margin:0 0 12px;max-width:82ch;font-size:.93rem;line-height:1.52;color:var(--muted)}
-.hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;margin-bottom:12px}
-.cta{display:inline-flex;align-items:center;gap:6px;height:35px;padding:0 14px;border-radius:var(--r1);font:600 .85rem/1 var(--sans);text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,transform .15s var(--ease)}
+.hero::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(180deg,transparent 0%,var(--bg) 100%);opacity:.42}
+.hero-inner{position:relative;z-index:1;padding:14px 24px 14px;display:grid;grid-template-columns:minmax(0,1fr);gap:12px}
+@media (min-width:960px){
+  .hero-inner{grid-template-columns:minmax(0,1fr) 336px;gap:16px 28px;align-items:center;padding:15px 24px}
+}
+@media (min-width:1280px){
+  .hero-inner{grid-template-columns:minmax(0,1fr) 364px}
+}
+.hero-main{min-width:0}
+.hero h1{margin:0 0 6px;max-width:44ch;font-size:clamp(1.4rem,2.15vw,1.9rem);font-weight:750;letter-spacing:-.028em;line-height:1.16;color:var(--fg);text-wrap:balance}
+.hero-lead{margin:0 0 11px;max-width:68ch;font-size:.91rem;line-height:1.48;color:var(--muted)}
+.hero-actions{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px}
+.cta{display:inline-flex;align-items:center;gap:6px;height:34px;padding:0 13px;border-radius:var(--r1);font:600 .84rem/1 var(--sans);text-decoration:none;border:1px solid transparent;cursor:pointer;transition:background .15s,border-color .15s,transform .15s var(--ease)}
 .cta:hover{transform:translateY(-1px)}
 .cta.primary{background:var(--accent-btn);color:var(--accent-fg);border-color:var(--accent-btn)}
 .cta.primary:hover{background:var(--accent-btn-hover);border-color:var(--accent-btn-hover)}
 .cta.secondary{background:var(--surface);color:var(--fg);border-color:var(--border-strong)}
 .cta.secondary:hover{background:var(--surface-subtle);border-color:var(--accent)}
-.hero-links{display:inline-flex;flex-wrap:wrap;align-items:center;gap:14px;margin-left:4px;font-size:.86rem}
+.hero-links{display:inline-flex;flex-wrap:wrap;align-items:center;gap:12px;margin-left:2px;font-size:.84rem}
 .hero-links a{color:var(--muted);font-weight:500;text-decoration:none}
 .hero-links a:hover{color:var(--accent);text-decoration:underline}
 
-.metrics-strip{list-style:none;margin:0;padding:8px 0 0;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;gap:6px 0;font-size:.8rem;color:var(--muted)}
-.metrics-strip li{display:inline-flex;align-items:baseline;gap:5px;padding-right:14px;margin-right:14px;border-right:1px solid var(--border)}
-.metrics-strip li:last-child{border-right:0;padding-right:0;margin-right:0}
-.metrics-strip b{font:650 .88rem var(--mono);color:var(--fg);font-variant-numeric:tabular-nums}
+/* Blueprint Telemetry Readout Card (zero dangling dividers on any viewport) */
+.telemetry-card{background:var(--telemetry-bg);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;box-shadow:var(--shadow)}
+.telemetry-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 11px;border-bottom:1px solid var(--border);background:var(--surface-subtle);font-size:.74rem;color:var(--muted)}
+.telemetry-head-title{font-weight:600;color:var(--fg);display:inline-flex;align-items:center;gap:6px}
+.telemetry-dot{width:7px;height:7px;border-radius:50%;background:var(--accent);flex:none}
+.telemetry-ref{font:500 .72rem var(--mono);color:var(--muted)}
+.metrics-strip{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:1px;background:var(--border)}
+.metrics-strip li{background:var(--telemetry-bg);padding:8px 10px;display:flex;flex-direction:column;gap:1px;min-width:0}
+.metrics-strip li:nth-child(-n+3){grid-column:span 2}
+.metrics-strip li:nth-child(n+4){grid-column:span 3}
+.metrics-strip b{font:700 1.02rem/1.15 var(--mono);color:var(--fg);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.metrics-strip span{font-size:.73rem;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 
 /* Interactive Architecture Map Section */
-.map-section{scroll-margin-top:calc(var(--topbar-h) + 10px);padding-top:12px;padding-bottom:24px}
+.map-section{scroll-margin-top:calc(var(--topbar-h) + 8px);padding-top:10px;padding-bottom:24px}
 
-/* Guided Flows Strip */
-.tour-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:8px 12px;margin-bottom:10px;box-shadow:var(--shadow)}
-.tour{scroll-margin-top:calc(var(--topbar-h) + 12px);display:flex;flex-wrap:wrap;align-items:center;gap:6px}
-.tour .flabel{display:inline-flex;align-items:center;gap:7px;font-size:.78rem;font-weight:600;color:var(--muted);margin-right:4px}
-.tour select{font:500 .83rem var(--sans);background:var(--surface-subtle);color:var(--fg);border:1px solid var(--border);border-radius:var(--r1);padding:5px 10px;cursor:pointer}
-.tour .steps-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex:1 1 auto}
-.tour .step{font:500 .8rem var(--sans);border:1px solid var(--border);background:var(--surface-subtle);color:var(--muted);border-radius:999px;padding:4px 11px;cursor:pointer;transition:background .15s,color .15s,border-color .15s,transform .15s var(--ease)}
+/* Row 1: Compact Guided Flows Strip */
+.tour-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:7px 10px;margin-bottom:7px;box-shadow:var(--shadow)}
+.tour{scroll-margin-top:calc(var(--topbar-h) + 10px);display:flex;flex-wrap:wrap;align-items:center;gap:5px 6px}
+.tour .flabel{display:inline-flex;align-items:center;gap:6px;font-size:.76rem;font-weight:600;color:var(--muted);margin-right:2px}
+.tour select{font:500 .81rem var(--sans);background:var(--surface-subtle);color:var(--fg);border:1px solid var(--border);border-radius:var(--r1);padding:4px 9px;cursor:pointer}
+.tour .steps-wrap{display:flex;flex-wrap:wrap;align-items:center;gap:5px;flex:1 1 auto;min-width:0}
+.tour .step{font:500 .79rem var(--sans);border:1px solid var(--border);background:var(--surface-subtle);color:var(--muted);border-radius:999px;padding:3px 10px;cursor:pointer;transition:background .15s,color .15s,border-color .15s,transform .15s var(--ease)}
 .tour .step:hover{color:var(--fg);border-color:var(--border-strong);transform:translateY(-1px)}
 .tour .step[aria-current=step]{background:var(--accent-btn);color:var(--accent-fg);border-color:var(--accent-btn)}
 .tour .always{border-style:dashed}
 .tour .tour-ctrls{display:inline-flex;align-items:center;gap:5px;margin-left:auto}
-.tour .nav,#play{font:500 .8rem var(--sans);border:1px solid var(--border);background:var(--surface-subtle);color:var(--fg);border-radius:var(--r1);padding:5px 10px;cursor:pointer;transition:background .15s,border-color .15s,transform .15s var(--ease)}
+.tour .nav,#play{font:500 .79rem var(--sans);border:1px solid var(--border);background:var(--surface-subtle);color:var(--fg);border-radius:var(--r1);padding:4px 9px;cursor:pointer;transition:background .15s,border-color .15s,transform .15s var(--ease)}
 .tour .nav:hover:not(:disabled),#play:hover{border-color:var(--border-strong);transform:translateY(-1px)}
 .tour .nav:disabled{opacity:.42;cursor:default}
 #play[aria-pressed=true]{background:var(--accent-btn);color:var(--accent-fg);border-color:var(--accent-btn)}
-#tourtext{margin:8px 0 0;padding:8px 12px;border-left:3px solid var(--accent);background:var(--surface-subtle);border-radius:0 var(--r1) var(--r1) 0;font-size:.9rem;line-height:1.5;color:var(--fg)}
-#tourtext b{color:var(--fg)}
 
-/* Separated Zone Filter & Edge Legend */
-.controls-bar{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
-.zf-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
-.row-lbl{font-size:.76rem;font-weight:600;color:var(--muted);letter-spacing:.03em;flex:none}
-#zf{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-#zf button{font:500 .79rem var(--sans);border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:999px;padding:4px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:background .15s,border-color .15s,transform .15s var(--ease)}
+/* Full-perimeter rounded tour narrative strip with inline badge */
+#tourtext{margin:6px 0 0;padding:6px 10px;border:1px solid var(--border);border-radius:var(--r1);background:var(--surface-subtle);font-size:.84rem;line-height:1.45;color:var(--fg);display:flex;align-items:baseline;gap:8px}
+.tour-badge{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font:650 .71rem/1.4 var(--mono);background:var(--accent-soft);color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 32%,var(--border));white-space:nowrap;flex:none}
+.tour-badge.active{background:var(--accent-btn);color:var(--accent-fg);border-color:var(--accent-btn)}
+.tour-badge.always{border-style:dashed}
+.tour-msg{min-width:0}
+.tour-msg b{color:var(--fg)}
+
+/* Row 2: Compact Zone Filter Strip */
+.zf-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-bottom:8px}
+.row-lbl{font-size:.75rem;font-weight:600;color:var(--muted);letter-spacing:.02em;flex:none}
+#zf{display:flex;flex-wrap:wrap;gap:5px;align-items:center;min-width:0;flex:1 1 auto}
+#zf button{font:500 .78rem var(--sans);border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:999px;padding:3px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:background .15s,border-color .15s,transform .15s var(--ease)}
 #zf button:hover{border-color:var(--border-strong);transform:translateY(-1px)}
 #zf button[aria-pressed=true]{background:var(--accent-btn);color:var(--accent-fg);border-color:var(--accent-btn)}
 #zf button[aria-pressed=true] .dot{box-shadow:0 0 0 1.5px rgba(255,255,255,.75)}
-.dot{width:9px;height:9px;border-radius:50%;background:var(--zc,var(--accent));flex:none}
-
-.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 16px;padding:6px 12px;background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--r1);color:var(--muted);font-size:.8rem}
-.legend-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
-.legend-hint{margin-left:auto;color:var(--muted)}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--zc,var(--accent));flex:none}
 
 /* Main Explorer Grid */
-main#workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:14px;align-items:start}
+#workspace{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start}
 @media (min-width:1000px){
-  main#workspace{grid-template-columns:minmax(0,1fr) 340px}
-  aside#panel{position:sticky;top:calc(var(--topbar-h) + 12px);max-height:calc(100vh - var(--topbar-h) - 24px);overflow:auto}
+  #workspace{grid-template-columns:minmax(0,1fr) 336px}
+  aside#panel{position:sticky;top:calc(var(--topbar-h) + 10px);max-height:calc(100vh - var(--topbar-h) - 20px);overflow:auto}
 }
 @media (min-width:1380px){
-  main#workspace{grid-template-columns:minmax(0,1fr) 360px}
+  #workspace{grid-template-columns:minmax(0,1fr) 356px}
 }
 .col{min-width:0}
 
-/* Map Toolbar */
-#bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:8px;padding:7px 10px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r2)}
+/* Unified Map Frame (toolbar + canvas + attached legend footer) */
+.map-frame{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);overflow:hidden;box-shadow:var(--shadow)}
+
+/* Map Toolbar (integrated into top of map frame) */
+#bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 10px;background:var(--surface-subtle);border-bottom:1px solid var(--border)}
 #bar .grow{flex:1}
-#crumb{font-size:.86rem;color:var(--muted);display:flex;align-items:center;gap:4px}
+#crumb{font-size:.84rem;color:var(--muted);display:flex;align-items:center;gap:4px}
 #crumb b{color:var(--fg)}
-.tbtn,.btn{font:500 .82rem var(--sans);border:1px solid var(--border);background:var(--surface-subtle);color:var(--fg);border-radius:var(--r1);padding:5px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:background .15s,border-color .15s,transform .15s var(--ease)}
+.pan-hint{font:500 .74rem var(--mono);color:var(--muted);padding:3px 8px;border-radius:999px;background:var(--surface);border:1px solid var(--border)}
+.tbtn,.btn{font:500 .8rem var(--sans);border:1px solid var(--border);background:var(--surface);color:var(--fg);border-radius:var(--r1);padding:4px 10px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;transition:background .15s,border-color .15s,transform .15s var(--ease)}
 .tbtn:hover:not(:disabled),.btn:hover:not(:disabled){border-color:var(--border-strong);transform:translateY(-1px)}
 .tbtn:disabled,.btn:disabled{opacity:.42;cursor:default}
 .tbtn.accent,.btn.accent{background:var(--accent-btn);color:var(--accent-fg);border-color:var(--accent-btn)}
 .tbtn.accent:hover,.btn.accent:hover{background:var(--accent-btn-hover);border-color:var(--accent-btn-hover)}
-.zoom-grp{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:var(--r1);background:var(--surface-subtle);overflow:hidden}
-.zoom-grp button{border:0;border-radius:0;background:transparent;padding:5px 9px;color:var(--fg);font:500 .82rem var(--sans);cursor:pointer}
-.zoom-grp button:hover{background:var(--surface)}
-#zpct{font:500 .78rem var(--mono);color:var(--muted);padding:0 7px;min-width:46px;text-align:center;font-variant-numeric:tabular-nums;border-left:1px solid var(--border);border-right:1px solid var(--border)}
+.zoom-grp{display:inline-flex;align-items:center;border:1px solid var(--border);border-radius:var(--r1);background:var(--surface);overflow:hidden}
+.zoom-grp button{border:0;border-radius:0;background:transparent;padding:4px 9px;color:var(--fg);font:500 .8rem var(--sans);cursor:pointer}
+.zoom-grp button:hover{background:var(--surface-subtle)}
+.zoom-grp button:focus-visible{outline-offset:-2px;position:relative;z-index:1}
+#zpct{font:500 .76rem var(--mono);color:var(--muted);padding:0 7px;min-width:46px;text-align:center;font-variant-numeric:tabular-nums;border-left:1px solid var(--border);border-right:1px solid var(--border)}
 
-#nbrs{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;font-size:.84rem;margin-bottom:8px;padding:7px 12px;background:var(--surface);border:1px solid var(--border);border-radius:var(--r1)}
+#nbrs{display:flex;flex-wrap:wrap;gap:5px 10px;align-items:center;font-size:.83rem;padding:7px 12px;background:var(--surface);border-bottom:1px solid var(--border)}
 #nbrs[hidden]{display:none}
-#nbrs .lbl{color:var(--muted);font-weight:600;font-size:.78rem}
+#nbrs .lbl{color:var(--muted);font-weight:600;font-size:.77rem}
 
 /* Graph Canvas */
-#graph{min-width:0;overflow:auto;background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:4px;box-shadow:var(--shadow);position:relative}
+#graph{min-width:0;overflow:auto;background:var(--surface);padding:4px;position:relative}
 #graph.pannable{cursor:grab}
 #graph.panning{cursor:grabbing;user-select:none}
 
-/* Loading & Error States */
-.graph-state{padding:48px 24px;text-align:center;color:var(--muted)}
-.skel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;max-width:960px;margin:0 auto 18px}
-.skel-box{height:128px;border-radius:var(--r2);background:var(--surface-subtle);border:1px solid var(--border);animation:shimmer 1.6s ease-in-out infinite}
-@keyframes shimmer{0%,100%{opacity:.55}50%{opacity:1}}
-.err-card{max-width:440px;margin:24px auto;padding:20px;background:var(--surface-subtle);border:1px solid var(--border-strong);border-radius:var(--r2);text-align:left}
-.err-card h3{margin:0 0 6px;font-size:1rem;color:var(--fg)}
-.err-card p{margin:0 0 14px;font-size:.88rem;color:var(--muted)}
+/* Attached Map Legend Footer Bar */
+.legend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;padding:7px 12px;background:var(--surface-subtle);border-top:1px solid var(--border);color:var(--muted);font-size:.78rem}
+.legend-item{display:inline-flex;align-items:center;gap:5px;white-space:nowrap}
+.legend-hint{margin-left:auto;color:var(--muted)}
+.hint-narrow{display:none}
+.map-frame.is-narrow .hint-desktop{display:none}
+.map-frame.is-narrow .hint-narrow{display:inline}
+@media (max-width:539px){
+  .hint-desktop{display:none}
+  .hint-narrow{display:inline}
+}
 
-/* SVG Map Styling (exact node/edge geometry preserved for browser tests) */
+/* Loading & Error States */
+.graph-state{padding:44px 20px;text-align:center;color:var(--muted)}
+.skel-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;max-width:960px;margin:0 auto 16px}
+.skel-box{height:124px;border-radius:var(--r2);background:var(--surface-subtle);border:1px solid var(--border);animation:shimmer 1.6s ease-in-out infinite}
+@keyframes shimmer{0%,100%{opacity:.55}50%{opacity:1}}
+.err-card{max-width:440px;margin:20px auto;padding:18px;background:var(--surface-subtle);border:1px solid var(--border-strong);border-radius:var(--r2);text-align:left}
+.err-card h3{margin:0 0 6px;font-size:1rem;color:var(--fg)}
+.err-card p{margin:0 0 12px;font-size:.88rem;color:var(--muted)}
+
+/* SVG Map Styling (immediate opacity:1 render; exact node/edge geometry preserved for browser tests) */
 svg.map{display:block;width:100%;height:auto;margin:0 auto}
 .zone rect.bg{fill:var(--zf,color-mix(in srgb,var(--zc) 8%,var(--surface)));stroke:color-mix(in srgb,var(--zc) 34%,var(--border));stroke-width:1}
 .zone.external rect.bg{stroke-dasharray:6 4}
@@ -309,23 +358,21 @@ a.fcard .ft{font-size:11.5px;font-weight:600;fill:var(--fg);pointer-events:none}
 a.fcard .fs{font-size:10px;fill:var(--muted);pointer-events:none}
 .lane .fh{font:10px var(--mono);fill:var(--muted)}
 
-/* Animations */
-@keyframes fade{from{opacity:0}}
+/* Animations (no SVG entrance opacity-0 fade) */
 @keyframes rise{from{opacity:0;translate:0 6px}}
 @keyframes pulse{from{stroke-dashoffset:8}to{stroke-dashoffset:-100}}
 @keyframes sheet{from{translate:0 32px;opacity:0}}
-svg.map{animation:fade .22s}
-svg.enter .zone{animation:fade .4s backwards;animation-delay:calc(var(--i)*50ms)}
-svg.enter .node{animation:fade .35s backwards;animation-delay:calc(120ms + var(--i)*12ms)}
 .pulse{fill:none;stroke:var(--accent);stroke-width:3;stroke-linecap:round;stroke-dasharray:8 92;pointer-events:none;filter:drop-shadow(0 0 3px var(--accent));animation:pulse 2.2s linear infinite;animation-delay:var(--d,0s)}
-aside.detail #sidebody>*{animation:rise .25s var(--ease) backwards}
+aside.detail #sidebody>*{animation:rise .22s var(--ease) backwards}
 
 /* Sidebar / Mobile Bottom Sheet */
-aside#panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:0 18px 18px;box-shadow:var(--shadow)}
+aside#panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:0 16px 16px;box-shadow:var(--shadow)}
 .sheet-bar{display:none;align-items:center;gap:8px;padding:10px 0 8px;border-bottom:1px solid var(--border);margin-bottom:8px;position:sticky;top:0;background:var(--surface);z-index:3}
 .sheet-handle{width:34px;height:4px;border-radius:99px;background:var(--border-strong);margin-right:auto}
-#sidehead{position:sticky;top:0;z-index:2;background:var(--surface);padding:14px 0 10px;border-bottom:1px solid var(--border);margin-bottom:8px}
-#cf{width:100%;font:inherit;font-size:.88rem;padding:8px 12px;border-radius:var(--r1);border:1px solid var(--border);background:var(--surface-subtle);color:var(--fg)}
+#sidehead{position:sticky;top:0;z-index:2;background:var(--surface);padding:12px 0 10px;border-bottom:1px solid var(--border);margin-bottom:8px}
+.filter-input-wrap{position:relative;display:flex;align-items:center}
+.filter-input-wrap svg{position:absolute;left:10px;width:14px;height:14px;color:var(--muted);pointer-events:none}
+#cf{width:100%;font:inherit;font-size:.86rem;padding:7px 11px 7px 31px;border-radius:var(--r1);border:1px solid var(--border);background:var(--surface-subtle);color:var(--fg)}
 #cf:focus{border-color:var(--accent)}
 
 .filter-banner{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:7px 10px;margin:0 0 10px;background:var(--accent-soft);border:1px solid var(--border-strong);border-radius:var(--r1);font-size:.8rem;color:var(--fg)}
@@ -336,13 +383,12 @@ aside#panel{background:var(--surface);border:1px solid var(--border);border-radi
 #back:hover{color:var(--fg)}
 .zone-pill{display:inline-flex;align-items:center;gap:6px;font-size:.75rem;font-weight:600;padding:2px 9px;border-radius:999px;background:var(--surface-subtle);border:1px solid var(--border);color:var(--fg)}
 
-aside h2{margin:0 0 3px;font-size:1.15rem;line-height:1.25}
+aside h2{margin:0 0 4px;font-size:1.15rem;line-height:1.25}
 aside h3{font-size:.74rem;margin:14px 0 5px;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
 aside ul{margin:0;padding-left:18px}
 aside p{margin:6px 0;font-size:.9rem}
 aside .sum{font-weight:600;color:var(--fg)}
-aside code{font:12px var(--mono);color:var(--muted)}
-aside .none{color:var(--muted);margin:4px 0;font-size:.86rem}
+aside .none{color:var(--muted);margin:4px 0;font-size:.85rem}
 aside details{margin-top:10px;border-top:1px solid var(--border);padding-top:8px}
 aside details details{margin-top:6px;padding-top:4px;border-top:0}
 aside summary{cursor:pointer;font-weight:600;font-size:.88rem}
@@ -358,53 +404,45 @@ button.chip{font:500 .86rem var(--sans);background:none;border:0;color:var(--acc
 #dir-details>summary::-webkit-details-marker{display:none}
 #clist h3{display:flex;align-items:center;gap:6px;margin:12px 0 3px}
 #clist ul{list-style:none;padding:0}
-#clist li button{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;font:500 .88rem var(--sans);border:0;background:none;color:var(--fg);padding:5px 8px;border-radius:var(--r1);cursor:pointer}
+#clist li button{display:flex;flex-direction:column;align-items:flex-start;width:100%;text-align:left;font:500 .87rem var(--sans);border:0;background:none;color:var(--fg);padding:5px 8px;border-radius:var(--r1);cursor:pointer}
 #clist li button:hover,#clist li button:focus-visible{background:var(--surface-subtle)}
 #clist li small{color:var(--muted);font:11px var(--mono)}
-
-@media (max-width:999px){
-  #dir-details>summary{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:var(--r1);background:var(--surface-subtle);border:1px solid var(--border);font-size:.86rem;color:var(--fg);margin-top:4px}
-  #dir-details>summary::after{content:"▾";color:var(--muted);transition:transform .15s}
-  #dir-details[open]>summary::after{transform:rotate(180deg)}
-  aside#panel.has{position:fixed;left:0;right:0;bottom:0;z-index:25;max-height:38vh;overflow:auto;border-radius:16px 16px 0 0;border-bottom:0;box-shadow:0 -8px 28px rgba(0,0,0,.35);animation:sheet .25s var(--ease);transition:max-height .2s var(--ease)}
-  aside#panel.has.expanded{max-height:78vh}
-  aside#panel.has .sheet-bar{display:flex}
-  aside#panel.detail #sidehead{display:none}
-  body.sheet{padding-bottom:40vh}
-  .legend-hint{margin-left:0;flex-basis:100%}
-  .topnav a.hide-sm{display:none}
-}
-@media (max-width:639px){
-  .topnav{display:none}
-  .top-btn kbd{display:none}
-}
 
 /* Tabbed Quickstart Section */
 .quickstart{scroll-margin-top:calc(var(--topbar-h) + 12px);padding:28px 0 32px;border-top:1px solid var(--border)}
 .sec-head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px;margin-bottom:16px}
 .sec-head h2{margin:0;font-size:1.35rem;letter-spacing:-.02em}
-.sec-head p{margin:4px 0 0;color:var(--muted);font-size:.93rem;max-width:66ch}
+.sec-head p{margin:4px 0 0;color:var(--muted);font-size:.92rem;max-width:66ch}
 
 .qs-shell{background:var(--surface);border:1px solid var(--border);border-radius:var(--r3);overflow:hidden;box-shadow:var(--shadow)}
-.qs-tabs{display:flex;flex-wrap:wrap;gap:4px;padding:10px 14px;background:var(--surface-subtle);border-bottom:1px solid var(--border)}
-.qs-tabs button[role=tab]{font:600 .86rem var(--sans);border:1px solid transparent;background:transparent;color:var(--muted);border-radius:var(--r1);padding:7px 14px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
-.qs-tabs button[role=tab]:hover{color:var(--fg);background:var(--surface)}
-.qs-tabs button[role=tab][aria-selected=true]{background:var(--surface);color:var(--accent);border-color:var(--border-strong);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.qs-clone{display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;padding:11px 16px;background:var(--surface-subtle);border-bottom:1px solid var(--border)}
+.qs-clone-lbl{font-size:.82rem;font-weight:600;color:var(--fg);white-space:nowrap}
+.qs-clone .cmd-block{flex:1 1 320px;padding:7px 10px}
+
+.qs-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 14px;background:var(--tab-track);border-bottom:1px solid var(--border)}
+.qs-tabs button[role=tab]{font:600 .85rem var(--sans);border:1px solid transparent;background:transparent;color:var(--muted);border-radius:var(--r1);padding:7px 14px;cursor:pointer;transition:background .15s,color .15s,border-color .15s,box-shadow .15s}
+.qs-tabs button[role=tab]:hover{color:var(--fg);background:color-mix(in srgb,var(--tab-active-bg) 55%,transparent)}
+.qs-tabs button[role=tab][aria-selected=true]{background:var(--tab-active-bg);color:var(--fg);border-color:var(--border-strong);box-shadow:0 1px 0 rgba(255,255,255,.06) inset,0 2px 6px rgba(0,0,0,.18)}
+
 .qs-panel{padding:20px 22px}
 .qs-panel[hidden]{display:none}
-.qs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px;margin:14px 0}
+.qs-intro{margin:0 0 6px;color:var(--muted);font-size:.91rem}
+.qs-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:14px 0}
 .qs-step{background:var(--surface-subtle);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px;display:flex;flex-direction:column;gap:8px}
 .qs-step h3{margin:0;font-size:.92rem;display:flex;align-items:center;gap:8px;color:var(--fg)}
 .step-num{width:22px;height:22px;border-radius:999px;background:var(--accent-soft);color:var(--accent);font:700 .76rem var(--mono);display:inline-flex;align-items:center;justify-content:center;flex:none}
 .qs-step p{margin:0;font-size:.86rem;color:var(--muted)}
-.cmd-block{position:relative;display:flex;align-items:flex-start;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r1);padding:10px 12px}
+.qs-step :not(pre)>code{background:var(--bg)}
+.cmd-block{position:relative;display:flex;align-items:flex-start;gap:8px;background:var(--bg);border:1px solid var(--border);border-radius:var(--r1);padding:9px 11px}
 .cmd-block pre{margin:0;flex:1;overflow-x:auto;font:500 .8rem/1.5 var(--mono);color:var(--fg)}
-.copy-btn{flex:none;font:600 .74rem var(--sans);padding:4px 9px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer;transition:background .15s,border-color .15s}
+.copy-btn{flex:none;font:600 .74rem var(--sans);padding:4px 9px;border-radius:6px;border:1px solid var(--border);background:var(--surface);color:var(--fg);cursor:pointer;transition:background .15s,border-color .15s,color .15s}
 .copy-btn:hover{border-color:var(--accent);color:var(--accent)}
 .copy-btn[data-copied=true]{background:var(--accent-btn);color:var(--accent-fg);border-color:var(--accent-btn)}
-.qs-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid var(--border);font-size:.86rem;color:var(--muted)}
+.qs-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding-top:12px;border-top:1px solid var(--border);font-size:.85rem;color:var(--muted)}
+.qs-prereqs{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
 .tool-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.tool-pills code{font:500 .76rem var(--mono);padding:3px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--border);color:var(--fg)}
+.tool-pills code{font:500 .75rem var(--mono);padding:3px 8px;border-radius:6px;background:var(--bg);border:1px solid var(--border);color:var(--fg)}
+.tool-pill-more{font:500 .75rem var(--mono);padding:3px 8px;border-radius:6px;border:1px dashed var(--border-strong);color:var(--muted);background:transparent}
 
 /* Search Command Palette Modal */
 #find-backdrop{position:fixed;inset:0;z-index:40;background:var(--scrim);backdrop-filter:blur(3px);-webkit-backdrop-filter:blur(3px)}
@@ -418,21 +456,97 @@ button.chip{font:500 .86rem var(--sans);background:none;border:0;color:var(--acc
 .find-in-wrap{padding:0 16px 10px;border-bottom:1px solid var(--border)}
 #q{width:100%;font:inherit;font-size:.92rem;padding:9px 12px;border-radius:var(--r1);border:1px solid var(--border-strong);background:var(--surface-subtle);color:var(--fg)}
 #find ul{list-style:none;margin:0;padding:8px;max-height:52vh;overflow:auto}
-#find li[role=option]{display:flex;align-items:baseline;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:var(--r1);cursor:pointer;font-size:.88rem;color:var(--fg)}
-#find li[role=option]:hover,#find li[role=option][aria-selected=true]{background:var(--accent-soft);color:var(--fg)}
-#find li[role=option][aria-selected=true]{box-shadow:inset 2px 0 0 var(--accent)}
-#find li small{color:var(--muted);font:11px var(--mono);flex:none}
+#find li[role=option]{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:7px 10px;border-radius:var(--r1);cursor:pointer;font-size:.88rem;color:var(--fg);transition:background .1s,box-shadow .1s}
+#find li[role=option]:hover{background:var(--surface-subtle)}
+#find li[role=option][aria-selected=true]{background:var(--accent-soft);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 45%,transparent);color:var(--fg)}
+.hit-meta{display:inline-flex;align-items:center;gap:8px;flex:none}
+#find li small{color:var(--muted);font:11px var(--mono)}
+.hit-enter{font:600 11px var(--mono);padding:1px 5px;border-radius:4px;border:1px solid color-mix(in srgb,var(--accent) 40%,var(--border));background:var(--surface);color:var(--accent);opacity:0;transition:opacity .1s}
+#find li[role=option][aria-selected=true] .hit-enter{opacity:1}
 .find-foot{display:flex;align-items:center;justify-content:space-between;padding:8px 16px;border-top:1px solid var(--border);background:var(--surface-subtle);font-size:.76rem;color:var(--muted)}
 .find-foot kbd{font:500 10.5px var(--mono);padding:1px 5px;border:1px solid var(--border);border-radius:4px;background:var(--surface);color:var(--fg)}
 
-/* Glossary & Footer */
-footer#glossary{scroll-margin-top:calc(var(--topbar-h) + 12px);padding:28px 0 44px;border-top:1px solid var(--border)}
-dl.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px 16px;margin:0}
-dl.gloss div{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px;box-shadow:var(--shadow)}
-dl.gloss dt{font-weight:650;font-size:.94rem;color:var(--fg)}
-dl.gloss dd{margin:4px 0 0;color:var(--muted);font-size:.88rem;line-height:1.5}
-.site-foot{margin-top:24px;padding-top:16px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:.82rem;color:var(--muted)}
+/* Editorial Glossary Section & Dedicated Site Footer */
+.glossary-section{scroll-margin-top:calc(var(--topbar-h) + 12px);padding:28px 0 36px;border-top:1px solid var(--border)}
+dl.gloss{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px 14px;margin:0}
+dl.gloss div{background:var(--surface);border:1px solid var(--border);border-radius:var(--r2);padding:14px 16px;transition:border-color .15s,background .15s}
+dl.gloss div:hover{border-color:var(--border-strong);background:color-mix(in srgb,var(--surface-subtle) 55%,var(--surface))}
+dl.gloss dt{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-weight:650;font-size:.93rem;color:var(--fg)}
+.gloss-tag{font:600 .68rem/1.3 var(--mono);padding:2px 7px;border-radius:999px;background:var(--surface-subtle);border:1px solid var(--border);color:var(--muted);white-space:nowrap;flex:none}
+dl.gloss dd{margin:5px 0 0;color:var(--muted);font-size:.87rem;line-height:1.5}
+
+footer.site-footer{border-top:1px solid var(--border);background:var(--surface);padding:18px 0 28px}
+.site-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;font-size:.82rem;color:var(--muted)}
 .site-foot-links{display:flex;flex-wrap:wrap;gap:14px}
+
+/* Responsive: Tablet & Mobile */
+@media (max-width:999px){
+  #dir-details>summary{display:flex;align-items:center;justify-content:space-between;padding:8px 10px;border-radius:var(--r1);background:var(--surface-subtle);border:1px solid var(--border);font-size:.86rem;color:var(--fg);margin-top:4px}
+  #dir-details>summary::after{content:"▾";color:var(--muted);transition:transform .15s}
+  #dir-details[open]>summary::after{transform:rotate(180deg)}
+  aside#panel.has{position:fixed;left:0;right:0;bottom:0;z-index:25;max-height:38vh;overflow:auto;border-radius:16px 16px 0 0;border-bottom:0;box-shadow:0 -8px 28px rgba(0,0,0,.35);animation:sheet .25s var(--ease);transition:max-height .2s var(--ease)}
+  aside#panel.has.expanded{max-height:78vh}
+  aside#panel.has .sheet-bar{display:flex}
+  aside#panel.detail #sidehead{display:none}
+  body.sheet{padding-bottom:40vh}
+  .legend-hint{margin-left:0;flex-basis:100%}
+}
+
+@media (max-width:767px){
+  .wrap{padding:0 14px}
+  .hero-inner{padding:10px 14px 10px;gap:8px}
+  .hero h1{font-size:clamp(1.4rem,5.5vw,1.95rem);margin-bottom:4px}
+  .hero-lead{font-size:.86rem;line-height:1.42;margin-bottom:8px}
+  .hero-actions{gap:6px 8px}
+  .cta{height:34px;padding:0 12px;font-size:.82rem}
+  .telemetry-head{padding:4px 10px;font-size:.71rem}
+  .metrics-strip li{padding:5px 9px}
+  .metrics-strip b{font-size:.94rem}
+  .map-section{padding-top:8px;padding-bottom:18px}
+  .tour-card{padding:6px 8px;margin-bottom:6px}
+  .tour{gap:5px}
+  .tour .flabel{flex:1 1 auto;min-width:0;margin-right:0}
+  .tour select{min-width:0;max-width:100%;flex:1 1 auto;padding:4px 7px;font-size:.79rem}
+  .tour .tour-ctrls{flex:none;gap:4px;margin-left:0}
+  .tour .nav,#play{padding:4px 7px;font-size:.76rem}
+  .tour .steps-wrap{order:3;flex:1 0 100%;max-width:100%}
+  .tour .steps-wrap,#zf{
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    scrollbar-width:none;
+    -webkit-overflow-scrolling:touch;
+    padding-right:28px;
+    mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);
+    -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent);
+  }
+  .tour .steps-wrap::-webkit-scrollbar,#zf::-webkit-scrollbar{display:none}
+  .tour .steps-wrap .step,#zf button{flex:0 0 auto;white-space:nowrap}
+  .zf-row{flex-wrap:nowrap;gap:6px;margin-bottom:6px}
+  #tourtext{flex-wrap:wrap;gap:4px 7px;font-size:.81rem;line-height:1.38;padding:5px 8px;margin-top:5px}
+  .qs-panel{padding:16px 14px}
+  .quickstart,.glossary-section{padding:22px 0 26px}
+}
+
+@media (max-width:639px){
+  :root{--topbar-h:88px}
+  .topbar-inner{flex-wrap:wrap;min-height:0;padding-top:8px;padding-bottom:0;gap:6px 8px}
+  .brand{order:1}
+  .topbar-grow{order:2}
+  .topbar-actions{order:3}
+  .topnav{order:4;flex:1 0 100%;margin:2px -14px 0;padding:4px 14px 6px;border-top:1px solid var(--border);display:flex;flex-wrap:nowrap;gap:2px;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  .topnav a{padding:5px 9px;font-size:.82rem}
+  .top-btn kbd{display:none}
+}
+
+/* Touch targets on mobile / coarse pointers */
+@media (pointer:coarse),(max-width:767px){
+  #tour .step{min-height:36px;display:inline-flex;align-items:center;padding:6px 12px}
+  #zf button{min-height:36px;padding:6px 12px}
+  #close-find{width:36px;height:36px;min-width:36px;min-height:36px}
+  .zoom-grp button{min-height:36px;min-width:36px;padding:6px 10px}
+  .copy-btn{min-height:36px;padding:6px 12px}
+  .tour .nav,#play,.tbtn{min-height:36px}
+}
 
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto}
@@ -455,205 +569,250 @@ dl.gloss dd{margin:4px 0 0;color:var(--muted);font-size:.88rem;line-height:1.5}
       <span>SANDMAN</span>
     </a>
     <nav class="topnav" aria-label="Primary">
-      <a href="#map-section">Architecture</a>
+      <a href="#map-section">Map</a>
       <a href="#quickstart">Quickstart</a>
       <a href="#glossary">Glossary</a>
-      <a id="nav-docs" class="hide-sm" href="https://github.com/ardoco/sandman/blob/main/docs/user/README.md" target="_blank" rel="noopener noreferrer">Docs</a>
-      <a id="nav-github" class="hide-sm" href="https://github.com/ardoco/sandman" target="_blank" rel="noopener noreferrer">GitHub</a>
+      <a id="nav-docs" href="https://github.com/ardoco/sandman/blob/main/docs/user/README.md" target="_blank" rel="noopener noreferrer">Docs</a>
+      <a id="nav-github" href="https://github.com/ardoco/sandman" target="_blank" rel="noopener noreferrer">GitHub</a>
     </nav>
     <span class="topbar-grow"></span>
     <div class="topbar-actions">
-      <button id="open-find" class="top-btn" type="button" aria-label="Search components and files (press /)">Search <kbd>/</kbd></button>
+      <button id="open-find" class="top-btn" type="button" title="Search components &amp; files (/ or Cmd/Ctrl+K)" aria-label="Search components &amp; files (press / or Cmd+K)">
+        <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <circle cx="9" cy="9" r="6"/>
+          <path d="m14 14 4 4"/>
+        </svg>
+        <span>Search</span>
+        <kbd>/</kbd>
+      </button>
       <button id="theme" class="top-btn" type="button"></button>
     </div>
   </div>
 </header>
 
-<section class="hero" id="top" aria-labelledby="h1">
-  <div class="wrap hero-inner">
-    <h1 id="h1">Keep architecture documentation, models, requirements and code consistent</h1>
-    <p class="hero-lead" id="hero-lead">SANDMAN ingests your project artifacts into a shared knowledge graph, recovers trace links across documentation, models, requirements, and source code, and surfaces inconsistencies for structured review.</p>
-    <div class="hero-actions">
-      <a class="cta primary" href="#quickstart">Get started</a>
-      <a class="cta secondary" href="#map-section">Explore architecture ↓</a>
-      <span class="hero-links">
-        <a id="hero-desktop-link" href="https://github.com/ardoco/sandman/blob/main/docs/user/desktop-app.md" target="_blank" rel="noopener noreferrer">Desktop app guide ↗</a>
-        <a id="hero-github-link" href="https://github.com/ardoco/sandman" target="_blank" rel="noopener noreferrer">View on GitHub ↗</a>
-      </span>
+<main id="main-content">
+  <section class="hero" id="top" aria-labelledby="h1">
+    <div class="wrap hero-inner">
+      <div class="hero-main">
+        <h1 id="h1">Keep architecture documentation, models, requirements and code consistent</h1>
+        <p class="hero-lead" id="hero-lead">SANDMAN connects your docs, models, requirements, and code in a shared knowledge graph to recover trace links and flag inconsistencies.</p>
+        <div class="hero-actions">
+          <a class="cta primary" href="#quickstart">Get started</a>
+          <a class="cta secondary" href="#map-section">Explore architecture ↓</a>
+          <span class="hero-links">
+            <a id="hero-desktop-link" href="https://github.com/ardoco/sandman/blob/main/docs/user/desktop-app.md" target="_blank" rel="noopener noreferrer">Desktop app guide ↗</a>
+            <a id="hero-github-link" href="https://github.com/ardoco/sandman" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+          </span>
+        </div>
+      </div>
+      <div class="telemetry-card">
+        <div class="telemetry-head">
+          <span class="telemetry-head-title"><span class="telemetry-dot" aria-hidden="true"></span>System blueprint</span>
+          <span class="telemetry-ref">ardoco/sandman</span>
+        </div>
+        <ul class="metrics-strip" id="metrics" aria-label="Architecture summary">
+          <li><b>—</b><span>components</span></li>
+          <li><b>—</b><span>zones</span></li>
+          <li><b>—</b><span>flows</span></li>
+          <li><b>—</b><span>connections</span></li>
+          <li><b>—</b><span>tests</span></li>
+        </ul>
+      </div>
     </div>
-    <ul class="metrics-strip" id="metrics" aria-label="Architecture summary"></ul>
-  </div>
-</section>
+  </section>
 
-<section class="wrap map-section" id="map-section" aria-label="Interactive architecture map">
-  <div class="tour-card">
-    <div class="tour" id="tour" role="group" aria-label="Guided flows"></div>
-    <div id="tourtext" aria-live="polite">Pick a guided flow step to trace data from upload to results, or click any component card on the map.</div>
-  </div>
+  <section class="wrap map-section" id="map-section" aria-label="Interactive architecture map">
+    <div class="tour-card">
+      <div class="tour" id="tour" role="group" aria-label="Guided flows"></div>
+      <div id="tourtext" aria-live="polite"><span class="tour-badge">Guide</span><span class="tour-msg">Pick a guided flow step to trace data from upload to results, or click any component card on the map.</span></div>
+    </div>
 
-  <div class="controls-bar">
     <div class="zf-row">
       <span class="row-lbl" id="zf-label">Zones</span>
       <div id="zf" role="group" aria-labelledby="zf-label"></div>
     </div>
-    <div class="legend" role="note" aria-label="Map legend">
-      <span class="legend-item"><svg width="32" height="10" aria-hidden="true"><line x1="1" y1="5" x2="24" y2="5" stroke="var(--edge)" stroke-width="1.6"/><path d="M31 5l-7-4v8z" fill="var(--edge)"/></svg>needs / starts after</span>
-      <span class="legend-item"><svg width="32" height="10" aria-hidden="true"><line x1="1" y1="5" x2="24" y2="5" stroke="var(--edge)" stroke-width="1.6" stroke-dasharray="5 3"/><path d="M31 5l-7-4v8z" fill="var(--edge)"/></svg>calls over the network</span>
-      <span class="legend-item"><svg width="26" height="12" aria-hidden="true"><rect x="1" y="1" width="24" height="10" rx="3" fill="none" stroke="var(--edge)" stroke-dasharray="4 3"/></svg>outside system</span>
-      <span class="legend-hint">Main flow shown by default · Hover or select a card to see all connections</span>
-    </div>
-  </div>
 
-  <main id="workspace">
-    <div class="col">
-      <div id="bar" role="toolbar" aria-label="Map controls">
-        <nav id="crumb" aria-label="Breadcrumb"><b aria-current="page">Overview</b></nav>
-        <span class="grow"></span>
-        <button id="inspect-btn" class="tbtn accent" type="button" hidden>Inspect internals →</button>
-        <button id="up" class="tbtn" type="button" disabled>← Overview</button>
-        <div class="zoom-grp" role="group" aria-label="Zoom controls">
-          <button id="zout" type="button" aria-label="Zoom out">−</button>
-          <span id="zpct" aria-live="polite">100%</span>
-          <button id="zin" type="button" aria-label="Zoom in">+</button>
-          <button id="zfit" type="button" aria-label="Fit to width">Fit</button>
-        </div>
-      </div>
-      <div id="nbrs" hidden></div>
-      <div id="graph" aria-label="Component map">
-        <div class="graph-state" role="status" aria-live="polite">
-          <div class="skel-grid" aria-hidden="true">
-            <div class="skel-box"></div>
-            <div class="skel-box"></div>
-            <div class="skel-box"></div>
-            <div class="skel-box"></div>
+    <div id="workspace">
+      <div class="col">
+        <div class="map-frame" id="map-frame">
+          <div id="bar" role="toolbar" aria-label="Map controls">
+            <nav id="crumb" aria-label="Breadcrumb"><b aria-current="page">Overview</b></nav>
+            <span class="grow"></span>
+            <span id="pan-hint" class="pan-hint" hidden>Drag to pan</span>
+            <button id="inspect-btn" class="tbtn accent" type="button" hidden>Inspect internals →</button>
+            <button id="up" class="tbtn" type="button" hidden disabled>← Overview</button>
+            <div class="zoom-grp" role="group" aria-label="Zoom controls">
+              <button id="zout" type="button" aria-label="Zoom out">−</button>
+              <span id="zpct" aria-live="polite">100%</span>
+              <button id="zin" type="button" aria-label="Zoom in">+</button>
+              <button id="zfit" type="button" aria-label="Fit to width">Fit</button>
+            </div>
           </div>
-          <p>Loading SANDMAN architecture map…</p>
+          <div id="nbrs" hidden></div>
+          <div id="graph" aria-label="Component map">
+            <div class="graph-state" role="status" aria-live="polite">
+              <div class="skel-grid" aria-hidden="true">
+                <div class="skel-box"></div>
+                <div class="skel-box"></div>
+                <div class="skel-box"></div>
+                <div class="skel-box"></div>
+              </div>
+              <p>Loading SANDMAN architecture map…</p>
+            </div>
+          </div>
+          <div class="legend" role="note" aria-label="Map legend">
+            <span class="legend-item"><svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="22" y2="5" stroke="var(--edge)" stroke-width="1.6"/><path d="M29 5l-7-4v8z" fill="var(--edge)"/></svg>needs / starts after</span>
+            <span class="legend-item"><svg width="30" height="10" aria-hidden="true"><line x1="1" y1="5" x2="22" y2="5" stroke="var(--edge)" stroke-width="1.6" stroke-dasharray="5 3"/><path d="M29 5l-7-4v8z" fill="var(--edge)"/></svg>calls over the network</span>
+            <span class="legend-item"><svg width="24" height="12" aria-hidden="true"><rect x="1" y="1" width="22" height="10" rx="3" fill="none" stroke="var(--edge)" stroke-dasharray="4 3"/></svg>outside system</span>
+            <span class="legend-hint">
+              <span class="hint-desktop">Main flow shown by default · Hover or select a card to see all connections</span>
+              <span class="hint-narrow">Tap any card to highlight its connections &amp; inspect details</span>
+            </span>
+          </div>
         </div>
       </div>
+
+      <aside id="panel" aria-label="Component inspector">
+        <div class="sheet-bar">
+          <span class="sheet-handle" aria-hidden="true"></span>
+          <button id="sheet-toggle" class="tbtn" type="button" aria-expanded="false">Expand ↑</button>
+          <button id="sheet-close" class="tbtn" type="button" aria-label="Close details">×</button>
+        </div>
+        <div id="sidehead">
+          <div class="filter-input-wrap">
+            <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M3 5h14l-5.5 6.2V16l-3-1.6v-3.2L3 5z"/>
+            </svg>
+            <input id="cf" type="search" placeholder="Filter map &amp; list…" aria-label="Filter map and component list">
+          </div>
+        </div>
+        <div id="sidebody" aria-live="polite"></div>
+      </aside>
     </div>
+  </section>
 
-    <aside id="panel" aria-label="Component inspector">
-      <div class="sheet-bar">
-        <span class="sheet-handle" aria-hidden="true"></span>
-        <button id="sheet-toggle" class="tbtn" type="button" aria-expanded="false">Expand ↑</button>
-        <button id="sheet-close" class="tbtn" type="button" aria-label="Close details">×</button>
+  <section class="quickstart" id="quickstart" aria-labelledby="qs-heading">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <h2 id="qs-heading">Get started in 3 minutes</h2>
+          <p>Pick how you want to run SANDMAN: a single-project desktop GUI, the full Docker stack with web console and CLI, or read-only MCP tools inside your AI coding agent.</p>
+        </div>
       </div>
-      <div id="sidehead">
-        <input id="cf" type="search" placeholder="Filter components…" aria-label="Filter components">
-      </div>
-      <div id="sidebody" aria-live="polite"></div>
-    </aside>
-  </main>
-</section>
+      <div class="qs-shell">
+        <div class="qs-clone">
+          <span class="qs-clone-lbl">Clone the repository</span>
+          <div class="cmd-block"><pre>git clone https://github.com/ardoco/sandman.git &amp;&amp; cd sandman</pre><button class="copy-btn" type="button" data-copy="git clone https://github.com/ardoco/sandman.git && cd sandman">Copy</button></div>
+        </div>
+        <div class="qs-tabs" role="tablist" aria-label="Setup paths">
+          <button id="tab-desktop" role="tab" type="button" aria-selected="true" aria-controls="panel-desktop">Desktop App</button>
+          <button id="tab-stack" role="tab" type="button" aria-selected="false" aria-controls="panel-stack" tabindex="-1">Docker Stack &amp; CLI</button>
+          <button id="tab-mcp" role="tab" type="button" aria-selected="false" aria-controls="panel-mcp" tabindex="-1">AI Agents (MCP)</button>
+        </div>
 
-<section class="quickstart" id="quickstart" aria-labelledby="qs-heading">
-  <div class="wrap">
-    <div class="sec-head">
-      <div>
-        <h2 id="qs-heading">Get started in 3 minutes</h2>
-        <p>Pick how you want to run SANDMAN: a single-project desktop GUI, the full Docker stack with web console and CLI, or read-only MCP tools inside your AI coding agent.</p>
-      </div>
-    </div>
-    <div class="qs-shell">
-      <div class="qs-tabs" role="tablist" aria-label="Setup paths">
-        <button id="tab-desktop" role="tab" type="button" aria-selected="true" aria-controls="panel-desktop">Desktop App</button>
-        <button id="tab-stack" role="tab" type="button" aria-selected="false" aria-controls="panel-stack" tabindex="-1">Docker Stack &amp; CLI</button>
-        <button id="tab-mcp" role="tab" type="button" aria-selected="false" aria-controls="panel-mcp" tabindex="-1">AI Agents (MCP)</button>
-      </div>
-
-      <div id="panel-desktop" class="qs-panel" role="tabpanel" aria-labelledby="tab-desktop">
-        <p style="margin:0 0 6px;color:var(--muted)">Work on one project at a time with a native Tauri GUI: generate secrets, configure provider keys, start a local stack or connect remotely, classify files, and triage trace links and findings visually.</p>
-        <div class="qs-grid">
-          <div class="qs-step">
-            <h3><span class="step-num">1</span>Install &amp; run in development</h3>
-            <p>Install frontend dependencies once, then launch the desktop app from the repository root.</p>
-            <div class="cmd-block"><pre>cd apps/desktop &amp;&amp; npm ci
+        <div id="panel-desktop" class="qs-panel" role="tabpanel" aria-labelledby="tab-desktop">
+          <p class="qs-intro">Work on one project at a time with a native Tauri GUI: generate secrets, configure provider keys, start a local stack or connect remotely, classify files, and triage trace links and findings visually.</p>
+          <div class="qs-grid">
+            <div class="qs-step">
+              <h3><span class="step-num">1</span>Install &amp; run in development</h3>
+              <p>Install frontend dependencies once, then launch the desktop app from the repository root.</p>
+              <div class="cmd-block"><pre>cd apps/desktop &amp;&amp; npm ci
 cd ../.. &amp;&amp; make desktop-dev</pre><button class="copy-btn" type="button" data-copy="cd apps/desktop && npm ci&#10;cd ../.. && make desktop-dev">Copy</button></div>
+            </div>
+            <div class="qs-step">
+              <h3><span class="step-num">2</span>Build a standalone bundle</h3>
+              <p>Create a native macOS, Linux, or Windows installer when you want to launch SANDMAN directly from your desktop.</p>
+              <div class="cmd-block"><pre>make desktop-build</pre><button class="copy-btn" type="button" data-copy="make desktop-build">Copy</button></div>
+            </div>
           </div>
-          <div class="qs-step">
-            <h3><span class="step-num">2</span>Build a standalone bundle</h3>
-            <p>Create a native macOS, Linux, or Windows installer when you want to launch SANDMAN directly from your desktop.</p>
-            <div class="cmd-block"><pre>make desktop-build</pre><button class="copy-btn" type="button" data-copy="make desktop-build">Copy</button></div>
+          <div class="qs-foot">
+            <div class="qs-prereqs">
+              <span>Requires Node.js 22+, Rust (Tauri), and Docker for local stacks. Stores project tokens in your OS keychain and rules in <code>sandman.yaml</code>.</span>
+            </div>
+            <a id="qs-desktop-doc" href="https://github.com/ardoco/sandman/blob/main/docs/user/desktop-app.md" target="_blank" rel="noopener noreferrer">Read Desktop App guide ↗</a>
           </div>
         </div>
-        <div class="qs-foot">
-          <span>Stores project tokens in your OS keychain and writes classification rules to <code>sandman.yaml</code>.</span>
-          <a id="qs-desktop-doc" href="https://github.com/ardoco/sandman/blob/main/docs/user/desktop-app.md" target="_blank" rel="noopener noreferrer">Read Desktop App guide ↗</a>
-        </div>
-      </div>
 
-      <div id="panel-stack" class="qs-panel" role="tabpanel" aria-labelledby="tab-stack" hidden>
-        <p style="margin:0 0 6px;color:var(--muted)">Run the full containerized architecture stack locally, sign in to the web console, create a personal API token, and ingest your first project snapshot from the command line.</p>
-        <div class="qs-grid">
-          <div class="qs-step">
-            <h3><span class="step-num">1</span>Generate secrets &amp; start stack</h3>
-            <p>Creates local service tokens in <code>deploy/secrets/</code> (idempotent) and boots Traverse, NATS, agents, and the front door.</p>
-            <div class="cmd-block"><pre>make secrets &amp;&amp; make up</pre><button class="copy-btn" type="button" data-copy="make secrets && make up">Copy</button></div>
+        <div id="panel-stack" class="qs-panel" role="tabpanel" aria-labelledby="tab-stack" hidden>
+          <p class="qs-intro">Run the full containerized architecture stack locally, sign in to the web console, create a personal API token, and ingest your first project snapshot from the command line.</p>
+          <div class="qs-grid">
+            <div class="qs-step">
+              <h3><span class="step-num">1</span>Generate secrets &amp; start stack</h3>
+              <p>Creates local service tokens in <code>deploy/secrets/</code> (idempotent) and boots Traverse, NATS, agents, and the front door.</p>
+              <div class="cmd-block"><pre>make secrets &amp;&amp; make up</pre><button class="copy-btn" type="button" data-copy="make secrets && make up">Copy</button></div>
+            </div>
+            <div class="qs-step">
+              <h3><span class="step-num">2</span>Open Web Console &amp; create token</h3>
+              <p>Sign in at <code>http://127.0.0.1:8080/console/login</code> as <code>admin</code> (initial password in <code>deploy/secrets/admin_bootstrap_password</code>), then generate a token on the <strong>Tokens</strong> page.</p>
+              <div class="cmd-block"><pre>curl http://127.0.0.1:8080/readyz</pre><button class="copy-btn" type="button" data-copy="curl http://127.0.0.1:8080/readyz">Copy</button></div>
+            </div>
+            <div class="qs-step">
+              <h3><span class="step-num">3</span>Ingest a project via CLI</h3>
+              <p>Set <code>SANDMAN_URL</code> and your personal <code>SANDMAN_TOKEN</code>, then ingest the included mini fixture or your own repository.</p>
+              <div class="cmd-block"><pre>export SANDMAN_URL=http://127.0.0.1:8080
+export SANDMAN_TOKEN=&lt;token&gt;
+uv run sandman ingest --project demo \
+  --mode full --revision s1 tests/e2e/fixtures/mini/s1</pre><button class="copy-btn" type="button" data-copy="export SANDMAN_URL=http://127.0.0.1:8080&#10;export SANDMAN_TOKEN=<token>&#10;uv run sandman ingest --project demo --mode full --revision s1 tests/e2e/fixtures/mini/s1">Copy</button></div>
+            </div>
           </div>
-          <div class="qs-step">
-            <h3><span class="step-num">2</span>Open Web Console &amp; create token</h3>
-            <p>Sign in at <code>http://127.0.0.1:8080/console/login</code> as <code>admin</code> (initial password in <code>deploy/secrets/admin_bootstrap_password</code>), then generate a token on the <strong>Tokens</strong> page.</p>
-            <div class="cmd-block"><pre>curl http://127.0.0.1:8080/readyz</pre><button class="copy-btn" type="button" data-copy="curl http://127.0.0.1:8080/readyz">Copy</button></div>
-          </div>
-          <div class="qs-step">
-            <h3><span class="step-num">3</span>Ingest a project via CLI</h3>
-            <p>Export <code>SANDMAN_URL</code> and <code>SANDMAN_TOKEN</code>, then ingest the included mini fixture or your own repository.</p>
-            <div class="cmd-block"><pre>uv run sandman ingest --project demo \
-  --mode full --revision s1 tests/e2e/fixtures/mini/s1</pre><button class="copy-btn" type="button" data-copy="uv run sandman ingest --project demo --mode full --revision s1 tests/e2e/fixtures/mini/s1">Copy</button></div>
+          <div class="qs-foot">
+            <span>Requires Docker with Compose v2, <code>openssl</code>, and <code>uv</code> (Python 3.13) for the CLI.</span>
+            <a id="qs-stack-doc" href="https://github.com/ardoco/sandman/blob/main/docs/user/getting-started.md" target="_blank" rel="noopener noreferrer">Read Getting Started guide ↗</a>
           </div>
         </div>
-        <div class="qs-foot">
-          <span>Requires Docker with Compose v2, <code>openssl</code>, and <code>uv</code> (Python 3.13) for the CLI.</span>
-          <a id="qs-stack-doc" href="https://github.com/ardoco/sandman/blob/main/docs/user/getting-started.md" target="_blank" rel="noopener noreferrer">Read Getting Started guide ↗</a>
-        </div>
-      </div>
 
-      <div id="panel-mcp" class="qs-panel" role="tabpanel" aria-labelledby="tab-mcp" hidden>
-        <p style="margin:0 0 6px;color:var(--muted)">Connect Claude Code or any MCP client to <code>sandman-mcp</code> for 14 read-only architecture tools backed by your personal token, project permissions, and the read-only Cypher guard.</p>
-        <div class="qs-grid">
-          <div class="qs-step">
-            <h3><span class="step-num">1</span>Register the MCP server</h3>
-            <p>Point Claude Code at your local SANDMAN checkout with a personal token from the console.</p>
-            <div class="cmd-block"><pre>claude mcp add sandman \
+        <div id="panel-mcp" class="qs-panel" role="tabpanel" aria-labelledby="tab-mcp" hidden>
+          <p class="qs-intro">Connect Claude Code or any MCP client to <code>sandman-mcp</code> for 14 read-only architecture tools backed by your personal token, project permissions, and the read-only Cypher guard.</p>
+          <div class="qs-grid">
+            <div class="qs-step">
+              <h3><span class="step-num">1</span>Register the MCP server</h3>
+              <p>Point Claude Code at your local SANDMAN checkout with a personal token from the console.</p>
+              <div class="cmd-block"><pre>claude mcp add sandman \
   --env SANDMAN_TOKEN=&lt;token&gt; \
   --env SANDMAN_URL=http://127.0.0.1:8080 \
   -- uv run --directory /path/to/sandman sandman-mcp</pre><button class="copy-btn" type="button" data-copy="claude mcp add sandman --env SANDMAN_TOKEN=<token> --env SANDMAN_URL=http://127.0.0.1:8080 -- uv run --directory /path/to/sandman sandman-mcp">Copy</button></div>
-          </div>
-          <div class="qs-step">
-            <h3><span class="step-num">2</span>Query 14 read-only tools</h3>
-            <p>Your agent can inspect projects, natural-language answers, trace links, findings, upload impact, and code elements without mutating state.</p>
-            <div class="tool-pills">
-              <code>list_projects</code><code>get_schema</code><code>ask</code><code>run_cypher</code><code>list_trace_links</code><code>list_inconsistencies</code><code>get_ingestion_impact</code><code>search_code</code><code>code_overview</code>
+            </div>
+            <div class="qs-step">
+              <h3><span class="step-num">2</span>Query 14 read-only tools</h3>
+              <p>Your agent can inspect projects, natural-language answers, trace links, findings, upload impact, and code elements without mutating state.</p>
+              <div class="tool-pills">
+                <code>list_projects</code><code>get_schema</code><code>ask</code><code>run_cypher</code><code>list_trace_links</code><code>list_inconsistencies</code><code>get_ingestion_impact</code><code>search_code</code><code>code_overview</code><span class="tool-pill-more">+ 5 more</span>
+              </div>
             </div>
           </div>
-        </div>
-        <div class="qs-foot">
-          <span>Optional: copy <code>skills/sandman/</code> to <code>~/.claude/skills/sandman</code> to teach your agent best practices.</span>
-          <a id="qs-mcp-doc" href="https://github.com/ardoco/sandman/blob/main/docs/user/agents-mcp.md" target="_blank" rel="noopener noreferrer">Read Agents &amp; MCP guide ↗</a>
+          <div class="qs-foot">
+            <span>Optional: copy <code>skills/sandman/</code> to <code>~/.claude/skills/sandman</code> to teach your agent best practices.</span>
+            <a id="qs-mcp-doc" href="https://github.com/ardoco/sandman/blob/main/docs/user/agents-mcp.md" target="_blank" rel="noopener noreferrer">Read Agents &amp; MCP guide ↗</a>
+          </div>
         </div>
       </div>
     </div>
-  </div>
-</section>
+  </section>
 
-<footer id="glossary" aria-labelledby="gloss-heading">
-  <div class="wrap">
-    <div class="sec-head">
-      <div>
-        <h2 id="gloss-heading">Glossary</h2>
-        <p>Core architecture and research terms used across SANDMAN.</p>
+  <section class="glossary-section" id="glossary" aria-labelledby="gloss-heading">
+    <div class="wrap">
+      <div class="sec-head">
+        <div>
+          <h2 id="gloss-heading">Glossary</h2>
+          <p>Core architecture and research terms used across SANDMAN.</p>
+        </div>
       </div>
+      <dl class="gloss" id="gloss"></dl>
     </div>
-    <dl class="gloss" id="gloss"></dl>
-    <div class="site-foot">
-      <span id="foot-status"></span>
-      <div class="site-foot-links">
-        <a id="foot-docs" href="https://github.com/ardoco/sandman/blob/main/docs/user/README.md" target="_blank" rel="noopener noreferrer">User documentation</a>
-        <a id="foot-github" href="https://github.com/ardoco/sandman" target="_blank" rel="noopener noreferrer">GitHub repository</a>
-      </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap site-foot">
+    <span id="foot-status"></span>
+    <div class="site-foot-links">
+      <a id="foot-docs" href="https://github.com/ardoco/sandman/blob/main/docs/user/README.md" target="_blank" rel="noopener noreferrer">User documentation</a>
+      <a id="foot-github" href="https://github.com/ardoco/sandman" target="_blank" rel="noopener noreferrer">GitHub repository</a>
     </div>
   </div>
 </footer>
+
+<span id="live-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></span>
 
 <div id="find-backdrop" hidden></div>
 <div id="find" role="dialog" aria-modal="true" aria-labelledby="find-title" hidden>
@@ -662,11 +821,11 @@ cd ../.. &amp;&amp; make desktop-dev</pre><button class="copy-btn" type="button"
     <button id="close-find" type="button" aria-label="Close search">×</button>
   </div>
   <div class="find-in-wrap">
-    <input id="q" type="search" role="combobox" aria-autocomplete="list" aria-controls="hits" aria-expanded="true" placeholder="Type a component, service, or file path…" aria-label="Search components and files">
+    <input id="q" type="search" role="combobox" aria-autocomplete="list" aria-controls="hits" aria-expanded="false" placeholder="Type a component, service, or file path…" aria-label="Search components and files">
   </div>
   <ul id="hits" role="listbox" aria-label="Search results"></ul>
   <div class="find-foot">
-    <span id="hit-count">0 results</span>
+    <span id="hit-count" aria-live="polite" aria-atomic="true">0 results</span>
     <span><kbd>↑</kbd><kbd>↓</kbd> navigate · <kbd>Enter</kbd> open · <kbd>Esc</kbd> close</span>
   </div>
 </div>
@@ -675,14 +834,36 @@ cd ../.. &amp;&amp; make desktop-dev</pre><button class="copy-btn" type="button"
 const NS = "http://www.w3.org/2000/svg", NW = 196, NH = 60, GAP = 10, ZP = 12, ZH = 64, COLGAP = 60, ROWGAP = 36, PAD = 22;
 const LW = 250, CW = 226, CH = 30, FH = 46, HP = 44, LGAP = 16;
 let data, byId, zoneOf, selected = null, hover = null, filt = { q: "", zone: null }, showListMode = false;
-let tour = null, flowId = "main", view = null, zoom = 1, shown = null, hit = null, index = [], entered = false;
+let tour = null, flowId = "main", view = null, zoom = 1, shown = null, hit = null, index = [];
 let activeHit = -1, hitItems = [], findTrigger = null, timer = null;
+
+const GLOSS_DOMAINS = {
+  "Knowledge graph": "Graph",
+  "Artifact": "Graph",
+  "Trace link": "Analysis",
+  "Inconsistency": "Analysis",
+  "SAD / SAM": "Analysis",
+  "Agent": "Agents",
+  "Skill": "Agents",
+  "A2A": "Agents",
+  "Plugin": "Platform",
+  "Gateway": "Platform",
+  "Record and replay (cassette)": "Platform",
+  "Event bus": "Platform"
+};
 
 const sizeStyle = (w, min = 360) => zoom === 1 ? `width:100%;max-width:${Math.max(w, min)}px` : `width:${Math.round(w * zoom)}px;max-width:none`;
 const cut = (t, n) => t.length > n ? t.slice(0, Math.max(1, n - 1)) + "…" : t;
 const el = (n, a = {}, t) => { const e = document.createElementNS(NS, n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
 const h = (n, a = {}, t) => { const e = document.createElement(n); for (const k in a) e.setAttribute(k, a[k]); if (t != null) e.textContent = t; return e; };
 const $ = id => document.getElementById(id);
+
+function announce(msg) {
+  const live = $("live-status");
+  if (!live) return;
+  live.textContent = "";
+  requestAnimationFrame(() => { live.textContent = msg; });
+}
 
 function wrap(text, max, lines = 2) {
   const out = []; let cur = "";
@@ -799,7 +980,9 @@ function marker(id, cls) {
 function overviewSvg(width) {
   const L = layout(width), { zs, pos } = L;
   const minW = L.ncols < 4 ? 1e5 : 360;
-  const svg = el("svg", { class: "map" + (L.ncols === 1 ? " narrow" : ""), viewBox: `0 0 ${L.w} ${L.h}`, role: "group", "aria-label": "Component map", style: sizeStyle(L.w, minW) });
+  const isNarrow = L.ncols === 1;
+  $("map-frame")?.classList.toggle("is-narrow", isNarrow);
+  const svg = el("svg", { class: "map" + (isNarrow ? " narrow" : ""), viewBox: `0 0 ${L.w} ${L.h}`, role: "group", "aria-label": "Component map", style: sizeStyle(L.w, minW) });
   svg._baseW = L.w; svg._minW = minW;
   const defs = el("defs"); defs.append(marker("arr", ""), marker("arr-on", "on"));
   zs.forEach(z => {
@@ -811,10 +994,8 @@ function overviewSvg(width) {
     defs.append(lg);
   });
   svg.append(defs);
-  if (!entered) { svg.classList.add("enter"); entered = true; }
-  let ni = 0;
-  zs.forEach((z, zi) => {
-    const g = el("g", { class: "zone" + (z.external ? " external" : ""), style: `--zc:var(--z-${z.id});--zf:url(#zg-${z.id});--i:${zi}`, role: "group", "aria-label": `${z.title}: ${z.blurb}` });
+  zs.forEach(z => {
+    const g = el("g", { class: "zone" + (z.external ? " external" : ""), style: `--zc:var(--z-${z.id});--zf:url(#zg-${z.id})`, role: "group", "aria-label": `${z.title}: ${z.blurb}` });
     g.append(
       el("rect", { class: "bg", x: z.x, y: z.y, width: z.w, height: z.h, rx: 14 }),
       el("circle", { class: "badge", cx: z.x + 22, cy: z.y + 22, r: 12 }),
@@ -834,7 +1015,7 @@ function overviewSvg(width) {
     svg.append(p); return p;
   });
   zs.forEach(z => z.members.forEach(c => {
-    const g = el("g", { class: "node", tabindex: 0, role: "button", "data-id": c.id, style: `--zc:var(--z-${c.zone});--i:${ni++}`, "aria-label": `${c.title} (${c.name}), ${z.title}. ${c.summary}`, transform: `translate(${pos[c.id].x} ${pos[c.id].y})` });
+    const g = el("g", { class: "node", tabindex: 0, role: "button", "data-id": c.id, style: `--zc:var(--z-${c.zone})`, "aria-label": `${c.title} (${c.name}), ${z.title}. ${c.summary}`, transform: `translate(${pos[c.id].x} ${pos[c.id].y})` });
     const tl = wrap(c.title, 21), ty = tl.length === 1 ? 24 : 20;
     g.append(
       el("rect", { class: "card", width: NW, height: NH, rx: 10 }),
@@ -859,6 +1040,7 @@ function overviewSvg(width) {
 }
 
 function internalsSvg(width) {
+  $("map-frame")?.classList.remove("is-narrow");
   const c = byId[view], I = c.internals, F = I.files, item = (f, o = {}) => ({ t: f.path.split("/").pop(), url: f.url, path: f.path, ...o });
   const lanes = [
     ["Features", "features", I.features.map(f => ({ t: f.name, s: f.description, url: f.url, path: f.path, tall: true }))],
@@ -932,6 +1114,7 @@ function updatePanState() {
   const box = $("graph");
   const canPan = box.scrollWidth > box.clientWidth + 2 || box.scrollHeight > box.clientHeight + 2;
   box.classList.toggle("pannable", canPan);
+  $("pan-hint").hidden = zoom <= 1;
 }
 
 function applyZoom() {
@@ -941,8 +1124,10 @@ function applyZoom() {
   const cxRatio = box.scrollWidth ? (box.scrollLeft + box.clientWidth / 2) / box.scrollWidth : 0.5;
   const cyRatio = box.scrollHeight ? (box.scrollTop + box.clientHeight / 2) / box.scrollHeight : 0.5;
   svg.setAttribute("style", sizeStyle(svg._baseW, svg._minW));
-  if (zoom === 1) { box.scrollLeft = 0; }
-  else {
+  if (zoom === 1) {
+    box.scrollLeft = 0;
+    box.scrollTop = 0;
+  } else {
     box.scrollLeft = Math.max(0, cxRatio * box.scrollWidth - box.clientWidth / 2);
     box.scrollTop = Math.max(0, cyRatio * box.scrollHeight - box.clientHeight / 2);
   }
@@ -1083,6 +1268,7 @@ function bar() {
   const c = view && byId[view], selC = selected && byId[selected], cr = $("crumb"), n = $("nbrs"), ins = $("inspect-btn");
   const ov = Object.assign(h("button", { class: "chip", type: "button" }, "Overview"), { onclick: up });
   cr.replaceChildren(...(c ? [ov, h("span", { "aria-hidden": "true" }, " › "), h("b", { "aria-current": "page" }, c.title)] : [h("b", { "aria-current": "page" }, "Overview")]));
+  $("up").hidden = !c;
   $("up").disabled = !c;
   ins.hidden = !selC || !!c;
   if (selC && !c) {
@@ -1191,7 +1377,14 @@ const clearSel = () => nav(null, false);
 function up() { const id = selected; nav(id, false); document.querySelector(`.node[data-id="${id}"]`)?.focus(); }
 function zoomBy(f) { zoom = f ? Math.min(3, Math.max(.5, zoom * f)) : 1; applyZoom(); }
 
-/* Search Command Palette with full keyboard nav, focus trap, and focus restore */
+/* Search Command Palette with full keyboard nav, inert background, focus trap, and focus restore */
+function setBackgroundInert(on) {
+  document.querySelectorAll("body > header, body > main, body > footer, body > .skip-link").forEach(node => {
+    node.inert = on;
+  });
+  document.body.classList.toggle("modal-open", on);
+}
+
 function setActiveHit(idx) {
   const lis = [...$("hits").querySelectorAll("li[role=option]")];
   if (!lis.length) { activeHit = -1; $("q").removeAttribute("aria-activedescendant"); return; }
@@ -1211,6 +1404,7 @@ function openHit(e) {
 
 function openFind() {
   findTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : $("open-find");
+  setBackgroundInert(true);
   $("find-backdrop").hidden = false;
   $("find").hidden = false;
   $("q").value = "";
@@ -1222,6 +1416,8 @@ function closeFind(restoreFocus = true) {
   if ($("find").hidden) return;
   $("find").hidden = true;
   $("find-backdrop").hidden = true;
+  $("q").setAttribute("aria-expanded", "false");
+  setBackgroundInert(false);
   if (restoreFocus && findTrigger && document.contains(findTrigger)) findTrigger.focus();
 }
 
@@ -1230,6 +1426,7 @@ function results() {
   hitItems = index.filter(e => terms.every(t => e.text.includes(t))).slice(0, 30);
   ul.replaceChildren();
   $("hit-count").textContent = `${hitItems.length} result${hitItems.length === 1 ? "" : "s"}`;
+  $("q").setAttribute("aria-expanded", hitItems.length ? "true" : "false");
   if (!hitItems.length) {
     ul.append(h("li", { style: "padding:12px 10px;color:var(--muted);font-size:.86rem" }, "No matching components or files."));
     activeHit = -1;
@@ -1239,7 +1436,10 @@ function results() {
   hitItems.forEach((e, i) => {
     const li = h("li", { role: "option", id: `hit-${i}`, "aria-selected": i === 0 ? "true" : "false" });
     li.append(h("span", {}, e.label));
-    if (e.sub) li.append(h("small", {}, e.sub));
+    const meta = h("span", { class: "hit-meta" });
+    if (e.sub) meta.append(h("small", {}, e.sub));
+    meta.append(h("kbd", { class: "hit-enter", "aria-hidden": "true" }, "↵"));
+    li.append(meta);
     li.onmouseenter = () => setActiveHit(i);
     li.onclick = () => openHit(e);
     ul.append(li);
@@ -1259,10 +1459,15 @@ function setTour(i, auto) {
   $("prev").disabled = i == null || i === 0;
   $("next").disabled = i != null && i >= mainSteps - 1;
   const t = $("tourtext");
-  if (i == null) t.textContent = `${flowNow().blurb} Pick a step above to highlight its components, or click any card on the map.`;
-  else {
+  if (i == null) {
+    const msg = h("span", { class: "tour-msg" }, `${flowNow().blurb} Pick a step above to highlight its components, or click any card on the map.`);
+    t.replaceChildren(h("span", { class: "tour-badge" }, "Guide"), msg);
+  } else {
     const s = flowSteps()[i];
-    t.replaceChildren(h("b", {}, s.always ? `Runs throughout — ${s.title}: ` : `Step ${i + 1} of ${mainSteps} — ${s.title}: `), document.createTextNode(s.text));
+    const badge = h("span", { class: s.always ? "tour-badge always" : "tour-badge active" }, s.always ? "Always" : `Step ${i + 1}/${mainSteps}`);
+    const msg = h("span", { class: "tour-msg" });
+    msg.append(h("b", {}, `${s.title}: `), document.createTextNode(s.text));
+    t.replaceChildren(badge, msg);
   }
   mark();
 }
@@ -1342,8 +1547,10 @@ function setupQuickstart() {
         ta.remove();
       }
       if (ok) {
+        clearTimeout(btn._t);
         btn.textContent = "Copied ✓"; btn.dataset.copied = "true";
-        setTimeout(() => { btn.textContent = "Copy"; delete btn.dataset.copied; }, 1800);
+        announce("Command copied to clipboard");
+        btn._t = setTimeout(() => { btn.textContent = "Copy"; delete btn.dataset.copied; }, 1800);
       }
     };
   });
@@ -1400,7 +1607,6 @@ $("sheet-close").onclick = clearSel;
 
 function populateStaticChrome() {
   $("h1").textContent = data.intro.title;
-  if (data.intro.paragraphs?.length) $("hero-lead").textContent = data.intro.paragraphs[0];
   const repo = data.repo || "https://github.com/ardoco/sandman";
   const g = data.guides || {};
   const setHref = (id, url) => { const node = $(id); if (node && url) node.href = url; };
@@ -1416,21 +1622,25 @@ function populateStaticChrome() {
 
   const testsTotal = data.components.reduce((n, c) => n + c.internals.testCount, 0);
   const metrics = [
-    [data.components.length, "components"],
-    [data.zones.length, "zones"],
-    [data.flows.length, "guided flows"],
-    [data.edges.length, "connections"],
-    [testsTotal, "test cases"]
+    [data.components.length.toLocaleString("en-US"), "components"],
+    [data.zones.length.toLocaleString("en-US"), "zones"],
+    [data.flows.length.toLocaleString("en-US"), "flows"],
+    [data.edges.length.toLocaleString("en-US"), "connections"],
+    [testsTotal.toLocaleString("en-US"), "tests"]
   ];
   const ul = $("metrics"); ul.replaceChildren();
   metrics.forEach(([num, lbl]) => {
-    const li = h("li"); li.append(h("b", {}, String(num)), h("span", {}, lbl)); ul.append(li);
+    const li = h("li"); li.append(h("b", {}, num), h("span", {}, lbl)); ul.append(li);
   });
 
   $("foot-status").textContent = data.status || "";
   $("gloss").replaceChildren();
   data.glossary.forEach(item => {
-    const d = h("div"); d.append(h("dt", {}, item.term), h("dd", {}, item.text)); $("gloss").append(d);
+    const d = h("div");
+    const dt = h("dt");
+    dt.append(h("span", {}, item.term), h("span", { class: "gloss-tag" }, GLOSS_DOMAINS[item.term] || "Architecture"));
+    d.append(dt, h("dd", {}, item.text));
+    $("gloss").append(d);
   });
 
   const zf = $("zf"); zf.replaceChildren();
@@ -1502,6 +1712,11 @@ function wireEvents() {
     if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1.12 : 1 / 1.12); }
   }, { passive: false });
   addEventListener("keydown", e => {
+    if ((e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      if ($("find").hidden) openFind(); else closeFind(true);
+      return;
+    }
     if (e.key === "Escape") {
       if (!$("find").hidden) closeFind(true);
       else if (view) up();
@@ -1510,8 +1725,11 @@ function wireEvents() {
       return;
     }
     if (!$("find").hidden) return;
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName) || e.target.isContentEditable || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === "/") { e.preventDefault(); openFind(); }
+    else if (e.key === "+" || e.key === "=") { e.preventDefault(); zoomBy(1.25); }
+    else if (e.key === "-" || e.key === "_") { e.preventDefault(); zoomBy(.8); }
+    else if (e.key === "0") { e.preventDefault(); zoomBy(0); }
     else if (e.key === "Backspace" && view) { e.preventDefault(); up(); }
     else if (tour != null && (e.key === "ArrowRight" || e.key === "ArrowLeft")) {
       const b = $(e.key === "ArrowRight" ? "next" : "prev");

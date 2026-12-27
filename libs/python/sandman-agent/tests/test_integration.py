@@ -59,27 +59,26 @@ async def _nats_ping(url: str) -> None:
     await nc.close()
 
 
-TRAVERSE_IMAGE = "truespar/traverse@sha256:e39b5739a525f2b955dcac0e5747039845f3a5c3cd89397aec923312d5d69965"
+NEO4J_IMAGE = "neo4j:5.26-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5"
 
 
-def _traverse(*flags: str) -> DockerContainer:
-    return (
-        DockerContainer(TRAVERSE_IMAGE, platform="linux/amd64")
-        .with_command(["--data", "/data", *flags])
-        .with_exposed_ports(7690)
-    )
+def _neo4j(**env: str) -> DockerContainer:
+    c = DockerContainer(NEO4J_IMAGE).with_env("NEO4J_AUTH", "none").with_exposed_ports(7687)
+    for k, v in env.items():
+        c = c.with_env(k, v)
+    return c
 
 
 @pytest.fixture(scope="module")
 def traverse() -> Iterator[str]:
-    with _traverse() as c:
-        yield _wait_port(c, 7690, "bolt")
+    with _neo4j() as c:
+        yield _wait_port(c, 7687, "bolt")
 
 
 @pytest.fixture(scope="module")
 def traverse_limited() -> Iterator[str]:
-    with _traverse("--query-memory-limit", "32MB") as c:
-        yield _wait_port(c, 7690, "bolt")
+    with _neo4j(NEO4J_db_memory_transaction_max="32m") as c:
+        yield _wait_port(c, 7687, "bolt")
 
 
 @pytest.fixture(scope="module")

@@ -217,12 +217,15 @@ def start(bolt: str | None, reload: bool = True) -> tuple[Any, Any]:
     """(driver, container or None)."""
     container = None
     if bolt is None:
-        container = DockerContainer(
-            "truespar/traverse@sha256:e39b5739a525f2b955dcac0e5747039845f3a5c3cd89397aec923312d5d69965",
-            platform="linux/amd64",
-        ).with_command(["--data", "/data"])
-        container.with_exposed_ports(7690).start()
-        bolt = f"bolt://{container.get_container_host_ip()}:{container.get_exposed_port(7690)}"
+        container = (
+            DockerContainer(
+                "neo4j:5.26-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5"
+            )
+            .with_env("NEO4J_AUTH", "none")
+            .with_exposed_ports(7687)
+        )
+        container.start()
+        bolt = f"bolt://{container.get_container_host_ip()}:{container.get_exposed_port(7687)}"
     driver = GraphDatabase.driver(bolt)
     deadline = time.monotonic() + 60
     while True:

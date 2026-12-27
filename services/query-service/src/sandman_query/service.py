@@ -475,8 +475,10 @@ WHERE c.key IN $keys
 RETURN c.key AS key, c.contentHash AS hash, c.text AS text, c.sentenceIndex AS idx, c.startLine AS startLine,
        c.endLine AS endLine, v.id AS version"""
 _EV_LINKS = f"""/* evidence:links */
-MATCH (l:TraceLink {{projectId: $p}})-[:SOURCE]->(s:Element), (l)-[:TARGET]->(t:Element)
-WHERE s.key IN $keys OR t.key IN $keys
+MATCH (e:Element {{projectId: $p}}) WHERE e.key IN $keys
+MATCH (l:TraceLink {{projectId: $p}})-[:SOURCE|TARGET]->(e)
+WITH DISTINCT l
+MATCH (l)-[:SOURCE]->(s:Element), (l)-[:TARGET]->(t:Element)
 RETURN l.id AS id, l.approach AS approach, l.confidence AS confidence, l.status AS status, l.active AS active,
        l.linkType AS linkType, s.key AS sourceKey, s.name AS sourceName, t.key AS targetKey, t.name AS targetName
 ORDER BY l.active DESC, l.confidence DESC, l.id LIMIT {EVIDENCE_LINKS + 1}"""

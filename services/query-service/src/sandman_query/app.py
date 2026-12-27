@@ -159,10 +159,10 @@ def create_app(
 
     @app.get("/readyz")
     async def readyz() -> JSONResponse:
-        checks = {"traverse": "down", "userstore": "down"}
+        checks = {"neo4j": "down", "userstore": "down"}
         try:
             await svc.reader.run("RETURN 1", {}, 5)
-            checks["traverse"] = "ok"
+            checks["neo4j"] = "ok"
         except Exception:  # noqa: BLE001 - any failure means not ready
             pass
         try:

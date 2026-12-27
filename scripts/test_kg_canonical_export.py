@@ -27,13 +27,12 @@ pytestmark = pytest.mark.skipif(not _docker_available(), reason="no Docker daemo
 def driver() -> Iterator[Driver]:
     with (
         DockerContainer(
-            "truespar/traverse@sha256:e39b5739a525f2b955dcac0e5747039845f3a5c3cd89397aec923312d5d69965",
-            platform="linux/amd64",
+            "neo4j:5.26-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5",
         )
-        .with_command(["--data", "/data"])
-        .with_exposed_ports(7690) as c
+        .with_env("NEO4J_AUTH", "none")
+        .with_exposed_ports(7687) as c
     ):
-        url = f"bolt://{c.get_container_host_ip()}:{c.get_exposed_port(7690)}"
+        url = f"bolt://{c.get_container_host_ip()}:{c.get_exposed_port(7687)}"
         deadline = time.monotonic() + 60
         while True:
             try:

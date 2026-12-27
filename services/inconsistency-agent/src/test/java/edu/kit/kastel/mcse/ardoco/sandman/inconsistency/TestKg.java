@@ -10,11 +10,10 @@ import org.testcontainers.containers.wait.strategy.Wait;
 final class TestKg {
 
     static final GenericContainer<?> TRAVERSE = new GenericContainer<>(
-                    "truespar/traverse@sha256:e39b5739a525f2b955dcac0e5747039845f3a5c3cd89397aec923312d5d69965")
-            .withCreateContainerCmdModifier(cmd -> cmd.withPlatform("linux/amd64"))
-            .withCommand("--data", "/data", "--server-agent", "Neo4j/5.26.0")
-            .withExposedPorts(7690, 7691)
-            .waitingFor(Wait.forHttp("/api/ready").forPort(7691));
+                    "neo4j:5.26-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5")
+            .withEnv("NEO4J_AUTH", "none")
+            .withExposedPorts(7687, 7474)
+            .waitingFor(Wait.forHttp("/").forPort(7474));
 
     static {
         TRAVERSE.start();
@@ -23,7 +22,7 @@ final class TestKg {
     private TestKg() {}
 
     static String uri() {
-        return "bolt://" + TRAVERSE.getHost() + ":" + TRAVERSE.getMappedPort(7690);
+        return "bolt://" + TRAVERSE.getHost() + ":" + TRAVERSE.getMappedPort(7687);
     }
 
     static KgClient client() {

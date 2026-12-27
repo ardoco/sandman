@@ -25,19 +25,18 @@ class IntegrationTest {
 
     @Container
     static final GenericContainer<?> TRAVERSE = new GenericContainer<>(
-                    "truespar/traverse@sha256:e39b5739a525f2b955dcac0e5747039845f3a5c3cd89397aec923312d5d69965")
-            .withCreateContainerCmdModifier(cmd -> cmd.withPlatform("linux/amd64"))
-            .withCommand("--data", "/data", "--server-agent", "Neo4j/5.26.0")
-            .withExposedPorts(7690, 7691)
-            .waitingFor(Wait.forHttp("/api/ready").forPort(7691));
+                    "neo4j:5.26-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5")
+            .withEnv("NEO4J_AUTH", "none")
+            .withExposedPorts(7687, 7474)
+            .waitingFor(Wait.forHttp("/").forPort(7474));
 
     @Container
     static final GenericContainer<?> TRAVERSE_LIMITED = new GenericContainer<>(
-                    "truespar/traverse@sha256:e39b5739a525f2b955dcac0e5747039845f3a5c3cd89397aec923312d5d69965")
-            .withCreateContainerCmdModifier(cmd -> cmd.withPlatform("linux/amd64"))
-            .withCommand("--data", "/data", "--server-agent", "Neo4j/5.26.0", "--query-memory-limit", "32MB")
-            .withExposedPorts(7690, 7691)
-            .waitingFor(Wait.forHttp("/api/ready").forPort(7691));
+                    "neo4j:5.26-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5")
+            .withEnv("NEO4J_AUTH", "none")
+            .withEnv("NEO4J_db_memory_transaction_max", "32m")
+            .withExposedPorts(7687, 7474)
+            .waitingFor(Wait.forHttp("/").forPort(7474));
 
     @Container
     static final GenericContainer<?> NATS = new GenericContainer<>("nats:2.15.0-alpine")
@@ -46,7 +45,7 @@ class IntegrationTest {
             .waitingFor(Wait.forLogMessage(".*Server is ready.*", 1));
 
     static KgClient kg() {
-        return new KgClient("bolt://" + TRAVERSE.getHost() + ":" + TRAVERSE.getMappedPort(7690), null, null);
+        return new KgClient("bolt://" + TRAVERSE.getHost() + ":" + TRAVERSE.getMappedPort(7687), null, null);
     }
 
     @Test
@@ -139,7 +138,7 @@ class IntegrationTest {
             assertTrue(indexes.stream().anyMatch(r -> "element_embedding".equals(r.get("name"))));
         }
         try (KgClient kg = new KgClient(
-                "bolt://" + TRAVERSE_LIMITED.getHost() + ":" + TRAVERSE_LIMITED.getMappedPort(7690), null, null)) {
+                "bolt://" + TRAVERSE_LIMITED.getHost() + ":" + TRAVERSE_LIMITED.getMappedPort(7687), null, null)) {
             long started = System.nanoTime();
             assertThrows(
                     KgClient.MemoryLimitException.class,

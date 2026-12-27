@@ -142,8 +142,8 @@ async fn make(app: &AppHandle, checkout: &str, target: &str) -> Result<Run, Stri
 
 pub const SECRET_FILES: [&str; 8] = [
     "gateway.env",
-    "traverse.toml",
-    "traverse_api_key",
+    "neo4j.env",
+    "neo4j_password",
     "svc_tokens_verify.json",
     "corenlp_credentials",
     "admin_bootstrap_password",

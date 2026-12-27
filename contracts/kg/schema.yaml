@@ -240,5 +240,5 @@ relationships:
 
 dialect_notes:
   - "No pattern expressions inside size(); use OPTIONAL MATCH + count()."
-  - "Vector search (Traverse): CALL db.index.vector.queryNodes('element_embedding', k, $vector) YIELD node, score; no pre-filter, filter by projectId afterwards and over-fetch k."
+  - "Vector search (Neo4j): CALL db.index.vector.queryNodes('element_embedding', k, $vector) YIELD node, score; no pre-filter, filter by projectId afterwards and over-fetch k."
   - "Internal ids (id()/elementId) are not stable; always use the id property."

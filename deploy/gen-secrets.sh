@@ -28,13 +28,10 @@ rand() { openssl rand -hex 24; }
 write() { [ -e "secrets/$1" ] && echo "keep    secrets/$1" || { printf '%s' "$2" > "secrets/$1"; echo "created secrets/$1"; }; }
 upper() { echo "$1" | tr '[:lower:]-' '[:upper:]_'; }
 
-if [ ! -e secrets/traverse_password ]; then
-  TV_PW=$(rand)
-  TV_KEY="tvs_$(rand)"
-  write traverse_password "$TV_PW"
-  write traverse_api_key "$TV_KEY"
-  write traverse.toml "auth = \"sandman:$TV_PW\"
-api_key = \"$TV_KEY\"
+if [ ! -e secrets/neo4j_password ]; then
+  NEO4J_PW=$(rand)
+  write neo4j_password "$NEO4J_PW"
+  write neo4j.env "NEO4J_AUTH=neo4j/$NEO4J_PW
 "
 fi
 

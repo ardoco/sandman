@@ -68,13 +68,13 @@ def register(
     @app.get("/resources")
     async def resources_page(request: Request, ctx: Session) -> HTMLResponse:
         usage = await cadvisor.usage()
-        traverse = poller.entries.get("traverse")
-        details = traverse.details if traverse is not None and traverse.health == "up" else {}
-        traverse_row = None
+        neo4j = poller.entries.get("neo4j")
+        details = neo4j.details if neo4j is not None and neo4j.health == "up" else {}
+        neo4j_row = None
         if parse_size(details.get("memory")) is not None:
-            traverse_row = {
+            neo4j_row = {
                 "resident": details["memory"],
                 "limit": details.get("memoryLimit"),
                 "ratio": memory_ratio(details),
             }
-        return page(request, ctx, "resources.html", usage=usage, traverse=traverse_row)
+        return page(request, ctx, "resources.html", usage=usage, neo4j=neo4j_row)

@@ -277,11 +277,31 @@ class GraphService:
         ]
         return {"elements": elements, "truncated": truncated}
 
+    @staticmethod
+    def _single_label_match(project: str | None, lbl: str) -> str:
+        """Indexed node match for a single allowlist-validated schema label."""
+        if project is None:
+            return f"MATCH (n:`{lbl}`) WHERE true"
+        if lbl == "Project":
+            return "MATCH (n:Project {id: $project}) WHERE true"
+        return f"MATCH (n:`{lbl}` {{projectId: $project}}) WHERE true"
+
     async def start(self, project: str | None, label: str | None, labels: list[str] | None = None) -> dict[str, Any]:
         project = self._project(project)
         if label is not None:
             self._filters([label], None)
         wanted, _ = self._filters(labels, None)
+        single = (
+            label
+            if label is not None and (wanted is None or label in wanted)
+            else (wanted[0] if label is None and wanted is not None and len(wanted) == 1 else None)
+        )
+        if single is not None and (wanted is None or label is None or single in wanted):
+            rows = await self.fixed(
+                f"{self._single_label_match(project, single)} RETURN n LIMIT $limit",
+                {"project": project, "limit": MAX_NODES + 1},
+            )
+            return await self._result(rows, MAX_NODES)
         rows = await self.fixed(
             f"MATCH (n) WHERE {in_project('n')} "
             "AND ($label IS NULL OR $label IN labels(n)) "
@@ -296,6 +316,14 @@ class GraphService:
         if not needle:
             raise GraphError("empty search")
         wanted, _ = self._filters(labels, None)
+        if wanted is not None and len(wanted) == 1:
+            rows = await self.fixed(
+                f"{self._single_label_match(project, wanted[0])} "
+                "AND (toLower(n.key) CONTAINS $q OR toLower(n.name) CONTAINS $q OR toLower(n.id) CONTAINS $q) "
+                "RETURN n LIMIT $limit",
+                {"project": project, "q": needle, "limit": MAX_NODES + 1},
+            )
+            return await self._result(rows, MAX_NODES)
         rows = await self.fixed(
             f"MATCH (n) WHERE {in_project('n')} "
             "AND ($labels IS NULL OR any(l IN labels(n) WHERE l IN $labels)) "

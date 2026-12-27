@@ -3,7 +3,7 @@
 # SANDMAN
 Agent-based system for Software Architecture kNowledge Description and MANagement
 
-SANDMAN ingests a project snapshot (requirements, documentation, architecture models, code), lets plugin agents extract knowledge into a graph (Traverse), derive trace links and detect inconsistencies, and exposes the results through a query service with a web console and an API. Agents talk A2A over NATS; LLM calls go through a gateway.
+SANDMAN ingests a project snapshot (requirements, documentation, architecture models, code), lets plugin agents extract knowledge into a graph (Neo4j), derive trace links and detect inconsistencies, and exposes the results through a query service with a web console and an API. Agents talk A2A over NATS; LLM calls go through a gateway.
 
 - Plugin authors: [docs/plugins.md](docs/plugins.md)
 - Operators and project users: [docs/user/](docs/user/README.md)
@@ -102,7 +102,7 @@ Integration tests need Docker running. On Docker Desktop, Python Testcontainers 
 | Target | What it does |
 |---|---|
 | `make secrets` | Generates `deploy/secrets/*` (never overwrites); add provider keys to `deploy/secrets/gateway.env` |
-| `make infra` | Starts Traverse, NATS and the LLM gateway with dev ports on localhost |
+| `make infra` | Starts Neo4j, NATS and the LLM gateway with dev ports on localhost |
 | `make up` / `make down` / `make logs` | Whole system via Docker Compose |
 | `make test` | `make test-py` (`uv run pytest`) and `make test-java` (`mvn -B verify`, incl. Spotless and the enforcer) |
 | `make lint` | Framework guard, `ruff check`, `ruff format --check`, `mypy libs/python` |

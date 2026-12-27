@@ -423,7 +423,8 @@ class ExtractSkill:
                 "MATCH (:ArtifactVersion {id: $vid})-[h:HAS_ELEMENT]->(old:Element) WHERE NOT old.id IN $ids DELETE h",
                 vid=vid, ids=ids,
             )  # fmt: skip
-            await rows(tx, RELATION_QUERIES["CONTAINS"], rels=parents)
+            if parents:
+                await rows(tx, RELATION_QUERIES["CONTAINS"], rels=parents)
 
         await self.service.kg.write_tx(work)
         return len(unique)
@@ -440,9 +441,10 @@ class ExtractSkill:
                 "(l:TraceLink {approach: $approach, active: true}) WHERE NOT l.id IN $keep SET l.active = false",
                 vid=vid, approach=APPROACH, keep=[x["id"] for x in links],
             )  # fmt: skip
-            created = await self._activate(tx, pid, rid, links)
+            created = await self._activate(tx, pid, rid, links) if links else 0
             for rel, batch in rels.items():
-                await rows(tx, RELATION_QUERIES[rel], rels=batch)
+                if batch:
+                    await rows(tx, RELATION_QUERIES[rel], rels=batch)
             return created
 
         return await self.service.kg.write_tx(work)

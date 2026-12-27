@@ -1,7 +1,7 @@
 """Backup and restore drill (T5.3): seed a scratch compose project, back up, wipe its volumes, restore, compare.
 
-Run: `make backup-drill`. The test starts its own project `sandman-drill` (never `sandman`), publishes Traverse on
-127.0.0.1:17690 and removes the project with its volumes at the end.
+Run: `make backup-drill`. The test starts its own project `sandman-drill` (never `sandman`), publishes Neo4j on
+127.0.0.1:17687 and removes the project with its volumes at the end.
 Environment: SANDMAN_E2E=1 (required), DOCKER_HOST if Docker is not on the default socket.
 """
 
@@ -25,12 +25,12 @@ pytestmark = pytest.mark.skipif(
 ROOT = Path(__file__).resolve().parents[2]
 PROJECT = "sandman-drill"
 OVERRIDE = Path(tempfile.gettempdir()) / "sandman-drill-override.yml"
-BOLT = "bolt://127.0.0.1:17690"
-SERVICES = ["traverse", "traverse-health", "nats", "orchestrator", "query-service"]
+BOLT = "bolt://127.0.0.1:17687"
+SERVICES = ["neo4j", "nats", "orchestrator", "query-service"]
 SEED_WORKFLOW = (
     "import sqlite3; d = sqlite3.connect('/data/orchestrator.db'); "
-    "d.execute(\"INSERT INTO workflows VALUES ('wf-drill', 'drill', '{}', 'SUCCEEDED', "
-    "'2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')\"); d.commit()"
+    "d.execute(\"INSERT INTO workflows VALUES ('wf-drill', 'drill', '{\\\"type\\\": \\\"prune\\\"}', 'SUCCEEDED', "
+    "'2099-01-01T00:00:00Z', '2099-01-01T00:00:00Z')\"); d.commit()"
 )
 DUMP = "import sqlite3, sys; print('\\n'.join(sqlite3.connect(sys.argv[1]).iterdump()))"
 SEED_KG = (
@@ -79,15 +79,15 @@ def start() -> None:
 @pytest.fixture(scope="module")
 def drill(tmp_path_factory: pytest.TempPathFactory) -> Iterator[Drill]:
     assert PROJECT != "sandman"
-    OVERRIDE.write_text('services:\n  traverse:\n    networks: [internal, edge]\n    ports: ["127.0.0.1:17690:7690"]\n')
+    OVERRIDE.write_text('services:\n  neo4j:\n    networks: [internal, edge]\n    ports: ["127.0.0.1:17687:7687"]\n')
     try:
         dc("down", "-v", "--remove-orphans")
-        dc("up", "-d", "--wait", "--wait-timeout", "300", "traverse", "traverse-health")
+        dc("up", "-d", "--wait", "--wait-timeout", "300", "neo4j")
         dc("run", "--rm", "--no-deps", "-T", "kg-migrate")
         start()
+        dc("stop", "orchestrator")
         with connect(BOLT) as driver:
             driver.execute_query(SEED_KG)
-        dc("stop", "orchestrator")
         dc("run", "--rm", "--no-deps", "-T", "orchestrator", "python", "-c", SEED_WORKFLOW)
         start()
         seed = "mkdir -p /artifacts/drill && echo drill > /artifacts/drill/a.txt && chown -R 10001 /artifacts/drill"

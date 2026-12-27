@@ -19,7 +19,7 @@ Audience: operators who run the stack and project users (architects, researchers
 | [desktop-app.md](desktop-app.md) | use the desktop app: local and remote projects, start and stop, ingest, results |
 | [agents-mcp.md](agents-mcp.md) | connect an agent (Claude Code, Claude Desktop) with the read-only MCP server `sandman-mcp`, install the agent skill |
 | [operations.md](operations.md) | start, stop, logs, profiles, data, troubleshooting |
-| [evaluation.md](evaluation.md) | run the Traverse integration tests and the reproduction study (T2.4) |
+| [evaluation.md](evaluation.md) | run the Neo4j integration tests and the reproduction study (T2.4) |
 
 ## Interfaces
 

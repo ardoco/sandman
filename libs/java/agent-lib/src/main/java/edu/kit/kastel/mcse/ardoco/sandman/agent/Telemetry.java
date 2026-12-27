@@ -167,7 +167,7 @@ public final class Telemetry {
 
     /** Knowledge-graph span; the statement text only, never parameters. */
     public static SpanBuilder kgSpan(String operation, String statement) {
-        var attrs = Attributes.builder().put(ATTR_DB_SYSTEM, "traverse").put(ATTR_DB_OPERATION, operation);
+        var attrs = Attributes.builder().put(ATTR_DB_SYSTEM, "neo4j").put(ATTR_DB_OPERATION, operation);
         if (statement != null) {
             attrs.put(
                     ATTR_DB_STATEMENT,

@@ -38,20 +38,21 @@ def _docker_available() -> bool:
 DOCKER = _docker_available()
 
 
-TRAVERSE_IMAGE = "truespar/traverse@sha256:e39b5739a525f2b955dcac0e5747039845f3a5c3cd89397aec923312d5d69965"
+NEO4J_IMAGE = "neo4j:5.26-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5"
 
 
 @pytest.fixture(scope="session")
 def traverse() -> Iterator[str]:
-    """Bolt URL of a Traverse 0.9.1 container (skipped without Docker)."""
+    """Bolt URL of a Neo4j 5.26 Community container (skipped without Docker)."""
     if not DOCKER:
         pytest.skip("no Docker daemon reachable")
     with (
-        DockerContainer(TRAVERSE_IMAGE, platform="linux/amd64")
-        .with_command(["--data", "/data", "--query-memory-limit", "256MB"])
-        .with_exposed_ports(7690)
+        DockerContainer(NEO4J_IMAGE)
+        .with_env("NEO4J_AUTH", "none")
+        .with_env("NEO4J_db_memory_transaction_max", "64m")
+        .with_exposed_ports(7687)
     ) as container:
-        url = f"bolt://{container.get_container_host_ip()}:{container.get_exposed_port(7690)}"
+        url = f"bolt://{container.get_container_host_ip()}:{container.get_exposed_port(7687)}"
 
         async def ping() -> None:
             driver = AsyncGraphDatabase.driver(url)

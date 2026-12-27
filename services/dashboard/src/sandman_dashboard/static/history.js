@@ -10,7 +10,7 @@
     { id: "chart-tokens", title: "LLM tokens per interval (in + out)", series: ["llm_tokens_in", "llm_tokens_out"], sum: true },
     { id: "chart-cost", title: "LLM cost per interval (USD)", series: ["llm_cost"] },
     { id: "chart-errors", title: "LLM errors per interval", series: ["llm_errors"] },
-    { id: "chart-traverse", title: "Traverse memory (bytes)", series: ["traverse_memory"] }
+    { id: "chart-neo4j", title: "Neo4j heap memory (bytes)", series: ["neo4j_memory"] }
   ];
   var plots = [];
 

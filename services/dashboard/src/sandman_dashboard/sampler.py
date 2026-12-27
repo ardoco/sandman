@@ -13,7 +13,7 @@ from sandman_dashboard.alerts import parse_size
 log = logging.getLogger(__name__)
 
 HEALTH = {"down": 0.0, "degraded": 1.0, "up": 2.0}
-GAUGES = ("health", "active_tasks", "traverse_memory")
+GAUGES = ("health", "active_tasks", "neo4j_memory")
 COUNTERS = ("llm_requests", "llm_tokens_in", "llm_tokens_out", "llm_cost", "llm_errors")
 GATEWAY_FIELDS = {
     "llm_requests": "requests",
@@ -35,10 +35,10 @@ def collect(poller: Any) -> list[tuple[str, str, float]]:
         rows.append(("health", name, HEALTH.get(entry.health, 0.0)))
         if entry.active_tasks is not None:
             rows.append(("active_tasks", name, float(entry.active_tasks)))
-    traverse = poller.entries.get("traverse")
-    memory = parse_size(traverse.details.get("memory")) if traverse is not None and traverse.health == "up" else None
+    neo4j = poller.entries.get("neo4j")
+    memory = parse_size(neo4j.details.get("memory")) if neo4j is not None and neo4j.health == "up" else None
     if memory is not None:
-        rows.append(("traverse_memory", "traverse", memory))
+        rows.append(("neo4j_memory", "neo4j", memory))
     snapshot = poller.gateway_snapshot
     if snapshot is not None:
         totals: dict[tuple[str, str], float] = {}

@@ -433,6 +433,14 @@ def build() -> dict:
 
     return {
         "repo": REPO,
+        "guides": {
+            "docs": link("User documentation", "docs/user/README.md"),
+            "gettingStarted": link("Getting started", "docs/user/getting-started.md"),
+            "desktopApp": link("Desktop app guide", "docs/user/desktop-app.md"),
+            "agentsMcp": link("Agents & MCP guide", "docs/user/agents-mcp.md"),
+            "querying": link("Querying guide", "docs/user/querying.md"),
+            "workflows": link("Workflows guide", "docs/user/workflows.md"),
+        },
         "intro": meta["intro"],
         "status": status_line(comps, edges),
         "milestones": ms,

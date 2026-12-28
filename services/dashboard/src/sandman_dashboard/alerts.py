@@ -16,8 +16,22 @@ log = logging.getLogger(__name__)
 DOWN_AFTER = 30.0
 WORKFLOW_WINDOW = timedelta(hours=24)
 MEMORY_WARN = 0.8
-UNITS = {"B": 1, "KiB": 1024, "MiB": 1024**2, "GiB": 1024**3, "TiB": 1024**4}
-SIZE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([KMGT]?i?B)\s*$")
+UNITS = {
+    "B": 1,
+    "K": 1024,
+    "KB": 1024,
+    "KIB": 1024,
+    "M": 1024**2,
+    "MB": 1024**2,
+    "MIB": 1024**2,
+    "G": 1024**3,
+    "GB": 1024**3,
+    "GIB": 1024**3,
+    "T": 1024**4,
+    "TB": 1024**4,
+    "TIB": 1024**4,
+}
+SIZE = re.compile(r"^\s*([0-9]+(?:\.[0-9]+)?)\s*([KMGTkmgt]i?[Bb]?|[Bb])\s*$")
 
 
 @dataclass(frozen=True)
@@ -29,11 +43,12 @@ class Alert:
 
 
 def parse_size(value: Any) -> float | None:
-    """Bytes from a size string such as `2.00MiB` or from a number."""
+    """Bytes from a size string such as `2.00MiB` or `1536m`, or from a number."""
     if isinstance(value, int | float) and not isinstance(value, bool):
         return float(value)
     match = SIZE.match(value) if isinstance(value, str) else None
-    return float(match[1]) * UNITS[match[2]] if match and match[2] in UNITS else None
+    unit = match[2].upper() if match else ""
+    return float(match[1]) * UNITS[unit] if match and unit in UNITS else None
 
 
 def memory_ratio(details: Mapping[str, Any]) -> float | None:
@@ -77,12 +92,12 @@ class AlertEngine:
             )
         if budgets is not None:
             self._set("budget", {f"budget:{b.key_name}": budget_alert(b) for b in budgets if b.warn})
-        traverse = entries.get("traverse")
-        ratio = memory_ratio(traverse.details) if traverse is not None and traverse.health == "up" else None
+        neo4j = entries.get("neo4j")
+        ratio = memory_ratio(neo4j.details) if neo4j is not None and neo4j.health == "up" else None
         if ratio is not None:
-            text = f"Traverse memory at {ratio:.0%} of its limit"
-            high = {"traverse-memory": Alert("traverse_memory", "traverse-memory", text, "/resources")}
-            self._set("traverse_memory", high if ratio >= MEMORY_WARN else {})
+            text = f"Neo4j memory at {ratio:.0%} of its limit"
+            high = {"neo4j-memory": Alert("neo4j_memory", "neo4j-memory", text, "/resources")}
+            self._set("neo4j_memory", high if ratio >= MEMORY_WARN else {})
 
     def _down(self, entries: Mapping[str, Any]) -> dict[str, Alert]:
         now = self.clock()

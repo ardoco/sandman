@@ -37,7 +37,7 @@ flows:
         text: >-
           All extracted elements are stored in one graph database. Every later step reads from it and
           writes its results back to it, so the graph is the shared memory of the system.
-        components: [traverse, traverse-health, kg-migrate]
+        components: [neo4j, kg-migrate]
       - title: Trace links
         text: >-
           The trace link agent connects elements that belong together, for example a requirement and the
@@ -90,7 +90,7 @@ flows:
         text: >-
           You read trace links and findings in the app and review them. You export them as CSV or JSON.
           The benchmark formats for the gold standard comparison run through the command line tool.
-        components: [desktop, query-service, traverse]
+        components: [desktop, query-service, neo4j]
   - id: review
     title: Review a trace link
     blurb: What happens when a person accepts or rejects a trace link.
@@ -104,7 +104,7 @@ flows:
         text: >-
           The query service stores the review in the knowledge graph, together with the name of the person.
           Later runs of the trace link agent can use the reviews as examples.
-        components: [query-service, traverse]
+        components: [query-service, neo4j]
       - title: Detection again
         text: >-
           The orchestrator starts a new detection step for the affected files.
@@ -113,7 +113,7 @@ flows:
       - title: Updated findings
         text: >-
           A finding that the new decision resolves changes its status. Everyone sees the new state in the console.
-        components: [query-service, traverse]
+        components: [query-service, neo4j]
   - id: ask
     title: Ask a question
     blurb: How a question in plain language becomes a query on the knowledge graph.
@@ -138,7 +138,7 @@ flows:
         text: >-
           A guard checks that the query only reads data of your project. The graph database runs it.
           The page shows the query, the table and the steps.
-        components: [query-service, traverse]
+        components: [query-service, neo4j]
   - id: private
     title: Private project, local models
     blurb: How a project with the policy "local only" keeps its data inside your network.
@@ -429,23 +429,15 @@ components:
       are small examples that prove the plugin contract works end to end and are used by the tests. Their
       results are demonstration data, not analysis results.
     flow: Called by the inconsistency agent (detect problems). In tests it can also answer the extraction agent.
-  traverse:
+  neo4j:
     zone: kg
     title: Graph database
     summary: Stores the knowledge graph.
     details: >-
-      Traverse is a fast graph database. It replaces Memgraph and speaks the Bolt protocol with the Cypher query
-      language, so the agents use the usual Neo4j drivers. It holds projects, artifacts, elements, trace links,
-      findings and records of every run.
+      Neo4j Community stores the knowledge graph and speaks the Bolt protocol with the Cypher query
+      language. It holds projects, artifacts, elements, trace links, findings, vector embeddings and
+      records of every run.
     flow: Written by the agents, read by the agents and the query service.
-  traverse-health:
-    zone: kg
-    title: Graph health check
-    summary: A small helper that reports whether the graph database is ready.
-    details: >-
-      The graph database image has no shell, so Docker cannot run a health command inside it. This helper
-      asks the database for its status and reports it. Services start only after the report says ready.
-    flow: Asked by Docker. Services wait for it before they start.
   kg-migrate:
     zone: kg
     title: Graph set-up

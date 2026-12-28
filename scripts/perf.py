@@ -2,15 +2,15 @@
 
 Run: `make perf` (uv run python scripts/perf.py [--files 1000] [--delta 100] [--kg-nodes 200000] [--keep]).
 
-Starts the scratch compose project `sandman-perf` (never `sandman`): Traverse on 127.0.0.1:17690 (Bolt),
-17691 (HTTP),
+Starts the scratch compose project `sandman-perf` (never `sandman`): Neo4j on 127.0.0.1:17687 (Bolt),
+17474 (HTTP),
 query-service on 127.0.0.1:18080, CoreNLP local, plugin stubs,
 LLM enrichment and LiSSA off (no LLM credentials).
 Then:
 1. ingest of a deterministic synthetic project (`--files` files, md/xml/java), end to end up to the workflow end;
 2. incremental ingest of `--delta` changed files;
-3. Traverse: seeded KG (experiments/nlquery/seed_kg.py data, cloned per project id) up to `--kg-nodes` nodes, memory and
-   snapshot size per step, latency of the NL benchmark Cypher queries over bolt and a few queries over the HTTP path.
+3. Neo4j: seeded KG (experiments/nlquery/seed_kg.py data, cloned per project id) up to `--kg-nodes` nodes, memory and
+   dump size per step, latency of the NL benchmark Cypher queries over bolt and a few queries over the HTTP path.
 Container memory comes from `docker stats` (sampled every 3 s). Output: JSON file and a table; exit 1 if a budget fails.
 The four time items of the ingest are judged per unit (documents, pairs, changed files) next to the absolute limit. A
 workflow that is not SUCCEEDED fails the run.
@@ -44,12 +44,10 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path[:0] = [str(ROOT / "experiments/nlquery"), str(ROOT / "tests/e2e")]
 
 PROJECT = "sandman-perf"
-BOLT = "bolt://127.0.0.1:17690"
-TRAVERSE_HTTP = "http://127.0.0.1:17691"
+BOLT = "bolt://127.0.0.1:17687"
 HTTP = "http://127.0.0.1:18080"
 SERVICES = [
-    "traverse",
-    "traverse-health",
+    "neo4j",
     "kg-migrate",
     "nats",
     "llm-gateway",
@@ -75,8 +73,8 @@ BUDGET: dict[str, tuple[str, float]] = {  # id -> (unit, limit); keep equal to d
     "query-bolt-p50": ("ms", 20),
     "query-bolt-p95": ("ms", 250),
     "query-http-p95": ("ms", 1000),
-    "traverse-memory": ("MiB", 4096),
-    "traverse-bytes-per-node": ("KiB", 16),
+    "neo4j-memory": ("MiB", 4096),
+    "neo4j-bytes-per-node": ("KiB", 16),
     "snapshot-size": ("MiB", 1024),
     "snapshot-time": ("s", 60),
     "container-memory": ("% of mem_limit", 85),
@@ -210,9 +208,9 @@ class Compose:
         mount = {"volumes": [f"{self.cfg}:/config:ro"]}
         services = {s: dict(mount) for s in ("extraction-agent", "tlr-agent", "inconsistency-agent", "orchestrator")}
         services["query-service"] = {**mount, "networks": ["internal", "edge"], "ports": ["127.0.0.1:18080:8000"]}
-        services["traverse"] = {
+        services["neo4j"] = {
             "networks": ["internal", "edge"],
-            "ports": ["127.0.0.1:17690:7690", "127.0.0.1:17691:7691"],
+            "ports": ["127.0.0.1:17687:7687", "127.0.0.1:17474:7474"],
         }
         self.override.write_text(yaml.safe_dump({"services": services}))
 
@@ -282,23 +280,56 @@ class Sampler(threading.Thread):
             self.stop.wait(3)
 
 
-def traverse_headers() -> dict[str, str]:
-    return {"X-API-Key": (ROOT / "deploy/secrets/traverse_api_key").read_text().strip()}
-
-
 def storage_info(driver: Any) -> dict[str, Any]:
-    health = httpx.get(f"{TRAVERSE_HTTP}/api/health", headers=traverse_headers(), timeout=30).json()
-    db = next(d for d in health["databases"] if d["default"])
-    return {"vertices": db["nodes"], "edges": db["edges"], "memoryMiB": round(health["memory_bytes"] / 1048576, 1)}
+    with driver.session() as s:
+        vertices = int(s.run("MATCH (n) RETURN count(n) AS c").single()["c"])
+        edges = int(s.run("MATCH ()-[r]->() RETURN count(r) AS c").single()["c"])
+    used_mib = 0.0
+    with docker_api() as api:
+        for box in project_containers(api):
+            if box["Labels"]["com.docker.compose.service"] == "neo4j" and box["State"] == "running":
+                stats = api.get(
+                    f"/containers/{box['Id']}/stats", params={"stream": "false", "one-shot": "true"}
+                ).json()["memory_stats"]
+                used_mib = (stats["usage"] - stats.get("stats", {}).get("inactive_file", 0)) / 1048576
+    return {"vertices": vertices, "edges": edges, "memoryMiB": round(used_mib, 1)}
 
 
 def snapshot_size(driver: Any, comp: Compose) -> dict[str, float]:
-    started = time.monotonic()
-    httpx.post(f"{TRAVERSE_HTTP}/api/save", headers=traverse_headers(), timeout=600).raise_for_status()
-    took = time.monotonic() - started
-    with tempfile.TemporaryDirectory() as tmp:
-        comp.dc("cp", "traverse:/data/traverse.tvdb", f"{tmp}/traverse.tvdb")
-        size = Path(tmp, "traverse.tvdb").stat().st_size
+    comp.dc("stop", "neo4j")
+    try:
+        started = time.monotonic()
+        run = subprocess.run(
+            [
+                "docker",
+                "compose",
+                "-p",
+                PROJECT,
+                "-f",
+                str(ROOT / "deploy/docker-compose.yml"),
+                "-f",
+                str(comp.override),
+                "run",
+                "--rm",
+                "--no-deps",
+                "-T",
+                "--entrypoint",
+                "neo4j-admin",
+                "neo4j",
+                "database",
+                "dump",
+                "neo4j",
+                "--to-stdout",
+            ],
+            capture_output=True,
+            env=comp.env,
+            cwd=ROOT,
+        )
+        took = time.monotonic() - started
+        assert run.returncode == 0, run.stderr.decode("utf-8", "replace")[-2000:]
+        size = len(run.stdout)
+    finally:
+        comp.dc("start", "neo4j")
     return {"sizeMiB": round(size / 1048576, 2), "seconds": round(took, 2)}
 
 
@@ -397,10 +428,6 @@ def seed_clones(driver: Any, target_nodes: int, current: int) -> list[dict[str, 
     steps = []
     try:
         with driver.session() as s:
-            before, constraints = filler_schema((ROOT / "contracts/kg/init.cypher").read_text())
-            for stmt in before:
-                with contextlib.suppress(Exception):
-                    s.run(stmt).consume()
             copy = 0
             while current < target_nodes:
                 for base in seed_kg.PROJECTS:
@@ -409,8 +436,6 @@ def seed_clones(driver: Any, target_nodes: int, current: int) -> list[dict[str, 
                 info = storage_info(driver)
                 current = info["vertices"]
                 steps.append({"copies": copy, **info})
-            for stmt in constraints:
-                s.run(stmt).consume()
     finally:
         seed_kg.build = original
     return steps
@@ -500,7 +525,7 @@ def oom_killed() -> list[str]:
 
 
 def evaluate(result: dict[str, Any]) -> list[dict[str, Any]]:
-    ing, inc, kg = result.get("ingest"), result.get("incremental"), result.get("traverse")
+    ing, inc, kg = result.get("ingest"), result.get("incremental"), result.get("neo4j") or result.get("traverse")
     values: dict[str, float | None] = {}
     if ing:
         values |= {
@@ -520,8 +545,8 @@ def evaluate(result: dict[str, Any]) -> list[dict[str, Any]]:
             "query-bolt-p50": kg["bolt"]["p50Ms"],
             "query-bolt-p95": kg["bolt"]["p95Ms"],
             "query-http-p95": kg["http"]["p95Ms"],
-            "traverse-memory": last["memoryMiB"],
-            "traverse-bytes-per-node": round(last["memoryMiB"] * 1024 / max(1, last["vertices"]), 2),
+            "neo4j-memory": last["memoryMiB"],
+            "neo4j-bytes-per-node": round(last["memoryMiB"] * 1024 / max(1, last["vertices"]), 2),
             "snapshot-size": kg["snapshot"]["sizeMiB"],
             "snapshot-time": kg["snapshot"]["seconds"],
         }
@@ -632,11 +657,11 @@ def main(argv: list[str] | None = None) -> int:
             steps = [{"copies": 0, **storage_info(driver)}]
             steps += seed_clones(driver, args.kg_nodes, steps[0]["vertices"])
             copies = steps[-1]["copies"]
-            result["traverse"] = {
+            result["neo4j"] = {
                 "steps": steps,
-                "snapshot": snapshot_size(driver, comp),
                 "bolt": query_latency(driver, copies, args.reps),
                 "http": http_latency(stack, 20),
+                "snapshot": snapshot_size(driver, comp),
             }
         sampler.stop.set()
         sampler.join()

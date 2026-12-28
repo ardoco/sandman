@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ASK_HISTORY_MAX, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, workflowActive, workflowProgress } from "./logic";
+import { ASK_HISTORY_MAX, dockerBanner, askErrorMessage, asOfSummary, buildAskBody, pushHistory, availableFormats, exportFileName, exportSummary, columnsLayout, connectSummary, localProject, loginFields, loginMessage, prefillUrl, defaultKeyLabel, KEY_KINDS, kindName, maskKey, dashboardUrl, filterLinks, worstSeverity, lastLines, latestWorkflow, managedPath, stackActive, needsCause, problemMessage, reviewable, slugify, tokenMessage, validSlug, windowTitle, wizardField, wizardProject, workflowActive, workflowProgress, trackScroll, scrollTarget, cacheScan, cachedScan, dropScan, ClassScan } from "./logic";
 
 describe("logic", () => {
   it("validates project slugs like the server", () => {
@@ -189,5 +189,78 @@ describe("key store helpers", () => {
     expect(asOfSummary({ ingestionSeq: 0 })).toMatch(/no ingestion/);
     expect(asOfSummary({ ingestionSeq: 3, ingestedAt: "2026-10-02T10:00:00Z", sourceRevision: "abc" })).toBe("State read: ingestion 3, ingested at 2026-10-02T10:00:00Z, revision abc");
     expect(asOfSummary({ ingestionSeq: 3 })).toBe("State read: ingestion 3");
+  });
+});
+
+describe("wizard helpers", () => {
+  it("maps error codes to wizard fields", () => {
+    expect(wizardField("download_failed")).toBeUndefined();
+    expect(wizardField("checkout_outdated")).toBe("checkout");
+    expect(wizardField("bundle_invalid")).toBeUndefined();
+    expect(wizardField("folder_invalid")).toBeUndefined();
+    expect(wizardField("project_exists")).toBe("id");
+    expect(wizardField("checkout_compose")).toBe("checkout");
+    expect(wizardField("url_scheme")).toBe("url");
+    expect(wizardField("project_id")).toBe("id");
+    expect(wizardField("other")).toBeUndefined();
+  });
+
+  it("shows the managed path and detects an active stack", () => {
+    expect(managedPath("demo")).toBe("~/.sandman/projects/demo");
+    expect(["running", "starting", "partial"].map(stackActive)).toEqual([true, true, true]);
+    expect([stackActive("stopped"), stackActive(undefined)]).toEqual([false, false]);
+  });
+
+  it("builds the project payload without a checkout for managed projects", () => {
+    const f = { id: "demo", name: "Demo", mode: "local" as const, url: "x", checkout: "/c", managed: true };
+    expect(wizardProject(f)).toEqual({ id: "demo", name: "Demo", mode: "local", url: "", checkout: undefined, lastUsed: 0 });
+    expect(wizardProject({ ...f, managed: false }).checkout).toBe("/c");
+    expect(wizardProject({ ...f, mode: "remote" })).toMatchObject({ url: "x", checkout: undefined });
+  });
+
+  it("maps the Docker status to a banner kind", () => {
+    const s = (state: string, platform: string, hint = "") => ({ state, platform, hint });
+    expect(dockerBanner(null)).toBeNull();
+    expect(dockerBanner(s("ready", "macos"))).toBeNull();
+    expect(dockerBanner(s("notInstalled", "linux", "sudo systemctl start docker"))).toBe("install");
+    expect(dockerBanner(s("notRunning", "macos"))).toBe("start");
+    expect(dockerBanner(s("notRunning", "linux", "sudo systemctl start docker"))).toBe("command");
+    expect(dockerBanner(s("notRunning", "windows"))).toBe("manual");
+  });
+});
+
+describe("log scroll", () => {
+  it("follows new output when closed at the bottom", () => {
+    const s = trackScroll(700, 300, 1000);
+    expect(s.follow).toBe(true);
+    expect(scrollTarget(s, 300, 1400)).toBe(1100);
+  });
+
+  it("restores the position and stops following when scrolled up", () => {
+    const s = trackScroll(120, 300, 1000);
+    expect(s).toEqual({ top: 120, follow: false });
+    expect(scrollTarget(s, 300, 1400)).toBe(120);
+  });
+
+  it("starts at the bottom and handles content shorter than the view", () => {
+    expect(scrollTarget({ top: 0, follow: true }, 300, 1000)).toBe(700);
+    expect(scrollTarget({ top: 0, follow: true }, 300, 100)).toBe(0);
+  });
+});
+
+describe("scan cache", () => {
+  const scan = { fileCount: 3 } as ClassScan;
+  it("is keyed by project and folder", () => {
+    cacheScan("p", "/a", scan);
+    expect(cachedScan("p", "/a")).toBe(scan);
+    expect(cachedScan("p", "/b")).toBeUndefined();
+    expect(cachedScan("q", "/a")).toBeUndefined();
+  });
+  it("drops only the named entry", () => {
+    cacheScan("p", "/a", scan);
+    cacheScan("p", "/b", scan);
+    dropScan("p", "/a");
+    expect(cachedScan("p", "/a")).toBeUndefined();
+    expect(cachedScan("p", "/b")).toBe(scan);
   });
 });

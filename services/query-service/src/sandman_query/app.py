@@ -159,10 +159,10 @@ def create_app(
 
     @app.get("/readyz")
     async def readyz() -> JSONResponse:
-        checks = {"traverse": "down", "userstore": "down"}
+        checks = {"neo4j": "down", "userstore": "down"}
         try:
             await svc.reader.run("RETURN 1", {}, 5)
-            checks["traverse"] = "ok"
+            checks["neo4j"] = "ok"
         except Exception:  # noqa: BLE001 - any failure means not ready
             pass
         try:
@@ -258,10 +258,7 @@ def create_app(
     async def put_project(
         projectId: ProjectId, request: Request, who: Annotated[Principal, access("putProject")]
     ) -> Response:
-        resp = await svc.forward(
-            "extraction-agent", "PUT", f"/v1/projects/{projectId}", who, projectId,
-            body=await request.body(), headers={"content-type": "application/json"},
-        )  # fmt: skip
+        resp = await svc.put_project(who, projectId, await request.body())
         return relay(resp)
 
     @app.put("/v1/admin/projects/{projectId}/members/{username}", status_code=204)

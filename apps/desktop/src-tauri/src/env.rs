@@ -127,7 +127,7 @@ mod tests {
     use super::*;
 
     const GATEWAY: &str = "OPENAI_API_KEY=\nOPENROUTER_API_KEY=old\nSELFHOSTED_LLM_URL=http://ollama:11434\nBIFROST_ENCRYPTION_KEY=abc\n";
-    const DOTENV: &str = "# keep me\nTRAVERSE_USER=sandman\n\n# CoreNLP\nSANDMAN_CORENLP_MODE=remote\nOTEL_SDK_DISABLED=true";
+    const DOTENV: &str = "# keep me\nNEO4J_USER=neo4j\n\n# CoreNLP\nSANDMAN_CORENLP_MODE=remote\nOTEL_SDK_DISABLED=true";
 
     #[test]
     fn keeps_unrelated_lines_and_comments() {

@@ -82,8 +82,6 @@ class Poller:
         *,
         interval: float = 5.0,
         kg: KgClient | None = None,
-        kg_health_url: str | None = None,
-        kg_api_key: str | None = None,
         kg_memory_limit: str | None = None,
         nats_monitor_url: str | None = None,
         gateway: GatewayClient | None = None,
@@ -91,7 +89,6 @@ class Poller:
         alerts: AlertEngine | None = None,
     ) -> None:
         self.targets, self.client, self.token, self.interval = dict(targets), client, token, interval
-        self.kg_health_url, self.kg_api_key = (kg_health_url or "").rstrip("/"), kg_api_key
         self.kg_memory_limit = kg_memory_limit
         self.kg, self.nats_url, self.gateway = kg, (nats_monitor_url or "").rstrip("/"), gateway
         self.orchestrator, self.alerts = orchestrator, alerts or AlertEngine()
@@ -123,8 +120,8 @@ class Poller:
         jobs: list[tuple[str, str, Callable[[Entry], Awaitable[None]]]] = [
             (n, "service", self._service(u)) for n, u in self.targets.items()
         ]
-        if self.kg_health_url:
-            jobs.append(("traverse", "infra", self._traverse))
+        if self.kg:
+            jobs.append(("neo4j", "infra", self._neo4j))
         if self.nats_url:
             jobs.append(("nats", "infra", self._nats))
         if self.gateway:
@@ -206,16 +203,33 @@ class Poller:
 
         return check
 
-    async def _traverse(self, entry: Entry) -> None:
-        resp = await self._get(f"{self.kg_health_url}/api/health", {"X-API-Key": self.kg_api_key or ""})
-        if resp.status_code != 200:
-            entry.health, entry.reason = "down", "not healthy"
-            return
-        doc = resp.json()
-        db = next((x for x in doc.get("databases", []) if x.get("default")), {})
-        entry.details = {"nodes": db.get("nodes"), "edges": db.get("edges"), "memory": doc.get("memory_bytes")}
-        if self.kg_memory_limit:
-            entry.details["memoryLimit"] = self.kg_memory_limit
+    async def _neo4j(self, entry: Entry) -> None:
+        assert self.kg
+        nodes_rows, edges_rows = await asyncio.gather(
+            self.kg.read("MATCH (n) RETURN count(n) AS n"),
+            self.kg.read("MATCH ()-[r]->() RETURN count(r) AS n"),
+        )
+        details: dict[str, Any] = {
+            "nodes": int(nodes_rows[0]["n"]) if nodes_rows else 0,
+            "edges": int(edges_rows[0]["n"]) if edges_rows else 0,
+        }
+        try:
+            jmx = await self.kg.read(
+                "CALL dbms.queryJmx('java.lang:type=Memory') YIELD attributes "
+                "RETURN attributes.HeapMemoryUsage.value AS heap"
+            )
+            heap = (jmx[0].get("heap") or {}) if jmx else {}
+            props = heap.get("properties") if isinstance(heap, Mapping) else None
+            if isinstance(props, Mapping):
+                if props.get("used") is not None:
+                    details["memory"] = int(props["used"])
+                if props.get("max") is not None:
+                    details["memoryLimit"] = int(props["max"])
+        except Exception:  # noqa: BLE001 - JMX may be unavailable; counts still prove Neo4j is up
+            pass
+        if "memoryLimit" not in details and self.kg_memory_limit:
+            details["memoryLimit"] = self.kg_memory_limit
+        entry.details = details
         entry.health = "up"
 
     async def _nats(self, entry: Entry) -> None:

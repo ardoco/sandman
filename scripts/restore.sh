@@ -24,7 +24,7 @@ tar -xzf "$archive" -C "$work"
 
 field() { sed -n "s/^  \"$1\": \"\{0,1\}\([^\",]*\)\"\{0,1\},\{0,1\}\$/\1/p" "$work/manifest.json"; }
 [ "$(field formatVersion)" = "$FORMAT" ] || die "archive format $(field formatVersion) is not supported (need $FORMAT)"
-[ "$(field traverseImage)" = "$(traverse_image)" ] || die "Traverse image mismatch: archive $(field traverseImage), stack $(traverse_image)"
+[ "$(field neo4jImage)" = "$(neo4j_image)" ] || die "Neo4j image mismatch: archive $(field neo4jImage), stack $(neo4j_image)"
 latest=$(grep -o 'v\.version = [0-9]*' "$ROOT/contracts/kg/init.cypher" | sed 's/.*= //' | sort -n | tail -n 1)
 [ "$(field kgSchemaVersion)" -le "$latest" ] || die "KG schema $(field kgSchemaVersion) is newer than this repository ($latest)"
 for pair in orchestrator.db:orchestrator users.db:query-service dashboard.db:dashboard; do
@@ -45,15 +45,14 @@ if [ "$force" = 0 ]; then
     n=$(in_volume "${v%%:*}" "ls -A ${v##*:} | wc -l") || die "cannot inspect ${v##*:} of ${v%%:*}"
     [ "$n" -eq 0 ] || die "volume ${v##*:} of ${v%%:*} is not empty; use --force to overwrite it"
   done
-  dc create traverse >/dev/null 2>&1
-  ! dc cp traverse:/data/traverse.tvdb - >/dev/null 2>&1 || die "volume /data of traverse is not empty; use --force to overwrite it"
+  n=$(in_volume neo4j "ls -A /data/databases/neo4j 2>/dev/null | wc -l") || die "cannot inspect /data of neo4j"
+  [ "$n" -eq 0 ] || die "volume /data of neo4j is not empty; use --force to overwrite it"
 else
   dc down
 fi
 
 put() { in_volume "$1" "find $2 -mindepth 1 -delete && tar -C $2 -xpf -" < "$3"; }
-dc create traverse >/dev/null 2>&1
-dc cp "$work/traverse.tvdb" traverse:/data/traverse.tvdb
+in_volume neo4j "rm -rf /data/databases/neo4j /data/transactions/neo4j && neo4j-admin database load neo4j --from-stdin --overwrite-destination=true && chown -R neo4j:neo4j /data/databases /data/transactions" < "$work/neo4j.dump"
 put orchestrator /data "$work/sqlite-orchestrator.tar"
 put query-service /data "$work/sqlite-query-service.tar"
 [ ! -f "$work/sqlite-dashboard.tar" ] || put dashboard /data "$work/sqlite-dashboard.tar"

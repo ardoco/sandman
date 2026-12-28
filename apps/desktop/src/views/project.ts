@@ -1,8 +1,10 @@
-import { cmd, Ctx, Lifecycle, Project, StackState } from "../api";
+import { cmd, Ctx, Lifecycle, ManagedStatus, Project, StackState } from "../api";
 import { listenEvent } from "../events";
 import { Key, localizeError, t } from "../i18n";
-import { lastLines, stackLabel, windowTitle } from "../logic";
-import { badge, BadgeVariant, clear, h, icon, IconName, isMacPlatform, showError, toast, trapFocus } from "./dom";
+import { lastLines, stackActive, stackLabel, windowTitle } from "../logic";
+import { badge, BadgeVariant, clear, h, icon, IconName, isMacPlatform, progressBar, showError, toast, trapFocus } from "./dom";
+import { dockerBox } from "./docker";
+import { book, logBegin, logEnd, logPanel } from "./log";
 import { renderAsk } from "./ask";
 import { renderClassification } from "./classification";
 import { renderFindings } from "./findings";
@@ -95,9 +97,13 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   stackToggleBtn.hidden = outputToggleBtn.hidden = !local;
 
   const missingSlot = h("div", {});
+  const updateBox = h("div", { class: "alert alert-info", hidden: true });
+  const busy = progressBar(t("header.working"));
   const workspaceBody = h("main", { class: "workspace-body" });
   const viewContainer = h("div", { class: "view-container" });
-  workspaceBody.append(missingSlot, viewContainer);
+  const docker = local ? dockerBox(() => updateStackControls()) : null;
+  const logs = await logPanel();
+  workspaceBody.append(busy, ...(docker ? [docker.el] : []), updateBox, missingSlot, viewContainer, logs.el);
 
   const logPre = h("pre", { class: "log" });
   const drawerHeadTitle = h("span", {});
@@ -136,7 +142,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
     clear(statusSlot, badge(text, stackBadgeVariant(stack)));
 
     const isRunning = stack?.state === "running" || stack?.state === "starting" || stack?.state === "partial";
-    stackToggleBtn.disabled = stackBusy;
+    stackToggleBtn.disabled = stackBusy || (!isRunning && !(docker?.ready() ?? true));
     if (stackBusy) {
       clear(stackToggleBtn, icon(isRunning ? "stop" : "play"), isRunning ? t("topbar.stopping") : t("topbar.starting"));
       stackToggleBtn.className = "secondary btn-sm";
@@ -153,24 +159,46 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
 
   async function run(command: "stack_up" | "stack_down"): Promise<void> {
     clear(logPre);
+    busy.hidden = false;
     stackBusy = true;
     updateStackControls();
+    logBegin("stack-log", t(command === "stack_up" ? "log.start" : "log.stop", { project: project.name }));
+    let exit: number | undefined;
     try {
       const r = await cmd<Lifecycle>(command, { projectId: project.id });
+      exit = r.code;
       if (r.code === 0) {
         toast(t("common.done"), "ok");
       } else {
         setDrawer(true);
-        const tail = lastLines(logPre.textContent?.split("\n") ?? []);
+        const tail = lastLines(book.tail("stack-log"));
         toast(`${r.hint ? localizeError(r.hint) : t("project.commandFailed", { code: r.code })}${tail ? `\n${tail}` : ""}`, "error");
       }
     } catch (e) {
       setDrawer(true);
       toast(String(e instanceof Error ? e.message : e), "error");
     } finally {
+      logEnd("stack-log", exit);
+      busy.hidden = true;
       stackBusy = false;
       await refresh();
     }
+  }
+
+  async function checkManaged(): Promise<void> {
+    const s = await cmd<ManagedStatus>("managed_update_status", { id: project.id }).catch(() => null);
+    if (s?.status !== "outdated") return;
+    const bar = progressBar(t("update.button"));
+    const button = h("button", { type: "button", class: "btn-sm", onclick: async () => {
+      button.disabled = true;
+      bar.hidden = false;
+      try {
+        await cmd("update_managed_project", { id: project.id });
+        clear(updateBox, h("div", { class: "alert-body" }, t(stackActive(stack?.state) ? "update.restart" : "update.done")));
+      } catch (e) { button.disabled = false; bar.hidden = true; toast(String(e instanceof Error ? e.message : e), "error"); }
+    } }, t("update.button"));
+    updateBox.hidden = false;
+    clear(updateBox, icon("info"), h("div", { class: "alert-body" }, t("update.project", { installed: s.installed, app: s.app }), bar), h("div", { class: "alert-actions" }, button));
   }
 
   async function refresh(): Promise<void> {
@@ -239,7 +267,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
     return new Promise((resolve) => {
       const prev = document.activeElement as HTMLElement | null;
       const titleId = "dlg-stack-running";
-      const command = `make -C ${project.checkout} down`;
+      const command = project.managed ? `docker compose -f ${project.checkout}/deploy/docker-compose.yml down` : `make -C ${project.checkout} down`;
       let untrap: (() => void) | undefined;
       const done = (v: boolean) => {
         untrap?.();
@@ -306,6 +334,8 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
 
   const teardown = () => {
     clearInterval(timer);
+    docker?.stop();
+    logs.stop();
     unStack();
     unClose();
     cleanup?.();
@@ -320,7 +350,7 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   const sidebarTop = h(
     "div",
     { class: "sidebar-top" },
-    h("div", { class: "sidebar-brand" }, icon("sandman", "icon-brand"), h("span", { class: "sidebar-brand-text" }, "SANDMAN")),
+    h("div", { class: "sidebar-brand" }, h("img", { src: "/logo.png", alt: "", class: "logo" }), h("span", { class: "sidebar-brand-text" }, "SANDMAN")),
     collapseBtn,
   );
   const sidebar = h("aside", { class: "sidebar" }, sidebarTop, sidebarNav, sidebarFooter);
@@ -416,10 +446,11 @@ export async function renderProject(root: HTMLElement, project: Project, leave: 
   relabel();
 
   if (local) {
-    const names = project.cliCommand ? ["make", "docker"] : ["make", "docker", "uv"];
+    const names = project.managed ? ["docker", "sh"] : project.cliCommand ? ["make", "docker"] : ["make", "docker", "uv"];
     missing = await cmd<string[]>("missing_tools", { names }).catch(() => []);
     if (missing.length) relabel();
   }
   await refresh();
+  if (project.managed) void checkManaged();
   await select(tab);
 }

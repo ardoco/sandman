@@ -1,8 +1,8 @@
 import { formatNumber, Key, t } from "../i18n";
 import { cmd, Ctx } from "../api";
-import { CLASS_KINDS, classView, ClassFilter, ClassScan, ClassView, editList, initialOpen, setEdit, unreviewedMessage } from "../logic";
+import { cacheScan, CLASS_KINDS, classView, ClassFilter, ClassScan, ClassView, editList, initialOpen, setEdit, unreviewedMessage } from "../logic";
 import { isPreviewMode } from "../previewMock";
-import { badge, bindSlashFocus, clear, collapsible, emptyState, h, icon, select, showError, toast } from "./dom";
+import { badge, bindSlashFocus, clear, collapsible, emptyState, h, icon, progressBar, select, showError, toast } from "./dom";
 
 export const shared: { dir: string } = { dir: "" };
 
@@ -36,6 +36,7 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
 
   const msg = h("div", {});
   const folder = h("div", { class: "muted mono" });
+  const busy = progressBar(t("class.scanning"));
   const head = h("div", { class: "stack-sm" });
   const distSlot = h("div", {});
   const tree = h("div", { class: "ctree", role: "tree" });
@@ -70,8 +71,10 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
       );
       return;
     }
+    busy.hidden = false;
     try {
       scan = JSON.parse(await cmd<string>("classify_scan", { projectId: id, dir: shared.dir }));
+      cacheScan(id, shared.dir, scan!);
       edits = new Map();
       open = initialOpen(scan!.rows);
       preview = undefined;
@@ -84,6 +87,7 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
       clear(distSlot);
       showError(msg, e, () => void load());
     }
+    busy.hidden = true;
   }
 
   function drawDistribution(): void {
@@ -340,6 +344,7 @@ export async function renderClassification(root: HTMLElement, ctx: Ctx): Promise
       ),
     ),
     folder,
+    busy,
     head,
     distSlot,
     toolbar,

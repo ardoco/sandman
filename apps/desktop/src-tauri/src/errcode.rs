@@ -6,6 +6,7 @@ pub fn coded(code: &str, params: serde_json::Value, text: impl Display) -> Strin
     format!("{SEP}{code}{SEP}{params}{SEP}{text}")
 }
 
+#[cfg(test)]
 pub fn plain(s: &str) -> &str {
     let mut parts = s.splitn(4, SEP);
     match (parts.next(), parts.next(), parts.next(), parts.next()) {

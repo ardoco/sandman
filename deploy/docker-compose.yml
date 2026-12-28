@@ -10,9 +10,9 @@ x-agent-env: &agent-env
   SANDMAN_LLM_BASE_URL: http://llm-replay:8000/openai    # record/replay proxy in front of the gateway (ADR-0010)
   SANDMAN_LLM_MODELS_FILE: /config/llm/models.yaml
   SANDMAN_LLM_MODE: ${SANDMAN_LLM_MODE:-live}               # recorded as Run.replayMode
-  SANDMAN_KG_URI: bolt://traverse:7690
-  SANDMAN_KG_USER: ${TRAVERSE_USER:-sandman}
-  SANDMAN_KG_PASSWORD_FILE: /run/secrets/traverse_password
+  SANDMAN_KG_URI: bolt://neo4j:7687
+  SANDMAN_KG_USER: ${NEO4J_USER:-neo4j}
+  SANDMAN_KG_PASSWORD_FILE: /run/secrets/neo4j_password
   SANDMAN_NATS_URL: nats://nats:4222
   SANDMAN_SERVICE_VERIFY_FILE: /run/secrets/svc_tokens_verify
   SANDMAN_ARTIFACT_STORE: /artifacts
@@ -22,61 +22,54 @@ x-agent-env: &agent-env
   OTEL_SDK_DISABLED: ${OTEL_SDK_DISABLED:-true}
 
 x-depends-core: &depends-core
-  traverse-health: { condition: service_healthy }
+  neo4j: { condition: service_healthy }
   kg-migrate: { condition: service_completed_successfully }
   nats: { condition: service_healthy }
   llm-replay: { condition: service_healthy }
 
 services:
   # ---------------------------------------------------------------- infrastructure
-  traverse:
-    image: truespar/traverse@sha256:e39b5739a525f2b955dcac0e5747039845f3a5c3cd89397aec923312d5d69965
-    platform: linux/amd64                       # the image is amd64-only; runs emulated on arm64 hosts
-    command:
-      - --config=/etc/traverse.toml             # auth and api_key (secrets/traverse.toml)
-      - --data=/data
-      - --memory-limit=8GB                      # below mem_limit
-      - --query-memory-limit=256MB
-      - --query-timeout=300000
-      - --server-agent=Neo4j/5.26.0
-      - --checkpoint-interval=300
+  neo4j:
+    image: neo4j:5.26-community@sha256:1d8d184679210c332c1ce719bc6b4d17dbed03ee80c419d0c10296fe6ecf3fd5
+    env_file: ./secrets/neo4j.env               # NEO4J_AUTH=neo4j/<password> (owner-only secret)
+    environment:
+      NEO4J_server_memory_heap_initial__size: ${NEO4J_HEAP_INITIAL:-512m}
+      NEO4J_server_memory_heap_max__size: ${NEO4J_HEAP_MAX:-1536m}
+      NEO4J_server_memory_pagecache_size: ${NEO4J_PAGECACHE:-512m}
+      NEO4J_dbms_memory_transaction_total_max: ${NEO4J_TX_TOTAL_MAX:-2g}
+      NEO4J_db_memory_transaction_max: ${NEO4J_TX_MAX:-256m}
+      NEO4J_db_transaction_timeout: 300s
+      NEO4J_server_memory_query__cache_per__db__cache__num__entries: "2000"
+      NEO4J_db_checkpoint_interval_time: 5m
+      NEO4J_db_tx__log_rotation_retention__policy: 100M size
+      NEO4J_server_jvm_additional: -XX:+UseG1GC
     volumes:
-      - traverse-data:/data
-      - ./secrets/traverse.toml:/etc/traverse.toml:ro
+      - neo4j-data:/data
     networks: [internal]
-    mem_limit: 10g
-    restart: unless-stopped
-
-  traverse-health:                              # the traverse image has no shell or curl: this probe checks /api/ready for it
-    image: nats:2.15.0-alpine@sha256:ac8f88a6494bffc2c2a5289a0ca61cb28a9145c11ba5677cf24265d07f46d8d4
-    entrypoint: ["sleep", "infinity"]
+    mem_limit: 6g
     healthcheck:
-      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://traverse:7691/api/ready"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:7474"]
       interval: 10s
       timeout: 5s
-      retries: 6
+      retries: 10
       start_period: 20s
-    secrets: [traverse_api_key]                  # for scripts/backup.sh (POST /api/save)
-    group_add: ["${SANDMAN_LOG_GID:-10001}"]   # shared group of secrets (deploy/gen-secrets.sh)
-    networks: [internal]
-    mem_limit: 16m
-    depends_on: [traverse]
     restart: unless-stopped
 
   kg-migrate:                                  # one-shot: applies contracts/kg/init.cypher (idempotent, R-029); agents wait for it
+    image: sandman/kg-migrate:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/extraction-agent/Dockerfile }
     command: ["python", "-m", "sandman_agent.kg"]
     environment:
       SANDMAN_SERVICE_NAME: kg-migrate
-      SANDMAN_KG_URI: bolt://traverse:7690
-      SANDMAN_KG_USER: ${TRAVERSE_USER:-sandman}
-      SANDMAN_KG_PASSWORD_FILE: /run/secrets/traverse_password
-    secrets: [traverse_password]
+      SANDMAN_KG_URI: bolt://neo4j:7687
+      SANDMAN_KG_USER: ${NEO4J_USER:-neo4j}
+      SANDMAN_KG_PASSWORD_FILE: /run/secrets/neo4j_password
+    secrets: [neo4j_password]
     group_add: ["${SANDMAN_LOG_GID:-10001}"]   # shared group of secrets (deploy/gen-secrets.sh)
     networks: [internal]
     mem_limit: 256m
     depends_on:
-      traverse-health: { condition: service_healthy }
+      neo4j: { condition: service_healthy }
     restart: "no"
 
   nats:
@@ -117,6 +110,7 @@ services:
     restart: unless-stopped
 
   llm-replay:
+    image: sandman/llm-replay:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/llm-replay/Dockerfile }
     environment:
       SANDMAN_SERVICE_NAME: llm-replay
@@ -176,6 +170,7 @@ services:
 
   # ---------------------------------------------------------------- agents and services
   extraction-agent:
+    image: sandman/extraction-agent:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/extraction-agent/Dockerfile }
     environment:
       <<: *agent-env
@@ -189,7 +184,7 @@ services:
       - ../config:/config:ro
       - ../data/logs:/logs
       - artifact-store:/artifacts
-    secrets: [traverse_password, svc_tokens_verify, svc_token_extraction-agent, plugin_in_code-extractor-ardoco,
+    secrets: [neo4j_password, svc_tokens_verify, svc_token_extraction-agent, plugin_in_code-extractor-ardoco,
               llm_key_extraction, llm_key_extraction_local]
     networks: [internal]
     mem_limit: 2g                                # large ingests hold archive and files in memory
@@ -200,6 +195,7 @@ services:
     restart: unless-stopped
 
   document-converter:                          # PDF/DOCX to Markdown (Docling, T1.4); only the extraction-agent may call it
+    image: sandman/document-converter:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/document-converter/Dockerfile }
     environment:
       SANDMAN_SERVICE_NAME: document-converter
@@ -218,6 +214,7 @@ services:
     restart: unless-stopped
 
   tlr-agent:
+    image: sandman/tlr-agent:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/tlr-agent/Dockerfile }
     environment:
       <<: *agent-env
@@ -237,7 +234,7 @@ services:
       - ../config:/config:ro
       - ../data/logs:/logs
       - artifact-store:/artifacts:ro
-    secrets: [traverse_password, svc_tokens_verify, svc_token_tlr-agent, llm_key_tlr, llm_key_tlr_local, corenlp_client_token_tlr-agent,
+    secrets: [neo4j_password, svc_tokens_verify, svc_token_tlr-agent, llm_key_tlr, llm_key_tlr_local, corenlp_client_token_tlr-agent,
               plugin_in_code-extractor-ardoco_tlr]
     networks: [internal, corenlp]               # corenlp: only to reach corenlp-gateway, no egress
     mem_limit: 5g
@@ -251,6 +248,7 @@ services:
     restart: unless-stopped
 
   code-extractor-ardoco:                       # code elements from ArDoCo's code extractors (T2.6); extraction plugin, called by the extraction-agent only
+    image: sandman/code-extractor-ardoco:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/code-extractor-ardoco/Dockerfile }
     environment:
       SANDMAN_SERVICE_NAME: code-extractor-ardoco
@@ -285,6 +283,7 @@ services:
     restart: unless-stopped
 
   inconsistency-agent:
+    image: sandman/inconsistency-agent:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/inconsistency-agent/Dockerfile }
     environment:
       <<: *agent-env
@@ -305,7 +304,7 @@ services:
       - ../config:/config:ro
       - ../data/logs:/logs
       - artifact-store:/artifacts:ro
-    secrets: [traverse_password, svc_tokens_verify, svc_token_inconsistency-agent, plugin_in_plugin-stubs,
+    secrets: [neo4j_password, svc_tokens_verify, svc_token_inconsistency-agent, plugin_in_plugin-stubs,
               llm_key_inconsistency, llm_key_inconsistency_local, corenlp_client_token_inconsistency-agent,
               plugin_in_code-extractor-ardoco_inc]
     networks: [internal, corenlp]               # corenlp: only to reach corenlp-gateway, no egress
@@ -317,6 +316,7 @@ services:
     restart: unless-stopped
 
   orchestrator:
+    image: sandman/orchestrator:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/orchestrator/Dockerfile }
     environment:
       <<: *agent-env
@@ -331,7 +331,7 @@ services:
       - ../experiments:/experiments:ro
       - ../data/logs:/logs
       - orchestrator-data:/data
-    secrets: [traverse_password, svc_tokens_verify, svc_token_orchestrator, llm_key_orchestrator]
+    secrets: [neo4j_password, svc_tokens_verify, svc_token_orchestrator, llm_key_orchestrator]
     networks: [internal]
     mem_limit: 512m
     depends_on:
@@ -343,6 +343,7 @@ services:
     restart: unless-stopped
 
   query-service:
+    image: sandman/query-service:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/query-service/Dockerfile }
     environment:
       <<: *agent-env
@@ -363,18 +364,19 @@ services:
       - ../data/logs:/logs
       - artifact-store:/artifacts:ro
       - query-data:/data
-    secrets: [traverse_password, svc_tokens_verify, svc_token_query-service, llm_key_query, llm_key_query_local,
+    secrets: [neo4j_password, svc_tokens_verify, svc_token_query-service, llm_key_query, llm_key_query_local,
               admin_bootstrap_password, session_secret]
     networks: [internal]                         # published via edge-proxy (127.0.0.1:8080)
     mem_limit: 1g
     depends_on:
-      traverse-health: { condition: service_healthy }
+      neo4j: { condition: service_healthy }
       orchestrator: { condition: service_healthy }
     healthcheck: *py-health
     restart: unless-stopped
 
   dashboard:                                   # system overview for admins (ADR-0016)
     profiles: [dashboard]
+    image: sandman/dashboard:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: services/dashboard/Dockerfile }
     environment:
       SANDMAN_SERVICE_NAME: dashboard
@@ -384,16 +386,14 @@ services:
       SANDMAN_DASHBOARD_ADMIN_PASSWORD_FILE: /run/secrets/dashboard_admin_password
       SANDMAN_SESSION_SECRET_FILE: /run/secrets/dashboard_session_secret
       SANDMAN_STATE_DB: /data/dashboard.db
-      SANDMAN_KG_URI: bolt://traverse:7690
-      SANDMAN_KG_USER: ${TRAVERSE_USER:-sandman}
-      SANDMAN_KG_PASSWORD_FILE: /run/secrets/traverse_password
+      SANDMAN_KG_URI: bolt://neo4j:7687
+      SANDMAN_KG_USER: ${NEO4J_USER:-neo4j}
+      SANDMAN_KG_PASSWORD_FILE: /run/secrets/neo4j_password
       SANDMAN_NATS_URL: nats://nats:4222
       SANDMAN_NATS_MONITOR_URL: http://nats:8222
       SANDMAN_GATEWAY_URL: http://llm-gateway:8080
       SANDMAN_GATEWAY_ADMIN_PASSWORD_FILE: /run/secrets/gateway_admin_password
-      SANDMAN_KG_HEALTH_URL: http://traverse:7691
-      SANDMAN_KG_API_KEY_FILE: /run/secrets/traverse_api_key
-      SANDMAN_KG_MEMORY_LIMIT: "8GB"
+      SANDMAN_KG_MEMORY_LIMIT: ${NEO4J_HEAP_MAX:-1536MiB}
       SANDMAN_CADVISOR_URL: http://cadvisor:8080           # optional (profile resources)
       SANDMAN_TARGETS: extraction-agent=http://extraction-agent:8000,tlr-agent=http://tlr-agent:8080,inconsistency-agent=http://inconsistency-agent:8080,orchestrator=http://orchestrator:8000,query-service=http://query-service:8000,llm-replay=http://llm-replay:8000,document-converter=http://document-converter:8000
       SANDMAN_LOG_FILE: ${SANDMAN_LOG_FILE:-}
@@ -401,12 +401,12 @@ services:
     volumes:
       - dashboard-data:/data
       - ../data/logs:/logs
-    secrets: [svc_token_dashboard, dashboard_admin_password, dashboard_session_secret, traverse_password, traverse_api_key,
+    secrets: [svc_token_dashboard, dashboard_admin_password, dashboard_session_secret, neo4j_password,
               gateway_admin_password]
     networks: [internal, resources]              # published via edge-proxy (127.0.0.1:8090)
     mem_limit: 512m
     depends_on:                                  # deliberately not on agents: it must show them when they are down
-      traverse-health: { condition: service_healthy }
+      neo4j: { condition: service_healthy }
       nats: { condition: service_healthy }
     healthcheck: *py-health
     restart: unless-stopped
@@ -458,6 +458,7 @@ services:
 
   plugin-stubs:
     profiles: [stubs]
+    image: sandman/plugin-stubs:${SANDMAN_VERSION:-dev}
     build: { context: .., dockerfile: tests/plugin-stubs/Dockerfile }
     environment:
       SANDMAN_SERVICE_NAME: plugin-stubs
@@ -555,7 +556,7 @@ networks:
     internal: true          # corenlp-gateway <-> its callers (tlr-agent, inconsistency-agent) only
 
 volumes:
-  traverse-data: {}
+  neo4j-data: {}
   nats-data: {}
   gateway-data: {}
   orchestrator-data: {}
@@ -566,8 +567,7 @@ volumes:
   dashboard-data: {}
 
 secrets:
-  traverse_password: { file: ./secrets/traverse_password }
-  traverse_api_key: { file: ./secrets/traverse_api_key }
+  neo4j_password: { file: ./secrets/neo4j_password }
   svc_tokens_verify: { file: ./secrets/svc_tokens_verify.json }
   svc_token_orchestrator: { file: ./secrets/svc_token_orchestrator }
   svc_token_extraction-agent: { file: ./secrets/svc_token_extraction-agent }

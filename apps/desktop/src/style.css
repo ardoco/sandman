@@ -1946,6 +1946,51 @@ progress::-moz-progress-bar {
 }
 
 /* ==========================================================================
+   Logo, Field Validation, Progress & Command Log Panel
+   ========================================================================== */
+
+progress {
+  width: 100%;
+  accent-color: var(--accent);
+}
+progress[hidden] { display: none; }
+.logo {
+  height: 1.4em;
+  width: 1.4em;
+  vertical-align: middle;
+  margin-right: 8px;
+}
+.field-error {
+  display: block;
+  color: var(--bad-fg, var(--err, #dc2626));
+}
+input[aria-invalid],
+select[aria-invalid] {
+  border-color: var(--bad-fg, var(--err, #dc2626));
+}
+.logpanel {
+  margin-top: 16px;
+}
+.logpanel > div {
+  max-height: 320px;
+  overflow-y: auto;
+}
+.logpanel summary {
+  cursor: pointer;
+}
+.logentry {
+  margin: 4px 0;
+}
+.logentry .log {
+  margin: 2px 0;
+  max-height: none;
+  overflow: visible;
+}
+.logentry .failed {
+  color: var(--bad-fg, var(--err, #dc2626));
+}
+
+/* ==========================================================================
    Reduced Motion
    ========================================================================== */
 

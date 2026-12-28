@@ -48,7 +48,7 @@ The response has an `asOf` member with the ingestion that was read: `ingestionSe
 
 ## Cypher
 
-`POST /v1/query/cypher` runs a read query against the graph (Traverse, openCypher dialect). The console has a Cypher box in the [graph explorer](#graph-explorer-console).
+`POST /v1/query/cypher` runs a read query against the graph (Neo4j, Cypher dialect). The console has a Cypher box in the [graph explorer](#graph-explorer-console).
 
 ```sh
 curl -s -H "Authorization: Bearer $SANDMAN_TOKEN" -H 'Content-Type: application/json' http://127.0.0.1:8080/v1/query/cypher -d '{

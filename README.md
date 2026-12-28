@@ -1,7 +1,9 @@
-# sandman
+<p align="center"><img src="docs/images/logo.png" alt="SANDMAN logo" width="200"></p>
+
+# SANDMAN
 Agent-based system for Software Architecture kNowledge Description and MANagement
 
-SANDMAN ingests a project snapshot (requirements, documentation, architecture models, code), lets plugin agents extract knowledge into a graph (Traverse), derive trace links and detect inconsistencies, and exposes the results through a query service with a web console and an API. Agents talk A2A over NATS; LLM calls go through a gateway.
+SANDMAN ingests a project snapshot (requirements, documentation, architecture models, code), lets plugin agents extract knowledge into a graph (Neo4j), derive trace links and detect inconsistencies, and exposes the results through a query service with a web console and an API. Agents talk A2A over NATS; LLM calls go through a gateway.
 
 - Plugin authors: [docs/plugins.md](docs/plugins.md)
 - Operators and project users: [docs/user/](docs/user/README.md)
@@ -63,6 +65,8 @@ make desktop-dev     # development mode
 make desktop-build   # bundle in apps/desktop/src-tauri/target/release/bundle/
 ```
 
+A user of the built app needs Docker, `sh`, `curl` and `openssl`. The app downloads SANDMAN from GitHub into `~/.sandman/projects/<id>`, one copy per project. Set `SANDMAN_HOME` to use another folder than `~/.sandman`. It needs no checkout, no `make` and no `uv`. The first start builds the images and takes many minutes. Set `SANDMAN_REF=develop` to download a branch instead of the release tag. The app shows a notice if the project files or the app are outdated. Windows is not supported. Decision: [ADR-0021](adr/0021-self-contained-desktop-app.md).
+
 Start the built app on macOS with `open apps/desktop/src-tauri/target/release/bundle/macos/SANDMAN.app`. Start it on Linux or Windows with `apps/desktop/src-tauri/target/release/sandman-desktop` (`.exe` on Windows).
 
 ## Development
@@ -98,7 +102,7 @@ Integration tests need Docker running. On Docker Desktop, Python Testcontainers 
 | Target | What it does |
 |---|---|
 | `make secrets` | Generates `deploy/secrets/*` (never overwrites); add provider keys to `deploy/secrets/gateway.env` |
-| `make infra` | Starts Traverse, NATS and the LLM gateway with dev ports on localhost |
+| `make infra` | Starts Neo4j, NATS and the LLM gateway with dev ports on localhost |
 | `make up` / `make down` / `make logs` | Whole system via Docker Compose |
 | `make test` | `make test-py` (`uv run pytest`) and `make test-java` (`mvn -B verify`, incl. Spotless and the enforcer) |
 | `make lint` | Framework guard, `ruff check`, `ruff format --check`, `mypy libs/python` |

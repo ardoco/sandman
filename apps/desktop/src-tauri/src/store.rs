@@ -2,7 +2,9 @@ use crate::errcode::coded;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 use std::{
+    collections::{BTreeMap, BTreeSet},
     fs,
+    sync::Mutex,
     path::{Path, PathBuf},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -21,6 +23,8 @@ pub struct Project {
     pub checkout: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cli_command: Option<String>,
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub managed: bool,
     #[serde(default)]
     pub last_used: u64,
 }
@@ -58,6 +62,29 @@ pub fn valid_checkout(path: &str) -> Result<PathBuf, String> {
     Ok(p)
 }
 
+pub fn parse_semver(v: &str) -> Option<(u64, u64, u64)> {
+    let mut parts = v.trim().split('.').map(|p| p.split(|c: char| !c.is_ascii_digit()).next().filter(|d| !d.is_empty())?.parse::<u64>().ok());
+    Some((parts.next()??, parts.next()??, parts.next()??))
+}
+
+pub fn checkout_version(checkout: &Path) -> Option<String> {
+    fs::read_to_string(checkout.join("pyproject.toml"))
+        .ok()?
+        .lines()
+        .find_map(|l| l.strip_prefix("version")?.trim_start().strip_prefix('=').map(|v| v.trim().trim_matches('"').to_string()))
+}
+
+pub fn check_version(found: Option<&str>, required: &str) -> Result<(), String> {
+    match (found.and_then(parse_semver), parse_semver(required)) {
+        (Some(f), Some(r)) if f < r => Err(coded(
+            "checkout_outdated",
+            json!({"found": found, "required": required}),
+            format!("The checkout has version {}, but the app needs {required} or newer.", found.unwrap_or_default()),
+        )),
+        _ => Ok(()),
+    }
+}
+
 fn no_control(s: &str) -> bool {
     !s.chars().any(char::is_control)
 }
@@ -76,6 +103,9 @@ pub fn validate(p: &mut Project) -> Result<Option<String>, String> {
     match p.mode.as_str() {
         "local" => {
             let c = valid_checkout(p.checkout.as_deref().ok_or_else(|| coded("checkout_needed", json!({}), "local project needs a checkout"))?)?;
+            if !p.managed {
+                check_version(checkout_version(&c).as_deref(), env!("CARGO_PKG_VERSION"))?;
+            }
             p.checkout = Some(c.to_string_lossy().into_owned());
             p.url = LOCAL_URL.into();
             Ok(None)
@@ -84,6 +114,7 @@ pub fn validate(p: &mut Project) -> Result<Option<String>, String> {
             let (url, warning) = valid_url(&p.url)?;
             p.url = url;
             p.checkout = p.checkout.take().filter(|c| valid_checkout(c).is_ok());
+            p.managed = false;
             Ok(warning)
         }
         _ => Err(coded("mode_invalid", json!({}), "mode must be local or remote")),
@@ -211,27 +242,120 @@ pub fn save_app_settings(dir: &Path, s: &AppSettings) -> Result<(), String> {
     write_json(dir, "settings.json", s)
 }
 
+const BLOB: &str = "secrets";
+
+trait Slot {
+    fn read(&self, user: &str) -> Result<Option<String>, String>;
+    fn write(&self, user: &str, value: &str) -> Result<(), String>;
+    fn remove(&self, user: &str) -> Result<(), String>;
+}
+
+struct Native;
+
 fn entry(user: &str) -> Result<keyring::Entry, String> {
     keyring::Entry::new(SERVICE, user).map_err(|e| format!("keychain: {e}"))
 }
 
+impl Slot for Native {
+    fn read(&self, user: &str) -> Result<Option<String>, String> {
+        match entry(user)?.get_password() {
+            Ok(v) => Ok(Some(v)),
+            Err(keyring::Error::NoEntry) => Ok(None),
+            Err(e) => Err(format!("keychain: {e}")),
+        }
+    }
+    fn write(&self, user: &str, value: &str) -> Result<(), String> {
+        entry(user)?.set_password(value).map_err(|e| format!("keychain: {e}"))
+    }
+    fn remove(&self, user: &str) -> Result<(), String> {
+        match entry(user)?.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(format!("keychain: {e}")),
+        }
+    }
+}
+
+struct Secrets {
+    map: Option<BTreeMap<String, String>>,
+    legacy_done: BTreeSet<String>,
+}
+
+impl Secrets {
+    const fn new() -> Self {
+        Self { map: None, legacy_done: BTreeSet::new() }
+    }
+
+    fn map<S: Slot>(&mut self, s: &S) -> Result<&mut BTreeMap<String, String>, String> {
+        if self.map.is_none() {
+            let m = match s.read(BLOB)? {
+                Some(json) => serde_json::from_str(&json).map_err(|e| format!("keychain: {e}"))?,
+                None => BTreeMap::new(),
+            };
+            self.map = Some(m);
+        }
+        Ok(self.map.as_mut().unwrap())
+    }
+
+    fn flush<S: Slot>(&mut self, s: &S) -> Result<(), String> {
+        let json = serde_json::to_string(self.map(s)?).map_err(|e| e.to_string())?;
+        s.write(BLOB, &json)
+    }
+
+    fn set<S: Slot>(&mut self, s: &S, user: &str, value: &str) -> Result<(), String> {
+        let old = self.map(s)?.insert(user.to_string(), value.to_string());
+        self.flush(s).inspect_err(|_| {
+            let m = self.map.as_mut().unwrap();
+            match old {
+                Some(v) => m.insert(user.to_string(), v),
+                None => m.remove(user),
+            };
+        })
+    }
+
+    fn get<S: Slot>(&mut self, s: &S, user: &str) -> Result<Option<String>, String> {
+        if let Some(v) = self.map(s)?.get(user) {
+            return Ok(Some(v.clone()));
+        }
+        if self.legacy_done.contains(user) {
+            return Ok(None);
+        }
+        if let Some(v) = s.read(user)? {
+            self.set(s, user, &v)?;
+            s.remove(user)?;
+            self.legacy_done.insert(user.to_string());
+            return Ok(Some(v));
+        }
+        self.legacy_done.insert(user.to_string());
+        Ok(None)
+    }
+
+    fn delete<S: Slot>(&mut self, s: &S, user: &str) -> Result<(), String> {
+        if self.map(s)?.remove(user).is_some() {
+            self.flush(s)?;
+        }
+        if self.legacy_done.insert(user.to_string()) {
+            s.remove(user)?;
+        }
+        Ok(())
+    }
+}
+
+static SECRETS: Mutex<Secrets> = Mutex::new(Secrets::new());
+
+fn secrets() -> std::sync::MutexGuard<'static, Secrets> {
+    SECRETS.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 pub fn secret_set(user: &str, value: &str) -> Result<(), String> {
-    entry(user)?.set_password(value).map_err(|e| format!("keychain: {e}"))
+    secrets().set(&Native, user, value)
 }
 
 pub fn secret_get(user: &str) -> Result<Option<String>, String> {
-    match entry(user)?.get_password() {
-        Ok(v) => Ok(Some(v)),
-        Err(keyring::Error::NoEntry) => Ok(None),
-        Err(e) => Err(format!("keychain: {e}")),
-    }
+    secrets().get(&Native, user)
 }
 
 pub fn secret_delete(user: &str) -> Result<(), String> {
-    match entry(user)?.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(format!("keychain: {e}")),
-    }
+    secrets().delete(&Native, user)
 }
 
 #[cfg(test)]
@@ -246,6 +370,7 @@ mod tests {
             url: "https://sandman.example".into(),
             checkout: None,
             cli_command: None,
+            managed: false,
             last_used: used,
         }
     }
@@ -328,8 +453,24 @@ mod tests {
     }
 
     #[test]
+    fn checkout_version_check() {
+        assert!(check_version(Some("0.1.0"), "0.1.0").is_ok());
+        assert!(check_version(Some("0.2.0"), "0.1.5").is_ok());
+        assert!(check_version(Some("1.0.0-rc1"), "0.9.9").is_ok());
+        assert!(check_version(None, "0.1.0").is_ok());
+        assert!(check_version(Some("garbage"), "0.1.0").is_ok());
+        let e = check_version(Some("0.0.9"), "0.1.0").unwrap_err();
+        assert!(e.contains("checkout_outdated") && e.contains("0.0.9") && e.contains("0.1.0"));
+        assert!(check_version(Some("0.9.0"), "0.10.0").is_err());
+        let d = tempfile::tempdir().unwrap();
+        assert_eq!(checkout_version(d.path()), None);
+        fs::write(d.path().join("pyproject.toml"), "[project]\nname = \"x\"\nversion = \"0.3.1\"\n").unwrap();
+        assert_eq!(checkout_version(d.path()).as_deref(), Some("0.3.1"));
+    }
+
+    #[test]
     fn forget_system_removes_only_remote_projects_of_that_url() {
-        let p = |id: &str, mode: &str, url: &str| Project { id: id.into(), name: id.into(), mode: mode.into(), url: url.into(), checkout: None, cli_command: None, last_used: 0 };
+        let p = |id: &str, mode: &str, url: &str| Project { id: id.into(), name: id.into(), mode: mode.into(), url: url.into(), checkout: None, cli_command: None, managed: false, last_used: 0 };
         let list = vec![p("aa", "remote", "https://s.example"), p("bb", "remote", "https://t.example"), p("cc", "remote", "https://s.example"), p("dd", "local", "")];
         let (kept, ids) = forget_system(&list, "https://s.example");
         assert_eq!(ids, vec!["aa", "cc"]);
@@ -343,5 +484,70 @@ mod tests {
         save_app_settings(d.path(), &AppSettings::default()).unwrap();
         let raw = fs::read_to_string(d.path().join("settings.json")).unwrap().to_lowercase();
         assert!(!raw.contains("token") && !raw.contains("key") && !raw.contains("password"), "{raw}");
+    }
+
+    #[derive(Default)]
+    struct Mem {
+        items: std::cell::RefCell<BTreeMap<String, String>>,
+        reads: std::cell::Cell<usize>,
+        fail_blob_write: std::cell::Cell<bool>,
+    }
+
+    impl Slot for Mem {
+        fn read(&self, user: &str) -> Result<Option<String>, String> {
+            self.reads.set(self.reads.get() + 1);
+            Ok(self.items.borrow().get(user).cloned())
+        }
+        fn write(&self, user: &str, value: &str) -> Result<(), String> {
+            if user == BLOB && self.fail_blob_write.get() {
+                return Err("denied".into());
+            }
+            self.items.borrow_mut().insert(user.into(), value.into());
+            Ok(())
+        }
+        fn remove(&self, user: &str) -> Result<(), String> {
+            self.items.borrow_mut().remove(user);
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn secrets_read_keychain_once_and_write_through() {
+        let m = Mem::default();
+        let mut s = Secrets::new();
+        s.set(&m, "token:a", "1").unwrap();
+        assert_eq!(s.get(&m, "token:a").unwrap().as_deref(), Some("1"));
+        assert_eq!(s.get(&m, "token:a").unwrap().as_deref(), Some("1"));
+        assert_eq!(m.reads.get(), 1);
+        let stored: BTreeMap<String, String> = serde_json::from_str(&m.items.borrow()[BLOB]).unwrap();
+        assert_eq!(stored["token:a"], "1");
+        s.delete(&m, "token:a").unwrap();
+        assert_eq!(s.get(&m, "token:a").unwrap(), None);
+        assert_eq!(serde_json::from_str::<BTreeMap<String, String>>(&m.items.borrow()[BLOB]).unwrap().len(), 0);
+    }
+
+    #[test]
+    fn secrets_migrate_legacy_items_once() {
+        let m = Mem::default();
+        m.items.borrow_mut().insert("token:a".into(), "old".into());
+        let mut s = Secrets::new();
+        assert_eq!(s.get(&m, "token:a").unwrap().as_deref(), Some("old"));
+        assert!(!m.items.borrow().contains_key("token:a"));
+        assert_eq!(Secrets::new().get(&m, "token:a").unwrap().as_deref(), Some("old"));
+        let reads = m.reads.get();
+        assert_eq!(s.get(&m, "token:none").unwrap(), None);
+        assert_eq!(s.get(&m, "token:none").unwrap(), None);
+        assert_eq!(m.reads.get(), reads + 1);
+    }
+
+    #[test]
+    fn secrets_keep_legacy_item_when_blob_write_fails() {
+        let m = Mem::default();
+        m.items.borrow_mut().insert("token:a".into(), "old".into());
+        m.fail_blob_write.set(true);
+        let mut s = Secrets::new();
+        assert!(s.get(&m, "token:a").is_err());
+        assert_eq!(m.items.borrow()["token:a"], "old");
+        assert!(s.map(&m).unwrap().is_empty());
     }
 }

@@ -1,13 +1,37 @@
-import { cmd, connectSystem, hasToken, loadAppSettings, loginConnect, Project, saveToken, SettingsInput, SettingsView } from "../api";
+import { AppUpdate, cmd, connectSystem, createManagedProject, hasToken, loadAppSettings, loginConnect, Project, saveToken, SettingsInput, SettingsView } from "../api";
 import { localizeError, t } from "../i18n";
-import { connectSummary, localProject, LoginMode, loginFields, prefillUrl, slugify, validSlug } from "../logic";
-import { badge, clear, collapsible, confirmDialog, emptyState, field, h, icon, select, showError, toast } from "./dom";
+import { connectSummary, localProject, LoginMode, loginFields, managedPath, prefillUrl, slugify, validSlug, wizardField, wizardProject } from "../logic";
+import { badge, clear, collapsible, confirmDialog, emptyState, field, h, icon, select, setFieldError, showError, toast } from "./dom";
+import { dockerBox } from "./docker";
 import { keyField } from "./keyfield";
 import { renderAppSettings } from "./appsettings";
 import { renderKeys } from "./keys";
 import { secretsBox } from "./secrets";
 
 let loginMode: LoginMode = "password";
+let appUpdate: Promise<AppUpdate | null> | undefined;
+let updateDismissed = false;
+
+function updateBanner(): HTMLElement {
+  const box = h("div", { class: "alert alert-info", hidden: true });
+  appUpdate ??= cmd<AppUpdate>("check_app_update").catch(() => null);
+  void appUpdate.then((u) => {
+    if (!u?.newer || updateDismissed) return;
+    box.hidden = false;
+    clear(
+      box,
+      icon("info"),
+      h("div", { class: "alert-body" }, t("update.app", { latest: u.latest })),
+      h(
+        "div",
+        { class: "alert-actions" },
+        h("button", { type: "button", class: "secondary btn-sm", title: u.url, onclick: () => void cmd("open_external", { url: u.url }).catch((e) => toast(String(e), "error")) }, t("update.release")),
+        h("button", { type: "button", class: "ghost btn-sm", onclick: () => { updateDismissed = true; box.hidden = true; } }, t("common.dismiss")),
+      ),
+    );
+  });
+  return box;
+}
 
 export async function renderStart(root: HTMLElement, open: (p: Project) => void): Promise<void> {
   const list = h("div", { class: "project-list" }, h("div", { class: "skeleton" }), h("div", { class: "skeleton" }));
@@ -242,7 +266,7 @@ export async function renderStart(root: HTMLElement, open: (p: Project) => void)
     h(
       "div",
       { class: "brand-lockup" },
-      h("div", { class: "brand-mark" }, icon("sandman", "icon-brand")),
+      h("div", { class: "brand-mark" }, h("img", { src: "/logo.png", alt: "", width: "28", height: "28" })),
       h("div", {}, h("h1", {}, "SANDMAN"), h("p", { class: "page-subtitle" }, t("start.subtitle"))),
     ),
     h(
@@ -273,7 +297,7 @@ export async function renderStart(root: HTMLElement, open: (p: Project) => void)
     localCard,
   );
 
-  clear(root, h("div", { class: "start-shell" }, header, h("div", { class: "start-grid" }, projectsCol, addCol)));
+  clear(root, h("div", { class: "start-shell" }, header, updateBanner(), dockerBox().el, h("div", { class: "start-grid" }, projectsCol, addCol)));
   await load().catch((e) => { clear(list); showError(list, e, () => void load()); });
 }
 
@@ -293,13 +317,45 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
 
   const mode = select([["local", t("mode.local")], ["remote", t("mode.remote")]], "local");
   const checkout = h("input", { type: "text", class: "flex-1 mono", placeholder: t("wizard.checkoutPlaceholder") });
+  const folder = h("input", { type: "text", class: "mono", readOnly: true });
+  const download = h("input", { type: "checkbox", checked: true });
   const secrets = secretsBox();
 
-  // Fix: immediately check secrets once defaultCheckout populates checkout.value
+  const checkoutField = field(
+    t("wizard.checkout"),
+    h(
+      "div",
+      { class: "row" },
+      checkout,
+      h("button", {
+        class: "secondary",
+        type: "button",
+        onclick: async () => {
+          const p = await cmd<string | null>("pick_folder");
+          if (p) {
+            checkout.value = p;
+            void verify();
+          }
+        },
+      }, icon("folder"), t("wizard.browse")),
+    ),
+  );
+  const showPath = () => { folder.value = managedPath(id.value || "<id>"); };
+  id.addEventListener("input", showPath);
+  name.addEventListener("input", showPath);
+  showPath();
+  const folderField = field(t("wizard.folder"), folder, t("wizard.folderHint"));
+  const verify = async (): Promise<boolean> => {
+    const ok = await secrets.check(checkout.value);
+    setFieldError(checkoutField, secrets.error());
+    return ok;
+  };
+
+  // Immediately check secrets once defaultCheckout populates checkout.value
   void loadAppSettings().then((s) => {
     if (!checkout.value && s.defaultCheckout) {
       checkout.value = s.defaultCheckout;
-      void secrets.check(checkout.value);
+      void verify();
     }
   }).catch(() => undefined);
 
@@ -312,7 +368,7 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
       h("input", { type: "text", value: defaults.selfhostedLlmUrl, placeholder: "http://ollama:11434" }), pn),
   };
 
-  checkout.addEventListener("change", () => void secrets.check(checkout.value));
+  checkout.addEventListener("change", () => void verify());
 
   const provider = select([
     ["openai", t("wizard.providerOpenai")],
@@ -347,29 +403,16 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
   const token = h("input", { type: "password", autocomplete: "off" });
   const msg = h("div", {});
 
+  const secretsAuto = h("p", { class: "muted" }, t("secrets.auto"));
   const localBox = h(
     "div",
     { class: "stack" },
-    field(
-      t("wizard.checkout"),
-      h(
-        "div",
-        { class: "row" },
-        checkout,
-        h("button", {
-          class: "secondary",
-          type: "button",
-          onclick: async () => {
-            const p = await cmd<string | null>("pick_folder");
-            if (p) {
-              checkout.value = p;
-              await secrets.check(p);
-            }
-          },
-        }, icon("folder"), t("wizard.browse")),
-      ),
-    ),
+    h("label", { class: "check-row" }, download, h("span", {}, t("wizard.download"))),
+    h("small", { class: "muted" }, t("wizard.downloadHint")),
+    folderField,
+    checkoutField,
     secrets.el,
+    secretsAuto,
     h("div", { class: "stack" },
       h("h3", {}, t("wizard.primaryLlm")),
       field(t("wizard.provider"), provider),
@@ -396,8 +439,11 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
   const sync = () => {
     localBox.hidden = mode.value !== "local";
     remoteBox.hidden = mode.value !== "remote";
+    folderField.hidden = secretsAuto.hidden = !download.checked;
+    checkoutField.hidden = secrets.el.hidden = download.checked;
   };
   mode.addEventListener("change", sync);
+  download.addEventListener("change", sync);
   sync();
 
   const create = h("button", { type: "submit" }, icon("plus"), t("wizard.create"));
@@ -408,21 +454,32 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
       onsubmit: async (ev: Event) => {
         ev.preventDefault();
         clear(msg);
-        if (!validSlug(id.value)) return showError(msg, t("wizard.idInvalid"));
+        for (const el of [name, id, url, checkout, secrets.el]) setFieldError(el);
+        if (!validSlug(id.value)) return setFieldError(id, t("wizard.idInvalid"));
+        const local = mode.value === "local";
+        if (!name.value.trim()) return setFieldError(name, t("err.project_name"));
+        const managed = local && download.checked;
+        if (local && !managed) {
+          if (!checkout.value) return setFieldError(checkout, t("err.checkout_needed"));
+          if (!(await verify())) return secrets.error() ? undefined : setFieldError(secrets.el, t("wizard.secretsMissing"));
+        }
         create.disabled = true;
         try {
-          const local = mode.value === "local";
-          if (local && !(await secrets.check(checkout.value))) throw new Error(t("wizard.secretsMissing"));
-          const warning = await cmd<string | null>("save_project", {
-            project: {
-              id: id.value,
-              name: name.value,
-              mode: mode.value,
-              url: local ? "" : url.value,
-              checkout: local ? checkout.value : undefined,
-              lastUsed: 0,
-            },
+          const project = wizardProject({
+            id: id.value,
+            name: name.value,
+            mode: mode.value as "local" | "remote",
+            url: url.value,
+            checkout: checkout.value,
+            managed,
           });
+          let warning: string | null = null;
+          let dir = checkout.value;
+          if (managed) {
+            dir = (await createManagedProject(project)).checkout!;
+          } else {
+            warning = await cmd<string | null>("save_project", { project });
+          }
           if (local) {
             const settings: SettingsInput = {
               openaiApiKey: kf.openaiApiKey.input.value,
@@ -431,7 +488,7 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
               selfhostedLlmUrl: kf.selfhostedLlmUrl.input.value,
               corenlpMode: corenlp.value,
             };
-            await cmd("write_local_settings", { checkout: checkout.value, settings, fromDefaults: true });
+            await cmd("write_local_settings", { checkout: dir, settings, fromDefaults: true });
             for (const k of Object.values(kf)) await k.save();
             if (saveDefault.checked) await cmd("save_defaults", { settings });
           } else if (token.value) {
@@ -441,7 +498,11 @@ async function wizard(root: HTMLElement, open: (p: Project) => void, back: () =>
           const created = (await cmd<Project[]>("list_projects")).find((p) => p.id === id.value)!;
           open(created);
         } catch (e) {
-          showError(msg, e);
+          const code = (e as { code?: string }).code ?? "";
+          const fieldName = wizardField(code);
+          const target = fieldName && { id, name, url, checkout }[fieldName];
+          if (target) setFieldError(target, e instanceof Error ? e.message : String(e));
+          else showError(msg, e);
           create.disabled = false;
         }
       },

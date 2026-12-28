@@ -51,7 +51,8 @@ pub async fn api(
     let req = match method.as_str() {
         "GET" => client(120).get(url),
         "POST" => client(120).post(url),
-        _ => return Err("method must be GET or POST".into()),
+        "PUT" => client(120).put(url),
+        _ => return Err("method must be GET, POST or PUT".into()),
     };
     let mut req = req.bearer_auth(token).query(&query.unwrap_or_default());
     if let Some(b) = body {
@@ -149,7 +150,7 @@ pub fn plan_connect(existing: &[store::Project], listed: &[(String, String)], ur
                 continue;
             }
             Some(p) => store::Project { name: name.clone(), ..p.clone() },
-            None => store::Project { id: id.clone(), name: name.clone(), mode: "remote".into(), url: url.into(), checkout: None, cli_command: None, last_used: 0 },
+            None => store::Project { id: id.clone(), name: name.clone(), mode: "remote".into(), url: url.into(), checkout: None, cli_command: None, managed: false, last_used: 0 },
         };
         if let Err(reason) = store::validate(&mut project) {
             plan.skipped.push(Skipped { id: id.clone(), reason });
@@ -268,7 +269,7 @@ mod tests {
     }
 
     fn remote(id: &str, url: &str, used: u64) -> store::Project {
-        store::Project { id: id.into(), name: "old".into(), mode: "remote".into(), url: url.into(), checkout: None, cli_command: None, last_used: used }
+        store::Project { id: id.into(), name: "old".into(), mode: "remote".into(), url: url.into(), checkout: None, cli_command: None, managed: false, last_used: used }
     }
 
     fn listed(ids: &[&str]) -> Vec<(String, String)> {

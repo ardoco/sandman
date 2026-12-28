@@ -2,8 +2,11 @@ import "./style.css";
 import { cmd, loadAppSettings, Project } from "./api";
 import { applySettings, DEFAULT_SETTINGS } from "./logic";
 import { isPreviewMode } from "./previewMock";
+import { startLog } from "./views/log";
 import { renderProject } from "./views/project";
 import { renderStart } from "./views/start";
+
+void startLog();
 
 const root = document.getElementById("app")!;
 const openProject = (p: Project, initialTab?: string) => {

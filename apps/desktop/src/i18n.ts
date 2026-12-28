@@ -21,6 +21,8 @@ export const t = (key: Key, params?: Params): string => translate(key, CATALOGUE
 export const formatDateTime = (d: Date): string => new Intl.DateTimeFormat(current, { dateStyle: "medium", timeStyle: "short" }).format(d);
 export const formatNumber = (n: number): string => new Intl.NumberFormat(current).format(n);
 
+export const formatTime = (d: Date): string => new Intl.DateTimeFormat(current, { timeStyle: "medium" }).format(d);
+
 export function localizeError(raw: string): string {
   const [mark, code, json, ...rest] = raw.split("\u001f");
   if (mark !== "" || rest.length === 0) return raw;

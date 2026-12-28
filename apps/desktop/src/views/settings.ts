@@ -1,7 +1,7 @@
 import { cmd, Ctx, hasToken, saveToken, SettingsInput, SettingsView } from "../api";
 import { t } from "../i18n";
 import { dashboardUrl } from "../logic";
-import { clear, collapsible, field, h, icon, select, showError, toast } from "./dom";
+import { clear, collapsible, field, h, icon, select, setFieldError, showError, toast } from "./dom";
 import { keyField } from "./keyfield";
 import { secretsBox } from "./secrets";
 
@@ -38,6 +38,7 @@ export async function renderSettings(root: HTMLElement, ctx: Ctx): Promise<void>
     h("h3", {}, t("settings.connection")),
     h("p", { class: "muted mono" }, t("settings.projectLine", { mode: t(`mode.${p.mode}`), url: p.url })),
     field(t("common.token"), token, t("common.keychainHint")),
+    p.managed && p.checkout ? field(t("settings.managedFolder"), h("input", { type: "text", class: "mono", value: p.checkout, readOnly: true })) : null,
     field(t("settings.cliCommand"), cli),
   );
 
@@ -55,7 +56,7 @@ export async function renderSettings(root: HTMLElement, ctx: Ctx): Promise<void>
       selfhostedLlmUrl: keyField(t("key.selfhostedLlmUrl"), "SELFHOSTED_LLM_URL", h("input", { type: "text", value: s.selfhostedLlmUrl, placeholder: "http://ollama:11434" }), pn),
     };
     const secrets = secretsBox();
-    void secrets.check(p.checkout);
+    void secrets.check(p.checkout).then(() => setFieldError(secrets.el, secrets.error()));
     const nlp = select([["remote", t("mode.remote")], ["local", t("mode.local")]], s.corenlpMode || "remote");
 
     localSections.push(
@@ -64,6 +65,7 @@ export async function renderSettings(root: HTMLElement, ctx: Ctx): Promise<void>
         { class: "card stack" },
         h("h3", {}, t("settings.keys")),
         secrets.el,
+        p.managed ? h("p", { class: "muted" }, t("secrets.auto")) : null,
         kf.openaiApiKey.el,
         collapsible(t("settings.moreProviders"), [kf.openrouterApiKey.el, kf.selfhostedLlmUrl.el, kf.selfhostedLlmKey.el], false),
         collapsible(t("settings.advancedOptions"), [field(t("settings.coreNlpMode"), nlp)], false),

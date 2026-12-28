@@ -1,6 +1,6 @@
 // SANDMAN KG initialization (idempotent at startup of each writer; executed by the kg-migrate service).
-// Traverse (openCypher) syntax. A unique constraint creates its index; CREATE INDEX and CREATE VECTOR INDEX have no IF NOT EXISTS,
-// so the clients (KgClient.init_schema / initSchema) ignore an 'already exists' error of these statements.
+// Neo4j 5.26 Community Cypher syntax. A unique constraint creates its backing range index; IF NOT EXISTS makes every
+// statement idempotent on re-runs.
 CREATE CONSTRAINT c_Project_id IF NOT EXISTS FOR (n:Project) REQUIRE n.id IS UNIQUE;
 CREATE CONSTRAINT c_Ingestion_id IF NOT EXISTS FOR (n:Ingestion) REQUIRE n.id IS UNIQUE;
 CREATE CONSTRAINT c_Artifact_id IF NOT EXISTS FOR (n:Artifact) REQUIRE n.id IS UNIQUE;
@@ -10,15 +10,35 @@ CREATE CONSTRAINT c_Concept_id IF NOT EXISTS FOR (n:Concept) REQUIRE n.id IS UNI
 CREATE CONSTRAINT c_TraceLink_id IF NOT EXISTS FOR (n:TraceLink) REQUIRE n.id IS UNIQUE;
 CREATE CONSTRAINT c_Inconsistency_id IF NOT EXISTS FOR (n:Inconsistency) REQUIRE n.id IS UNIQUE;
 CREATE CONSTRAINT c_Run_id IF NOT EXISTS FOR (n:Run) REQUIRE n.id IS UNIQUE;
-CREATE INDEX FOR (n:Artifact) ON (n.projectId);
-CREATE INDEX FOR (n:Element) ON (n.key);
-CREATE INDEX FOR (n:Element) ON (n.projectId);
-CREATE INDEX FOR (n:TraceLink) ON (n.projectId);
-CREATE INDEX FOR (n:Inconsistency) ON (n.fingerprint);
-CREATE INDEX FOR (n:Inconsistency) ON (n.projectId);
-CREATE INDEX FOR (n:Run) ON (n.inputKey);
+CREATE INDEX idx_Artifact_projectId IF NOT EXISTS FOR (n:Artifact) ON (n.projectId);
+CREATE INDEX idx_Artifact_projectId_path IF NOT EXISTS FOR (n:Artifact) ON (n.projectId, n.path);
+CREATE INDEX idx_Artifact_projectId_kind IF NOT EXISTS FOR (n:Artifact) ON (n.projectId, n.kind);
+CREATE INDEX idx_ArtifactVersion_projectId IF NOT EXISTS FOR (n:ArtifactVersion) ON (n.projectId);
+CREATE INDEX idx_Ingestion_projectId IF NOT EXISTS FOR (n:Ingestion) ON (n.projectId);
+CREATE INDEX idx_Ingestion_eventPublished IF NOT EXISTS FOR (n:Ingestion) ON (n.eventPublished);
+CREATE INDEX idx_Element_key IF NOT EXISTS FOR (n:Element) ON (n.key);
+CREATE INDEX idx_Element_projectId IF NOT EXISTS FOR (n:Element) ON (n.projectId);
+CREATE INDEX idx_Element_projectId_key IF NOT EXISTS FOR (n:Element) ON (n.projectId, n.key);
+CREATE INDEX idx_Element_projectId_kind IF NOT EXISTS FOR (n:Element) ON (n.projectId, n.kind);
+CREATE INDEX idx_ModelElement_projectId IF NOT EXISTS FOR (n:ModelElement) ON (n.projectId);
+CREATE INDEX idx_ModelElement_projectId_kind IF NOT EXISTS FOR (n:ModelElement) ON (n.projectId, n.kind);
+CREATE INDEX idx_TextUnit_projectId IF NOT EXISTS FOR (n:TextUnit) ON (n.projectId);
+CREATE INDEX idx_Requirement_projectId IF NOT EXISTS FOR (n:Requirement) ON (n.projectId);
+CREATE INDEX idx_CodeUnit_projectId IF NOT EXISTS FOR (n:CodeUnit) ON (n.projectId);
+CREATE INDEX idx_TestCase_projectId IF NOT EXISTS FOR (n:TestCase) ON (n.projectId);
+CREATE INDEX idx_Decision_projectId IF NOT EXISTS FOR (n:Decision) ON (n.projectId);
+CREATE INDEX idx_Concept_projectId IF NOT EXISTS FOR (n:Concept) ON (n.projectId);
+CREATE INDEX idx_TraceLink_projectId IF NOT EXISTS FOR (n:TraceLink) ON (n.projectId);
+CREATE INDEX idx_TraceLink_projectId_active IF NOT EXISTS FOR (n:TraceLink) ON (n.projectId, n.active);
+CREATE INDEX idx_TraceLink_projectId_approach_active IF NOT EXISTS FOR (n:TraceLink) ON (n.projectId, n.approach, n.active);
+CREATE INDEX idx_Inconsistency_fingerprint IF NOT EXISTS FOR (n:Inconsistency) ON (n.fingerprint);
+CREATE INDEX idx_Inconsistency_projectId IF NOT EXISTS FOR (n:Inconsistency) ON (n.projectId);
+CREATE INDEX idx_Inconsistency_projectId_status IF NOT EXISTS FOR (n:Inconsistency) ON (n.projectId, n.status);
+CREATE INDEX idx_Run_inputKey IF NOT EXISTS FOR (n:Run) ON (n.inputKey);
+CREATE INDEX idx_Run_projectId IF NOT EXISTS FOR (n:Run) ON (n.projectId);
+CREATE INDEX idx_PendingEvent_id IF NOT EXISTS FOR (n:PendingEvent) ON (n.id);
 CREATE CONSTRAINT c_SchemaVersion_id IF NOT EXISTS FOR (n:SchemaVersion) REQUIRE n.id IS UNIQUE;
 MERGE (v:SchemaVersion {id: 'kg'}) ON CREATE SET v.version = 1, v.appliedAt = toString(localDateTime());
-CREATE VECTOR INDEX element_embedding FOR (n:Element) ON (n.embedding) OPTIONS {indexConfig: {`vector.dimensions`: 2560, `vector.similarity_function`: 'cosine'}};
+CREATE VECTOR INDEX element_embedding IF NOT EXISTS FOR (n:Element) ON (n.embedding) OPTIONS {indexConfig: {`vector.dimensions`: 2560, `vector.similarity_function`: 'cosine'}};
 MATCH (v:SchemaVersion {id: 'kg'}) WHERE v.version < 2 SET v.version = 2;
 MATCH (v:SchemaVersion {id: 'kg'}) WHERE v.version < 3 SET v.version = 3;

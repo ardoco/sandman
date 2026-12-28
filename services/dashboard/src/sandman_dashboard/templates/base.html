@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{% block title %}SANDMAN dashboard{% endblock %}</title>
 <meta name="htmx-config" content='{"includeIndicatorStyles": false, "allowEval": false, "responseHandling": [{"code": "204", "swap": false}, {"code": "[23]..", "swap": true}, {"code": "[45]..", "swap": false, "error": true}]}'>
+<link rel="icon" type="image/png" href="/static/logo.png">
 <link rel="stylesheet" href="/static/dashboard.css">
 <script src="/static/htmx.min.js"></script>
 <script src="/static/nav.js" defer></script>
@@ -15,12 +16,12 @@
 {% if user %}
 <div class="app-shell">
   <header class="topbar">
-    <a class="brand" href="/">SANDMAN</a>
+    <a class="brand" href="/"><img class="brand-logo" src="/static/logo.png" alt="" width="24" height="24">SANDMAN</a>
     <button type="button" id="nav-toggle-btn" class="nav-toggle-btn" aria-expanded="false" aria-controls="sidebar">Menu</button>
   </header>
   <aside id="sidebar" class="sidebar" aria-label="Sidebar">
     <div class="sidebar-brand">
-      <a class="brand" href="/">SANDMAN</a>
+      <a class="brand" href="/"><img class="brand-logo" src="/static/logo.png" alt="" width="24" height="24">SANDMAN</a>
       <span class="brand-sub">Admin dashboard</span>
     </div>
     <nav aria-label="Primary">
@@ -55,7 +56,7 @@
     <div id="alerts" hx-get="/fragments/alerts" hx-trigger="load, every 5s" hx-swap="innerHTML">{% include "_alerts.html" %}</div>
 {% else %}
 <header class="anon-header">
-  <a class="brand" href="/">SANDMAN</a>
+  <a class="brand" href="/"><img class="brand-logo" src="/static/logo.png" alt="" width="24" height="24">SANDMAN</a>
   <span class="brand-sub">Admin dashboard</span>
 </header>
 {% endif %}

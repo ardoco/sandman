@@ -71,14 +71,14 @@ class NewUser(BaseModel):
     model_config = ConfigDict(extra="forbid")
     username: str = Field(pattern=USERNAME)
     password: str = Field(min_length=12)
-    globalRoles: list[Literal["admin"]] = []
+    globalRoles: list[Literal["admin", "projectCreator"]] = []
 
 
 class UserPatch(BaseModel):
     model_config = ConfigDict(extra="forbid")
     disabled: bool | None = None
     password: str | None = Field(default=None, min_length=12)
-    globalRoles: list[Literal["admin"]] | None = None
+    globalRoles: list[Literal["admin", "projectCreator"]] | None = None
 
 
 class Member(BaseModel):
@@ -162,6 +162,7 @@ class Service:
             "user",
             username,
             admin="admin" in user["global_roles"].split(","),
+            project_creator="projectCreator" in user["global_roles"].split(","),
             memberships=self.store.memberships(username),
             token_project=token.get("project_id"),
             token_max_role=token.get("max_role"),
@@ -261,6 +262,23 @@ class Service:
             return await self.owners.call(owner, method, path, who, project, **kw)
         except httpx.HTTPError as e:
             raise HTTPException(503, f"{owner} unavailable: {type(e).__name__}") from None
+
+    async def put_project(self, who: Principal, project: str, body: bytes) -> httpx.Response:
+        """Create or change a project at its owner; a creator-only caller may create only and becomes maintainer."""
+        creator_only = not who.unrestricted_admin
+        if creator_only:
+            _, rows = await self.reader.run(
+                "MATCH (p:Project {id: $id}) RETURN p.llmPolicy AS llmPolicy", {"id": project}
+            )
+            if rows:
+                raise HTTPException(403, "admin role required to change an existing project")
+        resp: httpx.Response = await self.forward(
+            "extraction-agent", "PUT", f"/v1/projects/{project}", who, project,
+            body=body, headers={"content-type": "application/json"},
+        )  # fmt: skip
+        if creator_only and resp.status_code == 200:
+            self.store.set_member(project, who.name, "maintainer")
+        return resp
 
     async def inconsistency(self, who: Principal, iid: str, op: str) -> httpx.Response:
         """Owner detail, authorized against its project (404 if not readable)."""
@@ -457,8 +475,10 @@ WHERE c.key IN $keys
 RETURN c.key AS key, c.contentHash AS hash, c.text AS text, c.sentenceIndex AS idx, c.startLine AS startLine,
        c.endLine AS endLine, v.id AS version"""
 _EV_LINKS = f"""/* evidence:links */
-MATCH (l:TraceLink {{projectId: $p}})-[:SOURCE]->(s:Element), (l)-[:TARGET]->(t:Element)
-WHERE s.key IN $keys OR t.key IN $keys
+MATCH (e:Element {{projectId: $p}}) WHERE e.key IN $keys
+MATCH (l:TraceLink {{projectId: $p}})-[:SOURCE|TARGET]->(e)
+WITH DISTINCT l
+MATCH (l)-[:SOURCE]->(s:Element), (l)-[:TARGET]->(t:Element)
 RETURN l.id AS id, l.approach AS approach, l.confidence AS confidence, l.status AS status, l.active AS active,
        l.linkType AS linkType, s.key AS sourceKey, s.name AS sourceName, t.key AS targetKey, t.name AS targetName
 ORDER BY l.active DESC, l.confidence DESC, l.id LIMIT {EVIDENCE_LINKS + 1}"""

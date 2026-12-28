@@ -121,7 +121,7 @@ async def q(env: Env, cypher: str, project: str = "alpha", **extra: Any) -> Any:
 
 
 async def test_readyz_and_project_list_use_the_real_graph(mg: Env) -> None:
-    assert (await mg.http.get("/readyz")).json()["checks"] == {"traverse": "ok", "userstore": "ok"}
+    assert (await mg.http.get("/readyz")).json()["checks"] == {"neo4j": "ok", "userstore": "ok"}
     projects = (await mg.http.get("/v1/projects", headers=mg.token("alice"))).json()
     assert [p["id"] for p in projects] == ["alpha"]
 

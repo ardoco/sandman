@@ -53,13 +53,15 @@ public final class TriageService {
 
     private static final String TRANSITION = """
             MATCH (i:Inconsistency {id: $id}) WHERE i.status = $expected
+            OPTIONAL MATCH (i)-[:HAS_STATUS_CHANGE]->(prev:StatusChange)
+            WITH i, coalesce(max(prev.seq) + 1, count(prev)) AS seq
             SET i.status = $to, i.updatedAt = $now,
                 i.verification = CASE WHEN $to = 'RESOLVED' THEN 'pending'
                                       WHEN $expected = 'RESOLVED' THEN 'none' ELSE i.verification END,
                 i.acceptedEvidenceHash = CASE WHEN $to IN ['ACCEPTED', 'REJECTED'] THEN i.evidenceHash
                                               ELSE i.acceptedEvidenceHash END
             CREATE (i)-[:HAS_STATUS_CHANGE]->(:StatusChange {from: $expected, to: $to, actor: $actor,
-                    reason: $reason, cause: $cause, at: $now})
+                    reason: $reason, cause: $cause, at: $now, seq: seq})
             RETURN i.id AS id
             """;
 
@@ -116,7 +118,7 @@ public final class TriageService {
                         + "RETURN r.role AS role, labels(x) AS labels, x AS x, v.id AS version, s.key AS sk, t.key AS tk",
                 Map.of("id", id));
         var history = kg.read(
-                "MATCH (:Inconsistency {id: $id})-[:HAS_STATUS_CHANGE]->(c) RETURN c ORDER BY c.at, id(c)",
+                "MATCH (:Inconsistency {id: $id})-[:HAS_STATUS_CHANGE]->(c) RETURN c ORDER BY c.at, coalesce(c.seq, 0)",
                 Map.of("id", id));
 
         Set<String> artifactIds = new LinkedHashSet<>();

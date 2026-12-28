@@ -1692,3 +1692,4 @@ body:has(.auth) {
     animation: none;
   }
 }
+.brand img { width: 24px; height: 24px; flex: none; }

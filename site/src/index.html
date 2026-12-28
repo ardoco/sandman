@@ -6,7 +6,7 @@
 <title>SANDMAN — Architecture Knowledge Graph &amp; Interactive Map</title>
 <meta name="description" content="SANDMAN connects architecture documentation, models, requirements, and code in a knowledge graph to recover trace links and detect inconsistencies.">
 <meta name="theme-color" id="theme-color" content="#0d111a">
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%231d4ed8'/%3E%3Cpath d='M10 18v-8h8M54 18v-8h-8M10 46v8h8M54 46v8h-8' fill='none' stroke='%2393c5fd' stroke-width='2.5' stroke-linecap='round'/%3E%3Cpath d='M42 22c0-4-4.2-6.5-10-6.5-5.6 0-9.8 2.6-9.8 6.8 0 4.3 3.7 6 10.6 7.4 6.8 1.3 10.4 3.5 10.4 8.5 0 5.4-4.8 9.3-11.7 9.3-6.7 0-11.5-3.2-11.9-8.3' fill='none' stroke='%23ffffff' stroke-width='5.5' stroke-linecap='round'/%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="logo.png">
 <script>
 try{
   const t=localStorage.getItem("theme");
@@ -166,7 +166,7 @@ a:hover{text-decoration-thickness:2px}
 header.topbar{position:sticky;top:0;z-index:20;min-height:var(--topbar-h);background:var(--glass);backdrop-filter:blur(14px) saturate(1.3);-webkit-backdrop-filter:blur(14px) saturate(1.3);border-bottom:1px solid var(--border)}
 .topbar-inner{min-height:var(--topbar-h);display:flex;align-items:center;gap:12px}
 .brand{display:inline-flex;align-items:center;gap:9px;color:var(--fg);text-decoration:none;font-weight:750;letter-spacing:.1em;font-size:.86rem;flex:none}
-.brand svg{width:24px;height:24px;flex:none}
+.brand svg,.brand img{width:24px;height:24px;flex:none}
 .topnav{display:flex;align-items:center;gap:2px;margin-left:6px;overflow-x:auto;scrollbar-width:none}
 .topnav::-webkit-scrollbar{display:none}
 .topnav a{color:var(--muted);text-decoration:none;font-size:.85rem;font-weight:500;padding:6px 10px;border-radius:var(--r1);white-space:nowrap;transition:color .15s,background .15s}
@@ -561,11 +561,7 @@ footer.site-footer{border-top:1px solid var(--border);background:var(--surface);
 <header class="topbar" id="topbar">
   <div class="wrap topbar-inner">
     <a class="brand" href="#top" aria-label="SANDMAN home">
-      <svg viewBox="0 0 64 64" aria-hidden="true">
-        <rect width="64" height="64" rx="14" fill="var(--accent-btn)"/>
-        <path d="M10 18v-8h8M54 18v-8h-8M10 46v8h8M54 46v8h-8" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="2.5" stroke-linecap="round"/>
-        <path d="M42 22c0-4-4.2-6.5-10-6.5-5.6 0-9.8 2.6-9.8 6.8 0 4.3 3.7 6 10.6 7.4 6.8 1.3 10.4 3.5 10.4 8.5 0 5.4-4.8 9.3-11.7 9.3-6.7 0-11.5-3.2-11.9-8.3" fill="none" stroke="#ffffff" stroke-width="5.5" stroke-linecap="round"/>
-      </svg>
+      <img src="logo.png" alt="" width="24" height="24">
       <span>SANDMAN</span>
     </a>
     <nav class="topnav" aria-label="Primary">
@@ -738,7 +734,7 @@ cd ../.. &amp;&amp; make desktop-dev</pre><button class="copy-btn" type="button"
           <div class="qs-grid">
             <div class="qs-step">
               <h3><span class="step-num">1</span>Generate secrets &amp; start stack</h3>
-              <p>Creates local service tokens in <code>deploy/secrets/</code> (idempotent) and boots Traverse, NATS, agents, and the front door.</p>
+              <p>Creates local service tokens in <code>deploy/secrets/</code> (idempotent) and boots Neo4j, NATS, agents, and the front door.</p>
               <div class="cmd-block"><pre>make secrets &amp;&amp; make up</pre><button class="copy-btn" type="button" data-copy="make secrets && make up">Copy</button></div>
             </div>
             <div class="qs-step">

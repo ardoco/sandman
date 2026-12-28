@@ -5,6 +5,7 @@ mod errcode;
 mod export;
 mod ingest;
 mod keys;
+mod managed;
 mod stack;
 mod store;
 
@@ -200,6 +201,8 @@ pub fn run() {
             api::login_connect,
             api::admin_password,
             stack::missing_tools,
+            stack::docker_status,
+            stack::start_docker,
             ingest::ingest_cancel,
             set_title,
             api::has_token,
@@ -221,6 +224,10 @@ pub fn run() {
             stack::stack_state,
             stack::stack_up,
             stack::stack_down,
+            managed::create_managed_project,
+            managed::managed_update_status,
+            managed::update_managed_project,
+            managed::check_app_update,
             api::api,
             pick_folder,
             pick_files,

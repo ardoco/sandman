@@ -115,7 +115,8 @@ class DetectionScenarioTest {
     List<String> reasons(String id) {
         return kg
                 .read(
-                        "MATCH (:Inconsistency {id: $id})-[:HAS_STATUS_CHANGE]->(c) RETURN c.reason AS r ORDER BY c.at, id(c)",
+                        "MATCH (:Inconsistency {id: $id})-[:HAS_STATUS_CHANGE]->(c) RETURN c.reason AS r "
+                                + "ORDER BY c.at, coalesce(c.seq, 0)",
                         Map.of("id", id))
                 .stream()
                 .map(m -> (String) m.get("r"))

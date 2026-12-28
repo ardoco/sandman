@@ -1587,3 +1587,5 @@ nav.ranges a[aria-current="page"] {
     scroll-behavior: auto !important;
   }
 }
+.brand { display: inline-flex; align-items: center; gap: .5rem; }
+.brand-logo { width: 24px; height: 24px; flex: none; }

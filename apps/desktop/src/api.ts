@@ -10,6 +10,7 @@ export interface Project {
   url: string;
   checkout?: string;
   cliCommand?: string;
+  managed?: boolean;
   lastUsed: number;
 }
 
@@ -43,6 +44,12 @@ export interface StackState {
   ready: boolean;
 }
 
+export interface DockerStatus {
+  state: "notInstalled" | "notRunning" | "ready";
+  platform: string;
+  hint: string;
+}
+
 export class ApiError extends Error {
   constructor(public status: number, message: string) {
     super(message);
@@ -54,13 +61,15 @@ export async function cmd<T>(name: string, args: Record<string, unknown> = {}): 
   try {
     return await invoke<T>(name, args);
   } catch (e) {
-    throw new Error(localizeError(String(e)));
+    const err = new Error(localizeError(String(e))) as Error & { code?: string };
+    err.code = String(e).split("\u001f")[1] || undefined;
+    throw err;
   }
 }
 
 export async function api<T = any>(
   projectId: string,
-  method: "GET" | "POST",
+  method: "GET" | "POST" | "PUT",
   path: string,
   query?: Record<string, string | undefined>,
   body?: unknown,
@@ -83,6 +92,8 @@ export const CALLS = {
   getTraceViewElement: { method: "GET", path: "/v1/projects/{projectId}/trace-view/elements/{elementId}", reads: ["element", "links", "findings", "neighbours"] },
   listWorkflows: { method: "GET", path: "/v1/projects/{projectId}/workflows", query: ["limit", "cursor"], reads: ["items", "nextCursor"] },
   createWorkflow: { method: "POST", path: "/v1/projects/{projectId}/workflows", body: ["type"] },
+  listProjects: { method: "GET", path: "/v1/projects" },
+  putProject: { method: "PUT", path: "/v1/admin/projects/{projectId}", body: ["name", "llmPolicy"], reads: ["id", "name"] },
   getWorkflow: { method: "GET", path: "/v1/workflows/{workflowId}", reads: ["id", "status", "steps", "createdAt", "trigger"] },
 } as const;
 
@@ -101,6 +112,19 @@ export interface Ctx {
   startStack?: () => Promise<void>;
   onStackChange?: (cb: (s: StackState | null) => void) => () => void;
 }
+
+export interface ManagedStatus {
+  status: "up_to_date" | "outdated" | "newer";
+  installed: string;
+  app: string;
+}
+export interface AppUpdate {
+  latest: string;
+  url: string;
+  newer: boolean;
+}
+
+export const createManagedProject = (project: Project) => cmd<Project>("create_managed_project", { project });
 
 export const hasToken = (projectId: string) => cmd<boolean>("has_token", { projectId });
 

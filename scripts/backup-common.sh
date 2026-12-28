@@ -7,7 +7,7 @@ FORMAT=1
 die() { echo "$(basename "$0"): $*" >&2; exit 1; }
 dc() { docker compose -p "$PROJECT" -f "$ROOT/deploy/docker-compose.yml" --profile '*' "$@"; }
 sha256() { if command -v sha256sum >/dev/null 2>&1; then sha256sum "$@"; else shasum -a 256 "$@"; fi; }
-traverse_image() { dc config --images | grep '^truespar/traverse'; }
+neo4j_image() { dc config --images | grep -E '^(docker\.io/library/)?neo4j[:@]'; }
 kg_version() {
   dc exec -T query-service python -c "import os
 from neo4j import GraphDatabase

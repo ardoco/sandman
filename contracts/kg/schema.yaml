@@ -186,6 +186,7 @@ nodes:
       reason: { type: string, required: false, description: "User text, or for system transitions: detected (creation entry, no from), re-detected, not-redetected, artifact-deleted." }
       cause: { type: string, required: false, description: "common.schema.json#/$defs/TriageCause; user transitions only, absent on system transitions and on entries before T6.2." }
       at: { type: string, required: true }
+      seq: { type: integer, required: false, description: "Monotonic per-inconsistency sequence number (0 for creation) for deterministic history ordering." }
       runId: { type: string, required: false }
 
   Run:
@@ -240,5 +241,5 @@ relationships:
 
 dialect_notes:
   - "No pattern expressions inside size(); use OPTIONAL MATCH + count()."
-  - "Vector search (Traverse): CALL db.index.vector.queryNodes('element_embedding', k, $vector) YIELD node, score; no pre-filter, filter by projectId afterwards and over-fetch k."
+  - "Vector search (Neo4j): CALL db.index.vector.queryNodes('element_embedding', k, $vector) YIELD node, score; no pre-filter, filter by projectId afterwards and over-fetch k."
   - "Internal ids (id()/elementId) are not stable; always use the id property."

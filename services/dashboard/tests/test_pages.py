@@ -46,7 +46,7 @@ async def test_services_page_shows_all_targets_and_infrastructure(env: Env) -> N
     await env.login()
     await poll(env)
     text = (await env.http.get("/")).text
-    for name in ("orchestrator", "tlr-agent", "traverse", "nats", "llm-gateway"):
+    for name in ("orchestrator", "tlr-agent", "neo4j", "nats", "llm-gateway"):
         assert f"<td>{name}</td>" in text
     assert text.count('class="health-up"') == 5
     assert "ollama" not in text

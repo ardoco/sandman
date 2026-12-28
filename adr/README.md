@@ -47,3 +47,4 @@ Status values:
 | [0018](0018-query-strategies.md) | Query strategies and automatic strategy selection | accepted |
 | [0019](0019-desktop-app.md) | Desktop application (project-focused GUI) | accepted |
 | [0020](0020-mcp-server-and-agent-skill.md) | MCP server and agent skill | accepted |
+| [0021](0021-self-contained-desktop-app.md) | Self-contained desktop app (download on first use) | accepted |

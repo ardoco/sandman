@@ -253,6 +253,15 @@ export function fmt(v: unknown): string {
   return v === null || v === undefined ? "" : typeof v === "string" ? v : JSON.stringify(v);
 }
 
+export function setFieldError(el: HTMLElement, message?: string): void {
+  const host = el.closest(".field") ?? el;
+  host.querySelector(":scope > .field-error")?.remove();
+  host.querySelectorAll("input, select").forEach((i) => i.toggleAttribute("aria-invalid", !!message));
+  if (message) host.append(h("small", { class: "field-error error", role: "alert" }, message));
+}
+
+export const progressBar = (label?: string, hidden = true): HTMLProgressElement => h("progress", { "aria-label": label, hidden });
+
 export function showError(root: Element, e: unknown, retry?: () => void): void {
   const text = e instanceof Error ? e.message : String(e);
   const el = h(

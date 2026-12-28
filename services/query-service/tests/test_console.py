@@ -679,3 +679,56 @@ async def test_console_iteration2_polish_and_defect_fixes(env: Env) -> None:
     assert 'aria-pressed="true"' in graph_html and 'class="toolbar-sep"' in graph_html
     graph_js = (Path(__file__).parents[1] / "src" / "sandman_query" / "static" / "graph.js").read_text(encoding="utf-8")
     assert ".style." not in graph_js
+
+
+async def test_new_project_form_for_admin_and_creator(env: Env) -> None:
+    csrf = await logged_in(env, "root", {}, admin=True)
+    page = await env.http.get("/console/projects/new")
+    assert page.status_code == 200 and "local-only" in page.text and "cloud-allowed" in page.text
+    resp = await post(env, "/console/projects/new", csrf, id="gamma", name="Gamma", llmPolicy="cloud-allowed")
+    assert resp.status_code == 200 and "Project gamma saved." in resp.text
+    call = next(c for c in env.owner.calls if c["path"] == "/v1/projects/gamma")
+    assert json.loads(call["body"]) == {"name": "Gamma", "llmPolicy": "cloud-allowed"}
+    assert call["headers"]["x-sandman-actor"] == "user:root"
+    assert env.store.memberships("root") == {}
+
+
+async def test_new_project_form_for_project_creator(env: Env) -> None:
+    env.user("cora", creator=True)
+    assert (await console_login(env, "cora")).status_code == 303
+    page = await env.http.get("/console/projects")
+    assert "New project" in page.text and "Administration" not in page.text
+    csrf = csrf_of(page.text)
+    resp = await post(env, "/console/projects/new", csrf, id="gamma", name="Gamma", llmPolicy="local-only")
+    assert resp.status_code == 200 and "Project gamma saved." in resp.text
+    assert env.store.memberships("cora") == {"gamma": "maintainer"}
+    env.owner.calls.clear()
+    existing = await post(env, "/console/projects/new", csrf, id="alpha", name="A", llmPolicy="local-only")
+    assert existing.status_code == 403 and "The project exists" in existing.text and 'value="alpha"' in existing.text
+    assert not env.owner.calls and "alpha" not in env.store.memberships("cora")
+    assert (await env.http.get("/console/admin")).status_code == 403
+
+
+async def test_new_project_form_validates_input_and_csrf(env: Env) -> None:
+    csrf = await logged_in(env, "root", {}, admin=True)
+    env.owner.calls.clear()
+    for fields in (
+        {"id": "Bad_Id", "name": "N", "llmPolicy": "local-only"},
+        {"id": "gamma", "name": "", "llmPolicy": "local-only"},
+        {"id": "gamma", "name": "N", "llmPolicy": "open"},
+    ):
+        resp = await post(env, "/console/projects/new", csrf, **fields)
+        assert resp.status_code == 400 and 'class="msg error"' in resp.text
+    assert (
+        await post(env, "/console/projects/new", None, id="gamma", name="N", llmPolicy="local-only")
+    ).status_code == 403
+    assert not env.owner.calls
+
+
+async def test_new_project_form_is_closed_to_other_users(env: Env) -> None:
+    csrf = await logged_in(env, "mia")
+    env.owner.calls.clear()
+    assert "New project" not in (await env.http.get("/console/projects")).text
+    assert (await env.http.get("/console/projects/new")).status_code == 403
+    resp = await post(env, "/console/projects/new", csrf, id="gamma", name="N", llmPolicy="local-only")
+    assert resp.status_code == 403 and not [c for c in env.owner.calls if c["method"] == "PUT"]

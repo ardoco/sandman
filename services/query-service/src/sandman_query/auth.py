@@ -40,6 +40,7 @@ class Principal:
     memberships: dict[str, str] = field(default_factory=dict)
     token_project: str | None = None
     token_max_role: str | None = None
+    project_creator: bool = False
     grants: list[str] | str = field(default_factory=list)  # plugins: granted projects or "*"
 
     @property
@@ -49,6 +50,10 @@ class Principal:
     @property
     def unrestricted_admin(self) -> bool:
         return self.admin and self.token_project is None and self.token_max_role is None
+
+    @property
+    def may_create_projects(self) -> bool:
+        return self.project_creator and self.token_project is None and self.token_max_role is None
 
     def level(self, project: str) -> int:
         """Effective project role (0 = none): min(membership, token maxRole); services read everything."""
@@ -74,7 +79,7 @@ def authorize(p: Principal, min_roles: dict[str, str], op: str, project: str | N
     if p.kind == "service" and (op in USER_ONLY or LEVEL[need] > LEVEL["viewer"]):
         raise HTTPException(403, "service callers may only read")
     if need == "admin":
-        if not p.unrestricted_admin:
+        if not p.unrestricted_admin and not (op == "putProject" and p.may_create_projects):
             raise HTTPException(403, "admin role required")
     elif project is None:
         if p.kind == "user" and LEVEL[need] >= LEVEL["viewer"]:

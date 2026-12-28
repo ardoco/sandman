@@ -280,41 +280,45 @@ async def ingest(
             p=project_id,
             props={k: v for k, v in props.items() if v is not None},
         )
-        await rows(
-            tx,
-            "MATCH (p:Project {id: $p}), (g:Ingestion {id: $g}) UNWIND $items AS i "
-            "MERGE (a:Artifact {id: i.art}) "
-            "ON CREATE SET a.projectId = $p, a.path = i.path, a.kind = i.kind, a.format = i.format, "
-            "a.origin = i.origin "
-            "MERGE (p)-[:HAS_ARTIFACT]->(a) "
-            "MERGE (v:ArtifactVersion {id: i.ver}) "
-            "ON CREATE SET v.artifactId = i.art, v.projectId = $p, v.contentHash = i.hash, v.storageUri = i.uri, "
-            "v.sizeBytes = i.size, v.ingestionId = $g, v.ingestedAt = $now, v.sourceRevision = $rev "
-            "SET v.derivedFrom = coalesce(i.derivedFrom, v.derivedFrom), "
-            "v.derivationRunId = coalesce(i.derivationRunId, v.derivationRunId) "
-            "MERGE (a)-[:HAS_VERSION]->(v) "
-            "CREATE (g)-[:ACTIVATED]->(v) "
-            "REMOVE a.deletedAt "
-            "WITH a, v OPTIONAL MATCH (a)-[c:CURRENT_VERSION]->(:ArtifactVersion) DELETE c "
-            "WITH a, v CREATE (a)-[:CURRENT_VERSION]->(v)",
-            p=project_id, g=ing_id, items=items, now=props["createdAt"], rev=manifest.sourceRevision,
-        )  # fmt: skip
-        await rows(
-            tx, "UNWIND $items AS i MATCH (a:Artifact {id: i.art}) SET a.kind = i.kind, a.format = i.format",
-            items=reclassified,
-        )  # fmt: skip
-        await rows(
-            tx,
-            "UNWIND $items AS i MATCH (a:Artifact {id: i.art}) SET a.kindSource = i.source, a.kindReason = i.reason, "
-            "a.kindWeak = i.weak, a.classifierVersion = i.version",
-            items=verdicts,
-        )
-        await rows(
-            tx,
-            "MATCH (g:Ingestion {id: $g}) UNWIND $ids AS aid MATCH (a:Artifact {id: aid})-[c:CURRENT_VERSION]->() "
-            "DELETE c SET a.deletedAt = $now CREATE (g)-[:DELETED]->(a)",
-            g=ing_id, ids=deleted, now=props["createdAt"],
-        )  # fmt: skip
+        if items:
+            await rows(
+                tx,
+                "MATCH (p:Project {id: $p}), (g:Ingestion {id: $g}) UNWIND $items AS i "
+                "MERGE (a:Artifact {id: i.art}) "
+                "ON CREATE SET a.projectId = $p, a.path = i.path, a.kind = i.kind, a.format = i.format, "
+                "a.origin = i.origin "
+                "MERGE (p)-[:HAS_ARTIFACT]->(a) "
+                "MERGE (v:ArtifactVersion {id: i.ver}) "
+                "ON CREATE SET v.artifactId = i.art, v.projectId = $p, v.contentHash = i.hash, v.storageUri = i.uri, "
+                "v.sizeBytes = i.size, v.ingestionId = $g, v.ingestedAt = $now, v.sourceRevision = $rev "
+                "SET v.derivedFrom = coalesce(i.derivedFrom, v.derivedFrom), "
+                "v.derivationRunId = coalesce(i.derivationRunId, v.derivationRunId) "
+                "MERGE (a)-[:HAS_VERSION]->(v) "
+                "CREATE (g)-[:ACTIVATED]->(v) "
+                "REMOVE a.deletedAt "
+                "WITH a, v OPTIONAL MATCH (a)-[c:CURRENT_VERSION]->(:ArtifactVersion) DELETE c "
+                "WITH a, v CREATE (a)-[:CURRENT_VERSION]->(v)",
+                p=project_id, g=ing_id, items=items, now=props["createdAt"], rev=manifest.sourceRevision,
+            )  # fmt: skip
+        if reclassified:
+            await rows(
+                tx, "UNWIND $items AS i MATCH (a:Artifact {id: i.art}) SET a.kind = i.kind, a.format = i.format",
+                items=reclassified,
+            )  # fmt: skip
+        if verdicts:
+            await rows(
+                tx,
+                "UNWIND $items AS i MATCH (a:Artifact {id: i.art}) SET a.kindSource = i.source, "
+                "a.kindReason = i.reason, a.kindWeak = i.weak, a.classifierVersion = i.version",
+                items=verdicts,
+            )
+        if deleted:
+            await rows(
+                tx,
+                "MATCH (g:Ingestion {id: $g}) UNWIND $ids AS aid MATCH (a:Artifact {id: aid})-[c:CURRENT_VERSION]->() "
+                "DELETE c SET a.deletedAt = $now CREATE (g)-[:DELETED]->(a)",
+                g=ing_id, ids=deleted, now=props["createdAt"],
+            )  # fmt: skip
         if stable_id("art", project_id, KNOWLEDGE_PATH) in deleted:
             await rows(
                 tx,

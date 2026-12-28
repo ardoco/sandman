@@ -534,7 +534,7 @@ public final class DetectionService {
             UNWIND $items AS x
             CREATE (i:Inconsistency) SET i = x.props
             CREATE (i)-[:HAS_STATUS_CHANGE]->(:StatusChange {to: 'OPEN', actor: x.actor, reason: 'detected',
-                    at: $now, runId: $runId})
+                    at: $now, runId: $runId, seq: 0})
             CREATE (r)-[:DETECTED]->(i)
             RETURN i.id AS id
             """;
@@ -550,9 +550,11 @@ public final class DetectionService {
             MATCH (r:Run {id: $runId})
             UNWIND $items AS x
             MATCH (i:Inconsistency {id: x.id}) WHERE i.status = x.observed
+            OPTIONAL MATCH (i)-[:HAS_STATUS_CHANGE]->(prev:StatusChange)
+            WITH r, x, i, coalesce(max(prev.seq) + 1, count(prev)) AS seq
             SET i += x.props, i.status = 'REOPENED', i.verification = 'none', i.lastRunId = $runId, i.updatedAt = $now
             CREATE (i)-[:HAS_STATUS_CHANGE]->(:StatusChange {from: x.observed, to: 'REOPENED', actor: x.actor,
-                    reason: 're-detected', at: $now, runId: $runId})
+                    reason: 're-detected', at: $now, runId: $runId, seq: seq})
             CREATE (r)-[:DETECTED]->(i)
             RETURN i.id AS id
             """;
@@ -567,9 +569,11 @@ public final class DetectionService {
     private static final String RESOLVE = """
             UNWIND $items AS x
             MATCH (i:Inconsistency {id: x.id}) WHERE i.status = x.observed AND i.verification = x.verification
+            OPTIONAL MATCH (i)-[:HAS_STATUS_CHANGE]->(prev:StatusChange)
+            WITH x, i, coalesce(max(prev.seq) + 1, count(prev)) AS seq
             SET i.status = 'RESOLVED', i.verification = 'confirmed', i.updatedAt = $now
             CREATE (i)-[:HAS_STATUS_CHANGE]->(:StatusChange {from: x.observed, to: 'RESOLVED', actor: x.actor,
-                    reason: x.reason, at: $now, runId: $runId})
+                    reason: x.reason, at: $now, runId: $runId, seq: seq})
             RETURN i.id AS id
             """;
     private static final String EDGES = """

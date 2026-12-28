@@ -5,7 +5,7 @@
 <div class="page-head">
   <div>
     <h1>History</h1>
-    <p class="page-desc">Time-series metrics sampled from monitored services, LLM gateway, and Traverse.</p>
+    <p class="page-desc">Time-series metrics sampled from monitored services, LLM gateway, and Neo4j.</p>
   </div>
   <nav class="ranges" aria-label="Range">
     {% for r in ranges %}<a href="/history?range={{ r }}" {% if r == range %}aria-current="page"{% endif %}>{{ r }}</a>{% endfor %}
@@ -19,7 +19,7 @@
   <div class="chart" id="chart-tokens"></div>
   <div class="chart" id="chart-cost"></div>
   <div class="chart" id="chart-errors"></div>
-  <div class="chart" id="chart-traverse"></div>
+  <div class="chart" id="chart-neo4j"></div>
 </div>
 <script src="/static/uplot.min.js"></script>
 <script src="/static/history.js"></script>

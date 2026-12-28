@@ -17,7 +17,7 @@ The start screen shows the list of your projects. Each row shows the name, the i
 | Open | opens the selected project (a double click does the same) |
 | Remove | removes the selected project from the list |
 
-Warning: Remove deletes only the entry in the app. It does not delete the project in SANDMAN. It does not delete files of a checkout.
+Warning: Remove deletes only the entry in the app. It does not delete the project in SANDMAN. It does not delete files of a checkout. It does not delete the project folder `~/.sandman/projects/<id>` of a managed project. Delete this folder by hand if you do not need it. A new project with the same id needs a free folder.
 
 ## Connect to a running system
 
@@ -51,16 +51,60 @@ Token tips:
 
 Caution: A URL that starts with `http://` on a remote host sends the token without encryption. Use `https://`. The result shows a warning in this case. The app does not send a password to such a URL.
 
-## Create a local project
+## Create a managed project
 
-A local project uses a SANDMAN checkout on this computer. The app starts the Docker stack of this checkout.
+A managed project needs the app, Docker, `sh`, `curl` and `openssl`. It needs no checkout, no `make` and no `uv`. Windows is not supported.
+
+1. Install Docker with Compose. Start Docker.
+2. Click New project. Enter a name and an id. Select the mode `local`.
+3. Keep the box "Download SANDMAN from GitHub" ticked. The form shows the project folder `~/.sandman/projects/<id>` as read-only text.
+4. Click Create. The app downloads the SANDMAN source of the release tag with `curl`. It unpacks the source into the folder `~/.sandman/projects/<id>`. The folder has the layout of the repository. If the folder exists, the app shows `project_exists` at the id field. Choose another id or delete the folder.
+5. Click Start. The app generates the secrets, checks the settings and runs `docker compose up -d --build`. It never overwrites existing secrets.
+6. Click Stop to run `docker compose down`. Data is kept.
+7. Ingest builds the image `sandman/cli:<version>` once. Then it runs the image in Docker. The app mounts the folder read-only. The folder path must not contain a colon.
+
+Warning: The first start builds all images. This takes many minutes and needs network access.
+
+### Docker check
+
+The app checks Docker when it starts and when you open a local project. It shows a banner until Docker is ready. The app checks again every 5 seconds and removes the banner when Docker is ready.
+
+| Banner | Action |
+|---|---|
+| Docker is not installed | Click Install Docker. Install Docker. |
+| Docker is not running (macOS) | Click Start Docker. The app opens Docker Desktop and waits up to 90 seconds. |
+| Docker is not running (Linux) | Run the shown command in a terminal. The app never runs `sudo`. |
+
+The button Start stays off while the banner is visible. Start, ingest and the image build fail with the code `docker_not_ready` if Docker is not ready. A remote project needs no Docker.
+
+The download URL is `https://github.com/ardoco/sandman/archive/refs/tags/v<app version>.tar.gz`. To download another ref, set the environment variable `SANDMAN_REF` before you start the app. Example: `SANDMAN_REF=develop` selects the branch `develop`.
+
+If the download fails, the app shows `download_failed` and removes the new folder. Curl exit code 22 means that the tag does not exist or the repository is private. The Settings view shows the path of the project folder as read-only text. The app generates the secrets on the first start. You can also click Generate secrets.
+
+Set the environment variable `SANDMAN_HOME` before you start the app to use another folder than `~/.sandman`.
+
+### Update a managed project
+
+The app compares the version in the file `VERSION` of the project folder with the app version. If the project files are older, the project view shows a notice with the button Update.
+
+1. Click Update. The app downloads the SANDMAN source of the app version.
+2. The app replaces the repository files in the project folder.
+3. The app keeps `deploy/secrets`, `deploy/.env`, `data` and `experiments`.
+4. If the stack runs, the app shows "Restart to apply". Click Stop and then Start.
+5. The next Start rebuilds the images.
+
+The app does not restart the stack by itself.
+
+## Create a local project (checkout)
+
+This project type is for developers. Untick the box "Download SANDMAN from GitHub" to use it. A local project uses a SANDMAN checkout on this computer. The app starts the Docker stack of this checkout. It needs `make` and `uv`.
 
 1. Install Docker with Compose. Start Docker.
 2. Click New project.
 3. Enter a name. The app suggests an id from the name.
 4. Change the id if you want. The id matches `^[a-z0-9][a-z0-9-]{1,62}$`.
 5. Select the mode `local`.
-6. Click Browse. Select the folder of the SANDMAN checkout. The folder must contain `deploy/docker-compose.yml`.
+6. Click Browse. Select the folder of the SANDMAN checkout. The folder must contain `deploy/docker-compose.yml`. The app compares the `version` in `pyproject.toml` of the checkout with the app version. If the checkout is older, the app shows `checkout_outdated` at the checkout field.
 7. Enter the keys. See the next section.
 8. Click Create.
 
@@ -88,7 +132,7 @@ A local stack needs secret files in `deploy/secrets`. The app shows the line `Se
 
 1. Select the checkout folder in the new-project dialog, or open Settings, tab General.
 2. If the line shows `missing`, click Generate secrets.
-3. Read the output in the log. The app runs `make secrets` in the checkout.
+3. Read the output in the Log panel. The app runs `make secrets` in a checkout. In a managed project, it runs `sh deploy/gen-secrets.sh`.
 
 The button is off when all files exist. The command never overwrites existing files. If the command fails, the app shows the cause. Install `make` or start Docker if the message asks for it.
 
@@ -145,24 +189,26 @@ Caution: Use an `https://` URL for each host that is not this computer. A token 
 
 The app stores the token in the keychain of the operating system.
 
+The app keeps all secrets in one keychain item. macOS asks for your password again when the app identity changes. Use a signed release build and click Always Allow.
+
 ## Start and stop a local stack
 
 The project header of a local project shows the state of the stack. The state is `stopped`, `starting`, `running` or `partial`. The text `(ready)` means that the system answers `/readyz`.
 
-1. Click Start in the project header. The app runs `make up` in the checkout.
+1. Click Start in the project header. A checkout project runs `make up`. A managed project runs `docker compose up -d --build`.
 2. Wait until the header shows `running (ready)`. The first start takes several minutes.
-3. Click Stop to stop the containers. The app runs `make down`. Data is kept.
+3. Click Stop to stop the containers. The app runs `make down` (managed project: `docker compose down`). Data is kept.
 
-The output of the commands appears in a log below the header. A remote project has no Start and no Stop button.
+A progress bar shows below the header while a command runs. The output of the commands appears in the Log panel at the bottom of the project view. The panel is closed by default. It records output while closed. It lists the oldest entry first and scrolls to the newest line. If you scroll up, it keeps your position. A remote project has no Start and no Stop button.
 
-If a command fails, the log stays open. The app shows a hint and the last 15 lines. The app detects these causes:
+If a command fails, the app shows a hint and the last 15 lines. The Log panel marks the command as failed. The app detects these causes:
 
 - Docker is not running.
 - Port 8080 is in use by another program.
 - A `check-env` message about keys or credentials.
 - No disk space.
 
-At the start of a local project, the app checks for `make`, `docker` and `uv`. It shows a notice for each program that is missing.
+At the start of a local project, the app checks for `make`, `docker` and `uv`. For a managed project, the app checks for `docker` and `sh`. It shows a notice for each program that is missing.
 
 ## Close the app or switch the project
 
@@ -209,15 +255,32 @@ Ingest needs a token and the `sandman` CLI. The app starts the CLI for you.
 5. Check the command preview and the number of picked items.
 6. Click Ingest. Click Cancel to stop the CLI.
 
-If you picked a folder, the tab shows a short summary of the classification with its classifier version. The summary says if weak guesses are not reviewed. If weak guesses are not reviewed, a dialog opens when you click Ingest. See [Review the classification](#review-the-classification).
+The tab shows the selected folder or files. The app keeps the selection per project until you close the app. You can open another tab and come back.
 
-The log shows the output of the CLI and the exit code. If the CLI fails, the app shows the last lines of the log.
+The button Ingest stays off while an ingest runs. A progress bar and a status next to the button show the state: running, done or failed.
+
+Before the CLI starts, the app asks the server for the project. If the project does not exist, the tab shows a message and the button Create project. Select an LLM policy. Click Create project. This needs an admin token. A token of a user with the global role `projectCreator` also works for a new project. If the app cannot create the project, create it in the console:
+
+1. Open `<server URL>/console/login`. Sign in as admin or as a user with the role `projectCreator`.
+2. Click New project.
+3. Enter the project id and the name. Select the LLM policy.
+4. Click Create.
+
+Use the policy `local-only` to keep the project off cloud models.
+
+See [projects-and-access.md](projects-and-access.md).
+
+If you return to this tab with the same folder, the app shows the earlier result. It classifies again only after you pick another folder or save rules.
+
+If you picked a folder, a progress bar shows while the app classifies the files in the background. Then the tab shows the number of files per kind and a short summary of the classification with its classifier version. The summary says if weak guesses are not reviewed. If weak guesses are not reviewed, a dialog opens when you click Ingest. See [Review the classification](#review-the-classification).
+
+The Log panel at the bottom of the project view shows the output of the CLI. Each entry has a marker with the time: `✓ finished` or `✗ failed (exit N)`. The panel is closed by default. The tab Ingest shows the last lines if the CLI fails.
 
 When the CLI ends, the app looks for the new workflow. It shows the steps and updates them every 2 seconds until the workflow ends.
 
 Single files are always sent as mode `partial`. The app copies them first to a temporary folder. The relative paths below their common parent folder stay the same.
 
-The app runs `uv run --project <checkout> sandman ingest`. A remote project has no checkout. To ingest from a remote project, enter a CLI command in Settings, tab Project.
+A checkout project runs `uv run --project <checkout> sandman ingest`. A remote project has no checkout. To ingest from a remote project, enter a CLI command in Settings, tab Project.
 
 ## Review the classification
 
@@ -310,7 +373,7 @@ To compare a benchmark file with a gold standard, use the CLI. See [evaluation.m
 | Tab | Content |
 |---|---|
 | Overview | state of the system, number of findings per status, latest workflow; token steps if no token is set |
-| Ingest | ingest folders and files, classification summary, log, workflow progress |
+| Ingest | ingest folders and files, classification summary, status, workflow progress |
 | Classification | folded tree of kinds for a local folder, corrections, preview and save of the managed block |
 | Workflows | list of workflows with details and Load more; run a workflow of type `full`, `extract`, `tlr` or `detect` |
 | Findings | list with filters for status and severity (default `OPEN,REOPENED`) and Load more; details with evidence and history; triage buttons |
@@ -363,12 +426,12 @@ The app saves the settings in the file `settings.json` in the app configuration 
 
 ## Limitations
 
-- The app has no administration, no password change, no token management and no project creation. Use the console and the REST API.
+- The app has no administration, no password change, no token management and no creation of projects in SANDMAN. The wizard New project creates only entries in the app and managed folders. Use the console and the REST API for the rest.
 - Rejecting a trace link needs a reason. Links of the approaches `explicit-reference` and `user-declared` cannot be reviewed.
-- The app does not update itself. The bundles are not signed.
+- The app does not update itself. At each launch, the start screen checks the latest release on GitHub. If a newer release exists, the start screen shows a notice with a link. Click Dismiss to hide the notice. The check needs network access and fails without a message. The bundles are not signed.
 - The benchmark formats of the tab Export need the `sandman` CLI. The app does not compare files with a gold standard.
 - Ingest needs the `sandman` CLI. A remote project without a checkout needs a CLI command in Settings, tab Project.
-- Linux and Windows builds were not tested.
+- Linux and Windows builds were not tested. Managed projects do not support Windows.
 - The app was not yet tested against a running stack. The manual acceptance run is open.
 - The graph shows at most 100 relations for each click.
 
@@ -380,7 +443,7 @@ The app saves the settings in the file `settings.json` in the app configuration 
 | The tab Overview shows "No token yet" | Follow the numbered steps (see above). |
 | Start says that port 8080 is in use | Stop the other program. Start again. |
 | Start says that Docker is not running | Start Docker. Start again. |
-| The state stays `stopped` after Start | Read the log below the header. Check that Docker runs. Run `make up` in the checkout to see the full output. |
+| The state stays `stopped` after Start | Open the Log panel at the bottom. Check that Docker runs. Run `make up` in the checkout to see the full output. |
 | Start fails with a `check-env` message | Fix the keys or `deploy/secrets/corenlp_credentials`. See [getting-started.md](getting-started.md). |
 | The system is unreachable | For a local project, click Start. For a remote project, check the URL and the network. |
 | Ingest fails with `uv` not found | Install [uv](https://docs.astral.sh/uv/). Or enter another CLI command in Settings, tab Project. |

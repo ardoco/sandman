@@ -529,11 +529,18 @@ def test_console_templates_have_no_inline_styles() -> None:
         assert not re.search(r"\bstyle\s*=", text, re.IGNORECASE), path
 
 
+class _StubGraph:
+    labels = ["Requirement", "Run", "Ingestion"]
+    rel_types = ["HAS_ELEMENT"]
+
+    async def artifacts(self, project: str) -> list[dict[str, str]]:
+        return [{"id": "art_1", "path": "<b>req.md</b>"}]
+
+
 async def test_console_accessibility_navigation_and_ui_improvements(env: Env) -> None:
-    from test_console_graph import stub
     from test_impact import ING, seed
 
-    stub(env)
+    env.app.state.service.graph = _StubGraph()
     await logged_in(env, "mia", {"alpha": "maintainer"}, admin=True)
     seed(env)
 
@@ -597,9 +604,7 @@ async def test_console_accessibility_navigation_and_ui_improvements(env: Env) ->
 
 
 async def test_console_iteration2_polish_and_defect_fixes(env: Env) -> None:
-    from test_console_graph import stub
-
-    stub(env)
+    env.app.state.service.graph = _StubGraph()
     env.owner.items = [
         {
             "id": INC_ID,

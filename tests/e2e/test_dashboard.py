@@ -203,7 +203,7 @@ def test_workflows_page_lists_succeeded_workflows(dashboard: httpx.Client) -> No
     project = e2e_project(dashboard)
     page = dashboard.get("/workflows", params={"projectId": project})
     assert page.status_code == 200 and "orchestrator unreachable" not in page.text
-    rows = re.findall(r'<td><a href="/workflows/(wf_[0-9a-f]{32})">', page.text)
+    rows = re.findall(r'<td[^>]*><a href="/workflows/(wf_[0-9a-f]{32})">', page.text)
     assert rows and 'class="status-SUCCEEDED">SUCCEEDED' in page.text
     detail = dashboard.get(f"/workflows/{rows[0]}")
     assert detail.status_code == 200 and "Cancel workflow" not in detail.text and "-agent" in detail.text
